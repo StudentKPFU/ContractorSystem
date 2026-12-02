@@ -1,0 +1,15 @@
+namespace Contracts.Events;
+
+/// <summary>
+/// Имена событий из каталога.
+/// </summary>
+/// <remarks>
+/// Константы добавляются по мере появления контракта события, чтобы имя в конверте
+/// не расходилось с <c>docs/events/catalog.md</c>. Контракт события ссылается сюда
+/// через <see cref="IEventContract"/>.
+/// </remarks>
+public static class EventTypeNames
+{
+    /// <summary>Инцидент зарегистрирован.</summary>
+    public const string IncidentCreated = "IncidentCreated";
+}
