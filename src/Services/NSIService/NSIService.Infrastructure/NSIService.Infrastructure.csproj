@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Инфраструктура: EF Core, PostgreSQL + PostGIS, Kafka, MinIO -->
+  <PropertyGroup>
+    <RootNamespace>NSIService.Infrastructure</RootNamespace>
+    <AssemblyName>NSIService.Infrastructure</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NSIService.Application\NSIService.Application.csproj" />
+    <ProjectReference Include="..\NSIService.Domain\NSIService.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+</Project>

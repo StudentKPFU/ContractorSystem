@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>IncidentService.Application</RootNamespace>
+    <AssemblyName>IncidentService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IncidentService.Domain\IncidentService.Domain.csproj" />
+  </ItemGroup>
+</Project>

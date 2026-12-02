@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Доменная модель: агрегаты, сущности, значения, правила -->
+  <PropertyGroup>
+    <RootNamespace>BillingService.Domain</RootNamespace>
+    <AssemblyName>BillingService.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

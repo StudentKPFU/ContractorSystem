@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NSIService.Api/NSIService.Api.csproj" />
+  <Project Path="NSIService.Application/NSIService.Application.csproj" />
+  <Project Path="NSIService.Domain/NSIService.Domain.csproj" />
+  <Project Path="NSIService.Infrastructure/NSIService.Infrastructure.csproj" />
+</Solution>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>NSIService.Application</RootNamespace>
+    <AssemblyName>NSIService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NSIService.Domain\NSIService.Domain.csproj" />
+  </ItemGroup>
+</Project>

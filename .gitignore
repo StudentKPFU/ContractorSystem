@@ -26,3 +26,5 @@ secrets.json
 *.log
 logs/
 tmp/
+# Solution user state
+*.slnx.user

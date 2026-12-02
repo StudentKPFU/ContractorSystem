@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>BillingService.Application</RootNamespace>
+    <AssemblyName>BillingService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BillingService.Domain\BillingService.Domain.csproj" />
+  </ItemGroup>
+</Project>

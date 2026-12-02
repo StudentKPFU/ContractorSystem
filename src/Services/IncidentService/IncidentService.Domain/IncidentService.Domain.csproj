@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Доменная модель: агрегаты, сущности, значения, правила -->
+  <PropertyGroup>
+    <RootNamespace>IncidentService.Domain</RootNamespace>
+    <AssemblyName>IncidentService.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

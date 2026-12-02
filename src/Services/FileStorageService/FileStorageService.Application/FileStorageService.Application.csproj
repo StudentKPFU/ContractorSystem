@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>FileStorageService.Application</RootNamespace>
+    <AssemblyName>FileStorageService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FileStorageService.Domain\FileStorageService.Domain.csproj" />
+  </ItemGroup>
+</Project>

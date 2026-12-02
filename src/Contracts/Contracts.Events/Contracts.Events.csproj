@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Контракты интеграционных событий: конверт и типы событий -->
+  <PropertyGroup>
+    <RootNamespace>Contracts.Events</RootNamespace>
+    <AssemblyName>Contracts.Events</AssemblyName>
+  </PropertyGroup>
+</Project>

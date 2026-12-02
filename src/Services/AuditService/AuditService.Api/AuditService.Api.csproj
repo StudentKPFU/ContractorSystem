@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- HTTP-слой: контроллеры, DTO, аутентификация, регистрация зависимостей -->
+  <PropertyGroup>
+    <RootNamespace>AuditService.Api</RootNamespace>
+    <AssemblyName>AuditService.Api</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AuditService.Application\AuditService.Application.csproj" />
+    <ProjectReference Include="..\AuditService.Infrastructure\AuditService.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+</Project>

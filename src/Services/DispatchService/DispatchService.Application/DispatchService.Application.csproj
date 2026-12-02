@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>DispatchService.Application</RootNamespace>
+    <AssemblyName>DispatchService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DispatchService.Domain\DispatchService.Domain.csproj" />
+  </ItemGroup>
+</Project>

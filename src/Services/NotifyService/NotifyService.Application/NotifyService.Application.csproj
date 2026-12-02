@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>NotifyService.Application</RootNamespace>
+    <AssemblyName>NotifyService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotifyService.Domain\NotifyService.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Прикладной слой: варианты использования, обработчики команд и событий, Inbox и Outbox -->
+  <PropertyGroup>
+    <RootNamespace>AuditService.Application</RootNamespace>
+    <AssemblyName>AuditService.Application</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AuditService.Domain\AuditService.Domain.csproj" />
+  </ItemGroup>
+</Project>

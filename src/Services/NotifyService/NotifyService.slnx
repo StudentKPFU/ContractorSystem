@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NotifyService.Api/NotifyService.Api.csproj" />
+  <Project Path="NotifyService.Application/NotifyService.Application.csproj" />
+  <Project Path="NotifyService.Domain/NotifyService.Domain.csproj" />
+  <Project Path="NotifyService.Infrastructure/NotifyService.Infrastructure.csproj" />
+</Solution>

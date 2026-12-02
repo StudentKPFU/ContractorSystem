@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Доменная модель: агрегаты, сущности, значения, правила -->
+  <PropertyGroup>
+    <RootNamespace>DispatchService.Domain</RootNamespace>
+    <AssemblyName>DispatchService.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

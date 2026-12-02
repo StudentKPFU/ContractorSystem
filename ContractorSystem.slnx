@@ -1,0 +1,59 @@
+<Solution>
+  <Folder Name="/ApiGateway/">
+    <Project Path="src/ApiGateway/ApiGateway/ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/Client/">
+    <Project Path="src/Client/Client/Client.csproj" />
+  </Folder>
+  <Folder Name="/Contracts/">
+    <Project Path="src/Contracts/Contracts.Events/Contracts.Events.csproj" />
+    <Project Path="src/Contracts/Contracts.Messaging/Contracts.Messaging.csproj" />
+  </Folder>
+  <Folder Name="/IncidentService/">
+    <Project Path="src/Services/IncidentService/IncidentService.Api/IncidentService.Api.csproj" />
+    <Project Path="src/Services/IncidentService/IncidentService.Application/IncidentService.Application.csproj" />
+    <Project Path="src/Services/IncidentService/IncidentService.Domain/IncidentService.Domain.csproj" />
+    <Project Path="src/Services/IncidentService/IncidentService.Infrastructure/IncidentService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/DispatchService/">
+    <Project Path="src/Services/DispatchService/DispatchService.Api/DispatchService.Api.csproj" />
+    <Project Path="src/Services/DispatchService/DispatchService.Application/DispatchService.Application.csproj" />
+    <Project Path="src/Services/DispatchService/DispatchService.Domain/DispatchService.Domain.csproj" />
+    <Project Path="src/Services/DispatchService/DispatchService.Infrastructure/DispatchService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/NSIService/">
+    <Project Path="src/Services/NSIService/NSIService.Api/NSIService.Api.csproj" />
+    <Project Path="src/Services/NSIService/NSIService.Application/NSIService.Application.csproj" />
+    <Project Path="src/Services/NSIService/NSIService.Domain/NSIService.Domain.csproj" />
+    <Project Path="src/Services/NSIService/NSIService.Infrastructure/NSIService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/BillingService/">
+    <Project Path="src/Services/BillingService/BillingService.Api/BillingService.Api.csproj" />
+    <Project Path="src/Services/BillingService/BillingService.Application/BillingService.Application.csproj" />
+    <Project Path="src/Services/BillingService/BillingService.Domain/BillingService.Domain.csproj" />
+    <Project Path="src/Services/BillingService/BillingService.Infrastructure/BillingService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/FileStorageService/">
+    <Project Path="src/Services/FileStorageService/FileStorageService.Api/FileStorageService.Api.csproj" />
+    <Project Path="src/Services/FileStorageService/FileStorageService.Application/FileStorageService.Application.csproj" />
+    <Project Path="src/Services/FileStorageService/FileStorageService.Domain/FileStorageService.Domain.csproj" />
+    <Project Path="src/Services/FileStorageService/FileStorageService.Infrastructure/FileStorageService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/AuditService/">
+    <Project Path="src/Services/AuditService/AuditService.Api/AuditService.Api.csproj" />
+    <Project Path="src/Services/AuditService/AuditService.Application/AuditService.Application.csproj" />
+    <Project Path="src/Services/AuditService/AuditService.Domain/AuditService.Domain.csproj" />
+    <Project Path="src/Services/AuditService/AuditService.Infrastructure/AuditService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/NotifyService/">
+    <Project Path="src/Services/NotifyService/NotifyService.Api/NotifyService.Api.csproj" />
+    <Project Path="src/Services/NotifyService/NotifyService.Application/NotifyService.Application.csproj" />
+    <Project Path="src/Services/NotifyService/NotifyService.Domain/NotifyService.Domain.csproj" />
+    <Project Path="src/Services/NotifyService/NotifyService.Infrastructure/NotifyService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+    <Project Path="tests/Contract.Tests/Contract.Tests.csproj" />
+    <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="AuditService.Api/AuditService.Api.csproj" />
+  <Project Path="AuditService.Application/AuditService.Application.csproj" />
+  <Project Path="AuditService.Domain/AuditService.Domain.csproj" />
+  <Project Path="AuditService.Infrastructure/AuditService.Infrastructure.csproj" />
+</Solution>

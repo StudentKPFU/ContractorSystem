@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- HTTP-слой: контроллеры, DTO, аутентификация, регистрация зависимостей -->
+  <PropertyGroup>
+    <RootNamespace>NSIService.Api</RootNamespace>
+    <AssemblyName>NSIService.Api</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NSIService.Application\NSIService.Application.csproj" />
+    <ProjectReference Include="..\NSIService.Infrastructure\NSIService.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+</Project>

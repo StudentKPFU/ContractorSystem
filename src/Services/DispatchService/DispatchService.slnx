@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DispatchService.Api/DispatchService.Api.csproj" />
+  <Project Path="DispatchService.Application/DispatchService.Application.csproj" />
+  <Project Path="DispatchService.Domain/DispatchService.Domain.csproj" />
+  <Project Path="DispatchService.Infrastructure/DispatchService.Infrastructure.csproj" />
+</Solution>

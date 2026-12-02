@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="IncidentService.Api/IncidentService.Api.csproj" />
+  <Project Path="IncidentService.Application/IncidentService.Application.csproj" />
+  <Project Path="IncidentService.Domain/IncidentService.Domain.csproj" />
+  <Project Path="IncidentService.Infrastructure/IncidentService.Infrastructure.csproj" />
+</Solution>

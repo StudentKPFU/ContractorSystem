@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Инфраструктура: EF Core, PostgreSQL + PostGIS, Kafka, MinIO -->
+  <PropertyGroup>
+    <RootNamespace>IncidentService.Infrastructure</RootNamespace>
+    <AssemblyName>IncidentService.Infrastructure</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IncidentService.Application\IncidentService.Application.csproj" />
+    <ProjectReference Include="..\IncidentService.Domain\IncidentService.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+</Project>

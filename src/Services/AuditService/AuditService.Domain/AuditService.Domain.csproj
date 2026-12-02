@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Доменная модель: агрегаты, сущности, значения, правила -->
+  <PropertyGroup>
+    <RootNamespace>AuditService.Domain</RootNamespace>
+    <AssemblyName>AuditService.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

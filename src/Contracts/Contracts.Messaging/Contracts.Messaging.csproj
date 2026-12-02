@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Общие механизмы обмена: Outbox, Inbox, публикация и потребление Kafka -->
+  <PropertyGroup>
+    <RootNamespace>Contracts.Messaging</RootNamespace>
+    <AssemblyName>Contracts.Messaging</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+</Project>

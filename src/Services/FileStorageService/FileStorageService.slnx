@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="FileStorageService.Api/FileStorageService.Api.csproj" />
+  <Project Path="FileStorageService.Application/FileStorageService.Application.csproj" />
+  <Project Path="FileStorageService.Domain/FileStorageService.Domain.csproj" />
+  <Project Path="FileStorageService.Infrastructure/FileStorageService.Infrastructure.csproj" />
+</Solution>

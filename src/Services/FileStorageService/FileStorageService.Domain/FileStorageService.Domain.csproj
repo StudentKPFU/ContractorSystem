@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Доменная модель: агрегаты, сущности, значения, правила -->
+  <PropertyGroup>
+    <RootNamespace>FileStorageService.Domain</RootNamespace>
+    <AssemblyName>FileStorageService.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>
