@@ -6,7 +6,7 @@ namespace Contracts.Events.Incident;
 /// Тело события <c>IncidentCreated</c> v1: инцидент зарегистрирован.
 /// </summary>
 /// <remarks>
-/// Схема — <c>contracts/incident-created.schema.json</c>. Событие ключевое для Dispatch:
+/// Схема — <c>contracts/incident/incident-created.schema.json</c>. Событие ключевое для Dispatch:
 /// по нему выполняется маршрутизация (объект → зона) и поиск дубликатов (ADR-015).
 /// </remarks>
 public sealed record IncidentCreatedV1 : IEventContract

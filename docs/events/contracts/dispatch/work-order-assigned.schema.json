@@ -4,7 +4,7 @@
   "title": "WorkOrderAssigned v1",
   "allOf": [
     {
-      "$ref": "../envelope.schema.json"
+      "$ref": "../event-envelope.schema.json"
     },
     {
       "type": "object",

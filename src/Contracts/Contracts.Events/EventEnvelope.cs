@@ -7,7 +7,7 @@ namespace Contracts.Events;
 /// </summary>
 /// <typeparam name="TPayload">Тело события — контракт из каталога событий.</typeparam>
 /// <remarks>
-/// Схема — <c>contracts/envelope.schema.json</c>: набор полей фиксирован
+/// Схема — <c>contracts/event-envelope.schema.json</c>: набор полей фиксирован
 /// (<c>additionalProperties: false</c>), обязательные поля помечены <c>required</c>,
 /// поэтому десериализация не пропустит событие без <c>eventId</c> или <c>correlationId</c>.
 /// </remarks>

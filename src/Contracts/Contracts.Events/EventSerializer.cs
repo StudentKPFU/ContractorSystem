@@ -8,7 +8,7 @@ namespace Contracts.Events;
 /// Единые правила сериализации интеграционных событий.
 /// </summary>
 /// <remarks>
-/// Настройки соответствуют <c>contracts/envelope.schema.json</c>:
+/// Настройки соответствуют <c>contracts/event-envelope.schema.json</c>:
 /// имена полей в camelCase, незаполненные необязательные поля не пишутся вовсе
 /// (схема их не требует, а <c>residentId</c> допускает только строку, не <c>null</c>),
 /// лишние поля при чтении запрещены — как <c>additionalProperties: false</c> в схеме.

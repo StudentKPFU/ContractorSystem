@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Contracts.Events;
 using Contracts.Events.Incident;
 using Json.Schema;
@@ -7,11 +8,11 @@ using Xunit;
 namespace Contract.Tests;
 
 /// <summary>
-/// Событие <c>IncidentCreated</c> v1 против <c>contracts/incident-created.schema.json</c>.
+/// Событие <c>IncidentCreated</c> v1 против <c>contracts/incident/incident-created.schema.json</c>.
 /// </summary>
 public class IncidentCreatedContractTests
 {
-    private static readonly JsonSchema IncidentCreatedSchema = TestContracts.Load("incident-created.schema.json");
+    private static readonly JsonSchema IncidentCreatedSchema = TestContracts.Load("incident/incident-created.schema.json");
 
     private static readonly IncidentCreatedV1 FullPayload = new()
     {
@@ -96,6 +97,22 @@ public class IncidentCreatedContractTests
         Assert.Equal(FullPayload.AssetId, restored.Payload.AssetId);
         Assert.Equal(FullPayload.AttachmentIds, restored.Payload.AttachmentIds);
         Assert.Equal(FullPayload.RegisteredAt, restored.Payload.RegisteredAt);
+    }
+
+    [Fact]
+    public void EventSchema_EnforcesEnvelopeFields()
+    {
+        // Схема события подключает конверт через $ref: без correlationId событие невалидно даже
+        // при корректном payload. Тест подтверждает, что ссылка разрешается реестром схем.
+        var json = JsonNode.Parse(EventSerializer.Serialize(CreateEnvelope(FullPayload)))!.AsObject();
+        json.Remove("correlationId");
+
+        using var document = JsonDocument.Parse(json.ToJsonString());
+        var results = IncidentCreatedSchema.Evaluate(
+            document.RootElement,
+            new EvaluationOptions { OutputFormat = OutputFormat.List });
+
+        Assert.False(results.IsValid);
     }
 
     private static EventEnvelope<IncidentCreatedV1> CreateEnvelope(IncidentCreatedV1 payload)

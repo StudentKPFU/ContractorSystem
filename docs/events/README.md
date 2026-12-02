@@ -28,7 +28,7 @@
 | `tenantId` | нет | Организация |
 | `payload` | да | Тело события |
 
-Схема: [contracts/envelope.schema.json](contracts/envelope.schema.json).
+Схема: [contracts/event-envelope.schema.json](contracts/event-envelope.schema.json).
 
 ## Правила
 

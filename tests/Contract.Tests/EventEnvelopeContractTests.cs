@@ -8,11 +8,11 @@ using Xunit;
 namespace Contract.Tests;
 
 /// <summary>
-/// Конверт события против <c>contracts/envelope.schema.json</c>.
+/// Конверт события против <c>contracts/event-envelope.schema.json</c>.
 /// </summary>
 public class EventEnvelopeContractTests
 {
-    private static readonly JsonSchema EnvelopeSchema = TestContracts.Load("envelope.schema.json");
+    private static readonly JsonSchema EnvelopeSchema = TestContracts.Load("event-envelope.schema.json");
 
     [Fact]
     public void SerializedEnvelope_MatchesEnvelopeSchema()

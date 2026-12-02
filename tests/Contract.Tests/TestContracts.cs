@@ -1,6 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Json.Schema;
 using Xunit;
 
@@ -9,13 +7,14 @@ namespace Contract.Tests;
 /// <summary>
 /// Загружает JSON-схемы контрактов, скопированные в каталог сборки из <c>/contracts</c>.
 /// </summary>
-internal static partial class TestContracts
+internal static class TestContracts
 {
     private static readonly string SchemaDirectory = Path.Combine(AppContext.BaseDirectory, "contracts");
 
-    /// <summary>Читает схему по имени файла.</summary>
-    public static JsonSchema Load(string fileName)
-        => JsonSchema.FromText(ResolveReferences(Path.Combine(SchemaDirectory, fileName)));
+    private static readonly Dictionary<string, JsonSchema> Schemas = LoadAllSchemas();
+
+    /// <summary>Читает схему по пути относительно каталога контрактов.</summary>
+    public static JsonSchema Load(string relativePath) => Schemas[ToKey(relativePath)];
 
     /// <summary>Проверяет JSON по схеме и падает с перечнем нарушений.</summary>
     public static void AssertValid(JsonSchema schema, string json)
@@ -31,6 +30,28 @@ internal static partial class TestContracts
 
         Assert.True(results.IsValid, $"JSON не соответствует схеме:{Environment.NewLine}{Describe(results)}");
     }
+
+    /// <remarks>
+    /// Схемы ссылаются друг на друга относительно <c>$id</c>: из
+    /// <c>…/contracts/incident/incident-created.schema.json</c> ссылка <c>../event-envelope.schema.json</c>
+    /// указывает на <c>…/contracts/event-envelope.schema.json</c>. <see cref="JsonSchema.FromText"/>
+    /// регистрирует разобранную схему в <see cref="SchemaRegistry.Global"/> по её <c>$id</c>, поэтому
+    /// каталог читается целиком один раз, а ссылки разрешает реестр схем.
+    /// </remarks>
+    private static Dictionary<string, JsonSchema> LoadAllSchemas()
+    {
+        var schemas = new Dictionary<string, JsonSchema>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var schemaPath in Directory.EnumerateFiles(SchemaDirectory, "*.schema.json", SearchOption.AllDirectories))
+        {
+            var key = ToKey(Path.GetRelativePath(SchemaDirectory, schemaPath));
+            schemas[key] = JsonSchema.FromText(File.ReadAllText(schemaPath));
+        }
+
+        return schemas;
+    }
+
+    private static string ToKey(string relativePath) => relativePath.Replace('\\', '/');
 
     private static string Describe(EvaluationResults results)
     {
@@ -58,40 +79,4 @@ internal static partial class TestContracts
             }
         }
     }
-
-    /// <remarks>
-    /// Файлы в <c>/contracts</c> — копии <c>docs/events/contracts</c>, и в них остаются
-    /// относительные ссылки вида <c>"$ref": "../envelope.schema.json"</c>. При этом документ
-    /// конверта объявляет собственный <c>$id</c>, который не совпадает с целью ссылки, поэтому
-    /// ссылка разворачивается подстановкой содержимого файла: без сети и без правки схем.
-    /// </remarks>
-    private static string ResolveReferences(string schemaPath)
-    {
-        var text = File.ReadAllText(schemaPath);
-        var directory = Path.GetDirectoryName(schemaPath)!;
-
-        foreach (Match match in ReferencePattern().Matches(text))
-        {
-            var target = match.Groups["target"].Value;
-            var referencedPath = Path.GetFullPath(Path.Combine(directory, target));
-
-            // Ссылка написана для раскладки docs (contracts/incident/..., contracts/dispatch/...),
-            // а копии лежат плоско, поэтому при отсутствии файла он ищется в каталоге схем по имени.
-            if (!File.Exists(referencedPath))
-            {
-                referencedPath = Path.Combine(SchemaDirectory, Path.GetFileName(target));
-            }
-
-            var referenced = JsonNode.Parse(File.ReadAllText(referencedPath))!.AsObject();
-
-            referenced.Remove("$schema");
-            referenced.Remove("$id");
-            text = text.Replace(match.Value, referenced.ToJsonString());
-        }
-
-        return text;
-    }
-
-    [GeneratedRegex("""\{\s*"\$ref"\s*:\s*"(?<target>[^"]+)"\s*\}""")]
-    private static partial Regex ReferencePattern();
 }
