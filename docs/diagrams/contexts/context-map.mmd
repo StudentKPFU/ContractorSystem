@@ -1,0 +1,50 @@
+erDiagram
+    INCIDENT_CONTEXT ||--o{ DISPATCH_CONTEXT : "IncidentCreated, ResidentDecisionReceived"
+    DISPATCH_CONTEXT ||--o{ INCIDENT_CONTEXT : "WorkOrderAssigned, WorkOrderClosed"
+    DISPATCH_CONTEXT ||--o{ BILLING_CONTEXT : "SlaViolationDetected"
+    NSI_CONTEXT ||--o{ DISPATCH_CONTEXT : "CatalogVersionPublished"
+    NSI_CONTEXT ||--o{ INCIDENT_CONTEXT : "список категорий"
+    FILE_CONTEXT ||--o{ INCIDENT_CONTEXT : "attachmentId"
+    FILE_CONTEXT ||--o{ DISPATCH_CONTEXT : "attachmentId"
+
+    INCIDENT_CONTEXT {
+        string role "Core"
+        string owns "Report, Incident, ResidentDecision"
+        string knows "не знает о нарядах"
+    }
+
+    DISPATCH_CONTEXT {
+        string role "Core"
+        string owns "WorkOrder, SLA, Assignment, ManualReview"
+        string knows "проекции NSI, без чтения чужих БД"
+    }
+
+    BILLING_CONTEXT {
+        string role "Supporting"
+        string owns "Contract, Penalty, Invoice"
+        string knows "только деньги, без знания о работах"
+    }
+
+    NSI_CONTEXT {
+        string role "Generic"
+        string owns "City, Organization, Facility, CoverageArea, SLA"
+        string knows "источник истины справочников"
+    }
+
+    FILE_CONTEXT {
+        string role "Generic"
+        string owns "Attachment, UploadSession"
+        string knows "MinIO, метаданные файлов"
+    }
+
+    AUDIT_CONTEXT {
+        string role "Generic"
+        string owns "EventStore, Projections"
+        string knows "читает все топики"
+    }
+
+    NOTIFY_CONTEXT {
+        string role "Generic"
+        string owns "Notification, Delivery"
+        string knows "каналы доставки"
+    }

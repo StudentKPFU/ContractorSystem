@@ -1,0 +1,97 @@
+erDiagram
+    REPORT ||--|| INCIDENT : "регистрирует"
+    REPORT ||--o{ REPORT_ATTACHMENT : "ссылки на файлы"
+    INCIDENT ||--o{ RESIDENT_DECISION : "решения жителя"
+    INCIDENT ||--o{ INCIDENT_COMPLAINT_WINDOW : "окно ожидания"
+    CATEGORY_PROJECTION ||--o{ REPORT : "код категории"
+
+    REPORT {
+        uuid id PK
+        uuid residentId "из токена Keycloak"
+        uuid idempotencyKey UK "ключ идемпотентности запроса от клиента"
+        string channel "Portal | Admin | Hotline"
+        string categoryCode
+        string description
+        string addressText
+        numeric latitude
+        numeric longitude
+        string status "Pending | Validated | Rejected"
+        string rejectionReason
+        timestamp createdAt
+        timestamp validatedAt
+    }
+
+    REPORT_ATTACHMENT {
+        uuid reportId FK
+        uuid attachmentId "идентификатор из File Storage"
+        timestamp createdAt
+    }
+
+    INCIDENT {
+        uuid id PK
+        uuid reportId FK
+        string categoryCode
+        uuid assetId "объект из NSI, необязательно"
+        numeric latitude
+        numeric longitude
+        string status "Registered | Assigned | InProgress | Resolved | AwaitingResident | Closed | Cancelled"
+        string closeReason "ResidentConfirmed | AutoTimeout | AdminDecision"
+        timestamp registeredAt
+        timestamp resolvedAt
+        timestamp closedAt
+    }
+
+    RESIDENT_DECISION {
+        uuid id PK
+        uuid incidentId FK
+        uuid residentId
+        string decision "Confirmed | Rejected | Reopened"
+        string comment
+        timestamp decidedAt
+    }
+
+    INCIDENT_COMPLAINT_WINDOW {
+        uuid id PK
+        uuid incidentId FK
+        uuid sourceWorkOrderId "наряд из события WorkOrderClosed"
+        timestamp openedAt
+        timestamp expiresAt "openedAt плюс 7 дней"
+        string status "Open | Expired | Reopened | ClosedByResident"
+        timestamp closedAt
+    }
+
+    CATEGORY_PROJECTION {
+        string code PK
+        string name
+        string parentCode
+        string defaultPriority "Critical | Normal | Low"
+        boolean isActive
+        bigint catalogVersion
+        timestamp syncedAt
+    }
+
+    OUTBOX {
+        bigint id PK
+        uuid eventId UK "ключ идемпотентности события"
+        uuid incidentId "агрегат события"
+        string eventType
+        int eventVersion
+        jsonb payload
+        timestamp createdAt
+        timestamp publishedAt
+    }
+
+    INBOX {
+        string consumerName
+        uuid eventId
+        string eventType
+        timestamp processedAt
+    }
+
+    OUTBOX_DLQ {
+        bigint id PK
+        bigint outboxId FK
+        string failureReason
+        int attempts
+        timestamp createdAt
+    }

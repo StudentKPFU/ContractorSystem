@@ -1,0 +1,98 @@
+flowchart LR
+    subgraph INC[Incident Service]
+        I1[ReportCreated]
+        I2[IncidentCreated]
+        I3[IncidentRejected]
+        I4[IncidentStatusChanged]
+        I5[ResidentDecisionReceived]
+        I6[IncidentClosed]
+    end
+
+    subgraph DIS[Dispatch Service]
+        D1[WorkOrderAssigned]
+        D2[WorkOrderAccepted]
+        D3[WorkOrderRejectedByContractor]
+        D4[WorkOrderReassigned]
+        D5[WorkOrderAssignedToWorker/Team/Crew]
+        D6[WorkStarted]
+        D7[WorkCompletionSubmitted]
+        D8[WorkCompletionRejected]
+        D9[WorkOrderWorkersReassigned]
+        D10[WorkOrderResolved]
+        D11[WorkOrderClosed]
+        D12[WorkOrderReopenedForRework]
+        D13[SlaViolationDetected]
+        D14[ManualReviewDecisionRecorded]
+    end
+
+    subgraph BIL[Billing Service]
+        B1[PenaltyIssued]
+        B2[PenaltyDisputed]
+        B3[PenaltyResolved]
+        B4[InvoiceIssued]
+        B5[InvoicePaymentRegistered]
+    end
+
+    subgraph FS[File Storage Service]
+        F1[AttachmentUploaded]
+        F2[AttachmentScanCompleted]
+        F3[AttachmentOrphanDetected]
+    end
+
+    subgraph NTF[Notify Service]
+        N1[NotificationDelivered]
+        N2[NotificationFailed]
+    end
+
+    subgraph NSI[NSI Service]
+        S1[CatalogVersionPublished]
+        S2[FacilityResponsibilityChanged]
+    end
+
+    subgraph AUD[Audit Service]
+        A1[(Все события)]
+    end
+
+    I2 -->|incident.events| D1
+    I5 -->|incident.events| D12
+    I5 -->|incident.events| D11
+    D1 -->|work-order.events| I4
+    D10 -->|work-order.events| I4
+    D11 -->|work-order.events| I5
+    D13 -->|work-order.events| B1
+    D13 -->|work-order.events| B2
+    S1 -->|nsi.catalog.events| D1
+    S2 -->|nsi.catalog.events| D1
+
+    I1 --> A1
+    I2 --> A1
+    I3 --> A1
+    I4 --> A1
+    I5 --> A1
+    I6 --> A1
+    D1 --> A1
+    D2 --> A1
+    D3 --> A1
+    D4 --> A1
+    D5 --> A1
+    D6 --> A1
+    D7 --> A1
+    D8 --> A1
+    D9 --> A1
+    D10 --> A1
+    D11 --> A1
+    D12 --> A1
+    D13 --> A1
+    D14 --> A1
+    B1 --> A1
+    B2 --> A1
+    B3 --> A1
+    B4 --> A1
+    B5 --> A1
+    F1 --> A1
+    F2 --> A1
+    F3 --> A1
+    N1 --> A1
+    N2 --> A1
+    S1 --> A1
+    S2 --> A1

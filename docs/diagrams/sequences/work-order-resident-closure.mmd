@@ -1,0 +1,106 @@
+sequenceDiagram
+    autonumber
+    actor R as Житель
+    participant APP as Единое клиентское приложение
+    participant AUTH as Keycloak / OpenLDAP
+    participant GW as API Gateway
+    participant INC as Incident Service
+    participant DIS as Dispatch Service
+    participant K as Kafka Integration
+    participant NOT as Notify Service
+    participant OD as Диспетчер исходной УК
+    participant W as Тот же назначенный исполнитель/главный
+    participant ADM as Админка мэрии
+    participant AUD as Audit Service
+    participant FS as File Storage Service
+    participant S3 as MinIO
+
+    Note over R,S3: 2D. Подтверждение жителя, возврат на доработку или спор с оценкой
+    Note over APP,AUTH: Один клиент, разные интерфейсы по роли. Право подтверждения проверяется по авторизованному жителю-заявителю
+
+    DIS->>K: WorkOrderResolved(workOrderId, incidentId, evidenceIds, resolvedAt)
+    K-->>INC: Получить результат завершённого наряда
+    INC->>INC: Перевести Incident в AwaitingResidentConfirmation
+    INC->>K: IncidentAwaitingConfirmation(incidentId, residentId, evidenceIds)
+    K-->>NOT: Уведомить жителя о завершении работ
+    NOT-->>APP: Показать уведомление
+    R->>APP: Открывает итог работ
+    APP->>GW: GET /incidents/{incidentId}/resolution
+    GW->>INC: Проверить заявителя и получить состояние Incident
+    INC-->>GW: AwaitingResidentConfirmation и evidenceIds
+    GW->>FS: Запросить защищённые ссылки на доказательства
+    FS->>S3: Создать краткоживущие read URL
+    S3-->>FS: Подписанные URL
+    FS-->>GW: Ссылки для просмотра акта и фотографий
+    GW-->>APP: Показать результат и доказательства
+
+    alt Житель подтверждает, что проблема устранена
+        R->>APP: Нажимает «Подтвердить устранение»
+        APP->>GW: ConfirmResolution(incidentId)
+        GW->>INC: Проверить право заявителя и сохранить подтверждение
+        INC->>INC: Перевести Incident в Closed
+        INC->>K: IncidentClosed(incidentId, residentId, confirmedAt)
+        K-->>AUD: Аудит подтверждения и закрытия
+        K-->>NOT: Уведомить исходную УК, исполнителей и мэрию
+        NOT-->>APP: Обновить статус во всех ролевых интерфейсах
+        APP-->>R: Показать «Закрыт»
+
+    else Житель отклоняет результат и оставляет комментарий
+        R->>APP: Отклоняет результат, указывает что осталось неисправным
+        APP->>GW: RejectResolution(incidentId, residentComment)
+        GW->>INC: Проверить право заявителя и сохранить замечание
+        INC->>K: ResidentRejectedResolution(incidentId, workOrderId,<br/>residentId, residentComment, occurredAt)
+        K-->>AUD: Аудит отклонения и комментария жителя
+        K-->>DIS: Событие возврата Work Order на доработку
+        DIS->>DIS: Возобновить тот же Work Order для той же исходной УК<br/>Открыть новый SLA-интервал с нуля<br/>Сохранить предыдущий интервал в истории
+        DIS->>K: WorkOrderReopenedForRework(workOrderId, incidentId,<br/>newSlaStartedAt, newSlaDeadline, residentComment)
+        K-->>NOT: Уведомить исходную УК и назначенных исполнителей
+        NOT-->>APP: Показать «Требует доработки» сотрудникам<br/>Жителю/мэрии показать общий статус «В работе»
+
+        alt Диспетчер исходной УК принимает замечание жителя
+            OD->>APP: Возвращает задачу тому же исполнителю с комментарием
+            APP->>GW: ReturnToSameWorker(workOrderId, workerId, residentComment)
+            GW->>DIS: Проверить полномочия и повторно назначить задачу
+            DIS->>K: WorkOrderReturnedToWorker(workOrderId, workerId,<br/>newSlaDeadline, residentComment)
+            K-->>NOT: Уведомить исполнителя
+            NOT-->>APP: Добавить задачу в список исполнителя
+            APP-->>W: Тот же Work Order и комментарий жителя
+            Note over W,DIS: Исполнитель повторяет ремонт и отправляет новый акт/фото.<br/>Далее процесс снова проходит через проверку диспетчера и жителя
+
+        else Диспетчер считает повторную претензию необоснованной
+            OD->>APP: Отклоняет претензию с обоснованием
+            APP->>GW: DisputeResidentRejection(workOrderId, reason)
+            GW->>DIS: Поместить спор на ручной разбор мэрии
+            DIS->>DIS: Создать ManualReview и сохранить аргументы сторон
+            DIS->>K: ResidentRejectionDisputed(workOrderId, incidentId,<br/>residentComment, contractorReason, disputedBy)
+            K-->>AUD: Аудит оспаривания подрядчиком
+            K-->>NOT: Уведомить мэрию о споре
+            NOT-->>APP: Заявка в очереди ручного разбора
+            ADM->>APP: Изучает жалобу, акт, фото и комментарии
+            APP->>GW: SubmitManualReviewDecision(workOrderId, decision, reason)
+            GW->>DIS: Записать решение мэрии
+            alt Мэрия подтверждает, что нужна доработка
+                DIS->>K: ManualReviewDecision<br/>(workOrderId, decision=Rework, reason, decidedBy)
+                K-->>AUD: Аудит решения мэрии
+                K-->>NOT: Вернуть задачу исходной УК на доработку
+                NOT-->>APP: Уведомить диспетчера исходной УК
+                OD->>APP: Назначает исполнителя для доработки<br/>или следует решению мэрии по исполнителю
+                APP->>GW: AssignReworkWorker(workOrderId, workerId, reason)
+                GW->>DIS: Сохранить назначение и применить согласованный SLA-регламент
+                DIS->>K: ReworkAssignmentConfirmed(workOrderId, workerId)
+                Note over ADM,DIS: Правило SLA на время ручного разбора и после решения мэрии нужно закрепить регламентом
+            else Мэрия отклоняет претензию жителя
+                DIS->>K: ManualReviewDecisionRecorded(workOrderId, decision, reason, decidedBy)
+                K-->>INC: Передать решение мэрии по обращению
+                INC->>INC: Зафиксировать решение и итоговый статус Incident согласно регламенту
+                INC->>K: ManualReviewResolutionRecorded(incidentId, decision, reason)
+                K-->>AUD: Аудит итогового решения
+                K-->>NOT: Уведомить жителя и исходную УК
+                NOT-->>APP: Показать исход решения мэрии
+                Note over ADM,INC: Точное конечное состояние при отклонении претензии нужно закрепить в бизнес-правилах
+            end
+        end
+    end
+
+    Note over INC,DIS: Incident Service владеет статусом Incident. Dispatch Service владеет Work Order и SLA-интервалами
+    Note over K,AUD: Audit Service читает бизнес-события собственной consumer group, независимо от рабочих consumer groups

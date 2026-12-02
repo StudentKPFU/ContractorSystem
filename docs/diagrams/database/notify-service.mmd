@@ -1,0 +1,80 @@
+erDiagram
+    NOTIFICATION_TEMPLATE ||--o{ NOTIFICATION : "используется"
+    NOTIFICATION ||--o{ NOTIFICATION_DELIVERY : "попытки доставки"
+    DEVICE_SUBSCRIPTION ||--o{ NOTIFICATION_DELIVERY : "push цель"
+    NOTIFICATION ||--o{ NOTIFICATION_READ : "прочитано"
+
+    NOTIFICATION {
+        uuid id PK
+        uuid recipientId "пользователь"
+        uuid tenantId
+        string eventType "WorkOrderAssigned | IncidentClosed ..."
+        uuid templateId FK
+        string channelHint "InApp | Push | Email"
+        uuid subjectId "incidentId или workOrderId"
+        string subjectType
+        jsonb payload "данные для шаблона"
+        uuid dedupKey "защита от дублей"
+        string priority "High | Normal | Low"
+        timestamp createdAt
+        timestamp expiresAt
+    }
+
+    NOTIFICATION_TEMPLATE {
+        uuid id PK
+        string code
+        string locale "ru"
+        string titleTemplate
+        string bodyTemplate
+        boolean isActive
+        timestamp updatedAt
+    }
+
+    NOTIFICATION_DELIVERY {
+        bigint id PK
+        uuid notificationId FK
+        string channel "InApp | Push | Email"
+        uuid deviceId FK
+        string status "Queued | Sent | Delivered | Failed | Expired"
+        int attempt
+        string failureReason
+        timestamp sentAt
+        timestamp deliveredAt
+    }
+
+    DEVICE_SUBSCRIPTION {
+        uuid id PK
+        uuid userId
+        uuid tenantId
+        string platform "Web | iOS | Android"
+        string endpoint "push endpoint или websocket id"
+        string publicKey "для шифрования push"
+        timestamp lastSeenAt
+        boolean isActive
+    }
+
+    NOTIFICATION_READ {
+        uuid notificationId FK
+        uuid userId
+        timestamp readAt
+    }
+
+    NOTIFICATION_PREFERENCE {
+        uuid userId
+        uuid tenantId
+        string eventType
+        boolean inAppEnabled
+        boolean pushEnabled
+        boolean emailEnabled
+    }
+
+    OUTBOX {
+        bigint id PK
+        string aggregateType
+        uuid aggregateId
+        string eventType
+        int eventVersion
+        jsonb payload
+        timestamp createdAt
+        timestamp publishedAt
+    }

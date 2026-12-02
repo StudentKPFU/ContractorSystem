@@ -1,0 +1,130 @@
+erDiagram
+    EVENT_STORE ||--o{ EVENT_INDEX_BY_AGGREGATE : "индекс по сущности"
+    EVENT_STORE ||--o{ EVENT_INDEX_BY_ACTOR : "индекс по актору"
+    EVENT_STORE ||--o{ EVENT_TOMBSTONE : "запросы на удаление"
+    EVENT_STORE ||--o{ CONSUMER_OFFSET : "позиции подтверждения"
+    EVENT_STORE ||--o{ PROJECTION_WORK_ORDER : "источник проекции"
+    AUDIT_EXPORT_JOB ||--o{ AUDIT_EXPORT_PART : "части экспорта"
+
+    EVENT_STORE {
+        bigint id PK
+        uuid eventId "идемпотентность публикатора"
+        string topic
+        int partition
+        bigint kafkaOffset
+        string aggregateType "Incident | WorkOrder | Penalty | Attachment"
+        uuid aggregateId
+        bigint aggregateVersion
+        string eventType "IncidentCreated | WorkOrderAssigned ..."
+        int eventVersion
+        jsonb payload
+        uuid actorId
+        string actorRole
+        uuid tenantId
+        uuid correlationId
+        uuid causationId
+        timestamp occurredAt "бизнес-время события"
+        timestamp ingestedAt "время записи в аудит"
+        string checksum "hash по payload"
+    }
+
+    EVENT_INDEX_BY_AGGREGATE {
+        string aggregateType
+        uuid aggregateId
+        bigint eventStoreId FK
+        timestamp occurredAt
+    }
+
+    EVENT_INDEX_BY_ACTOR {
+        uuid actorId
+        uuid tenantId
+        bigint eventStoreId FK
+        timestamp occurredAt
+    }
+
+    EVENT_TOMBSTONE {
+        bigint eventStoreId FK
+        uuid requestedBy
+        string reason
+        string status "Requested | Rejected"
+        timestamp requestedAt
+    }
+
+    CONSUMER_OFFSET {
+        string consumerName PK
+        string topic
+        int partition
+        bigint committedOffset
+        timestamp updatedAt
+    }
+
+    PROJECTION_WORK_ORDER {
+        uuid workOrderId PK
+        uuid contractorId
+        string status
+        uuid primaryIncidentId
+        int incidentCount
+        int slaViolationCount
+        numeric penaltyTotal
+        timestamp assignedAt
+        timestamp resolvedAt
+        timestamp projectedAt
+        bigint lastEventStoreId FK
+    }
+
+    PROJECTION_CONTRACTOR_KPI {
+        uuid contractorId PK
+        string period "YYYY-MM"
+        int assignedCount
+        int acceptedCount
+        int rejectedCount
+        int resolvedOnTime
+        int resolvedLate
+        numeric penaltyTotal
+        timestamp projectedAt
+        bigint lastEventStoreId FK
+    }
+
+    PROJECTION_CITY_DASHBOARD {
+        uuid cityId PK
+        string period "YYYY-MM-DD or YYYY-MM"
+        int newIncidents
+        int openIncidents
+        int closedIncidents
+        int duplicateLinks
+        numeric avgResolutionMinutes
+        numeric p90ResolutionMinutes
+        timestamp projectedAt
+    }
+
+    AUDIT_EXPORT_JOB {
+        uuid id PK
+        string requestedBy
+        string scope "All | Aggregate | Period"
+        timestamp periodFrom
+        timestamp periodTo
+        string format "CSV | JSON"
+        string status "Queued | Running | Done | Failed"
+        uuid objectKey "файл в MinIO"
+        string checksum
+        timestamp createdAt
+        timestamp finishedAt
+    }
+
+    AUDIT_EXPORT_PART {
+        uuid exportJobId FK
+        int partNumber
+        bigint fromEventStoreId
+        bigint toEventStoreId
+        string objectKey
+        string checksum
+        timestamp createdAt
+    }
+
+    AUDIT_RETENTION_POLICY {
+        uuid id PK
+        string topic
+        int retentionDays
+        boolean isWorm "write once read many"
+        timestamp validFrom
+    }

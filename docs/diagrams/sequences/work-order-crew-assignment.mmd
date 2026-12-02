@@ -1,0 +1,50 @@
+sequenceDiagram
+    autonumber
+    participant OD as Диспетчер исходной УК
+    participant APP as Единое клиентское приложение
+    participant GW as API Gateway
+    participant DIS as Dispatch Service
+    participant AUTH as Keycloak и OpenLDAP
+    participant K as Kafka Integration
+    participant NOT as Notify Service
+    participant CREW as Внутренняя бригада и исполнители УК
+    participant AUD as Audit Service
+
+    Note over OD,CREW: 2B (MVP). Назначение внутри собственной бригады исходной УК
+    Note over APP,AUTH: Внешние запросы к другой УК и независимой бригаде в MVP не поддерживаются.<br/>Наряд исполняется только сотрудниками УК, которой Dispatch назначил Work Order
+
+    OD->>APP: Открывает принятый Work Order
+    APP->>GW: Запросить доступные бригады и сотрудников
+    GW->>DIS: Получить бригады и состав только для tenant УК
+    DIS->>AUTH: Сверить роли и членство сотрудников в бригадах
+    AUTH-->>DIS: Разрешённый состав бригад
+    DIS-->>GW: Бригады, состав и доступность
+    GW-->>APP: Показать варианты назначения
+
+    alt Назначить одному исполнителю
+        OD->>APP: Выбирает одного исполнителя
+        APP->>GW: AssignWorkOrderToWorker(workOrderId, workerId)
+        GW->>DIS: Проверить, что исполнитель в tenant этой УК
+        DIS->>DIS: Сохранить назначение одному исполнителю
+        DIS->>K: WorkOrderAssignedToWorker(workOrderId, workerId, teamId)
+    else Назначить часть бригады
+        OD->>APP: Выбирает нескольких исполнителей и указывает главного
+        APP->>GW: AssignWorkOrderToTeamMembers(workOrderId, workerIds, leadWorkerId)
+        GW->>DIS: Проверить членство, роли и выбранного главного
+        DIS->>DIS: Сохранить состав группы и leadWorkerId
+        DIS->>K: WorkOrderAssignedToTeamMembers(workOrderId, workerIds, leadWorkerId, teamId)
+    else Назначить всю бригаду
+        OD->>APP: Выбирает всю бригаду
+        APP->>GW: AssignWorkOrderToWholeCrew(workOrderId, teamId)
+        GW->>DIS: Проверить состав бригады и её бригадира
+        DIS->>DIS: Сохранить назначение всей бригаде с существующим бригадиром
+        DIS->>K: WorkOrderAssignedToWholeCrew(workOrderId, teamId, foremanId, workerIds)
+    end
+
+    K-->>NOT: Событие внутреннего назначения
+    NOT-->>APP: Обновить списки задач назначенных сотрудников
+    K-->>AUD: Аудит назначения и состава
+    APP-->>CREW: Задача видна каждому назначенному исполнителю
+    Note over OD,CREW: Если назначено несколько сотрудников, каждый видит задачу.<br/>Акт и фото отправляет назначенный главный или бригадир всей бригады
+    Note over DIS,CREW: Исходная УК остаётся ответственной перед городом и держит исходный SLA
+    Note over OD,DIS: При необходимости диспетчер меняет состав назначения до начала работ.<br/>Эти изменения фиксируются в Audit

@@ -1,0 +1,107 @@
+sequenceDiagram
+    autonumber
+    participant W as Исполнитель или назначенный главный/бригадир
+    participant APP as Единое клиентское приложение
+    participant AUTH as Keycloak / OpenLDAP
+    participant GW as API Gateway
+    participant DIS as Dispatch Service
+    participant K as Kafka Integration
+    participant AUD as Audit Service
+    participant NOT as Notify Service
+    participant OD as Диспетчер исходной УК
+    participant FS as File Storage Service
+    participant S3 as MinIO
+    participant R as Житель / другие роли
+
+    Note over W,R: 2C. Выполнение назначенной работы, загрузка доказательств и проверка диспетчером
+    Note over APP,AUTH: Роль Worker/Foreman и принадлежность УК или бригаде проверяются сервером по tenant и OpenLDAP
+
+    W->>APP: Входит и открывает список своих задач
+    APP->>AUTH: OIDC вход и получение токена
+    AUTH-->>APP: Токен с ролью Worker/Foreman и tenant
+    APP->>GW: GET /my-tasks
+    GW->>DIS: Получить задачи, назначенные текущему пользователю/бригаде
+    DIS-->>GW: Список доступных Work Order
+    GW-->>APP: Показать задачи исполнителя
+    APP-->>W: Каждый назначенный участник видит задачу в своём списке
+
+    alt Назначен ровно один исполнитель
+        W->>APP: Исполнитель начинает работу
+        APP->>GW: StartWork(workOrderId)
+        GW->>DIS: Проверить назначение и зафиксировать InProgress
+        DIS->>K: WorkStarted(workOrderId, workerId, occurredAt)
+        K-->>AUD: Записать актор, tenant, workOrderId и время
+    else Назначено несколько исполнителей или вся бригада
+        W->>APP: Назначенный leadWorker/Foreman начинает работу группы
+        APP->>GW: StartTeamWork(workOrderId)
+        GW->>DIS: Проверить роль назначенного главного/бригадира
+        DIS->>K: WorkStarted(workOrderId, leadWorkerId, workerIds, occurredAt)
+        K-->>AUD: Записать начало групповой работы
+        Note over W,APP: Остальные назначенные участники также видят задачу в своих списках
+    end
+
+    Note over R,APP: Житель, мэрия и диспетчеры видят общий статус «В работе» без деталей внутреннего распределения
+    W->>APP: Исполнитель или ответственный lead/Foreman выбирает «Отчитаться о выполнении»
+    APP->>GW: Создать upload session для акта и фото
+    GW->>FS: CreateAttachmentUpload(workOrderId, file metadata)
+    FS->>FS: Проверить права по Work Order, формат и лимит размера
+    FS->>S3: Создать защищённый object key и временный upload URL
+    FS-->>GW: attachmentId и pre-signed URL
+    GW-->>APP: Вернуть временный URL
+    APP->>S3: Загрузить акт/фото напрямую в MinIO
+    S3-->>APP: Загрузка файла завершена
+    APP->>GW: Завершить загрузку attachmentId
+    GW->>FS: CompleteUpload(attachmentId)
+    FS->>S3: HEAD object: подтвердить наличие и метаданные
+    S3-->>FS: Объект существует и доступен
+    FS->>FS: Установить Uploaded/Available, привязать к Work Order
+    FS-->>GW: Подтвердить готовность вложений
+    GW-->>APP: Показать вложения в отчёте
+
+    Note over W,APP: Один Worker отправляет акт за себя. При нескольких назначенных людях — только leadWorker выбранной части, при назначении всей бригады — штатный Foreman
+    W->>APP: Отправляет completion note, акт и фото
+    APP->>GW: SubmitWorkCompletion(workOrderId, attachmentIds, note)
+    GW->>DIS: Проверить роль submitter и доступ к Work Order
+    DIS->>DIS: Сохранить отчёт и перевести в CompletionReview<br/>SLA остаётся активным до решения диспетчера УК
+    DIS->>K: WorkCompletionSubmitted(workOrderId, submittedBy,<br/>attachmentIds, note, occurredAt)
+    K-->>AUD: Аудит отправки отчёта и списка доказательств
+    K-->>NOT: Уведомить диспетчера исходной УК
+    NOT-->>APP: Отчёт в очереди проверки
+    APP-->>OD: Диспетчеру доступно «Принять» или «Отклонить»
+
+    OD->>APP: Открывает completion report
+    APP->>GW: GetWorkCompletion(workOrderId)
+    GW->>DIS: Получить отчёт и attachmentIds
+    DIS->>FS: Проверить право диспетчера на просмотр доказательств
+    FS->>S3: Выдать краткоживущие read URL для актов/фото
+    S3-->>FS: Подписанные URL
+    FS-->>DIS: Разрешённые ссылки и безопасные метаданные
+    DIS-->>GW: Детали отчёта
+    GW-->>APP: Отобразить акт, фото и комментарии
+    alt Диспетчер отклоняет акт или фото
+        OD->>APP: Указывает замечания и отклоняет отчёт
+        APP->>GW: RejectWorkCompletion(workOrderId, comments)
+        GW->>DIS: Вернуть задачу на доработку
+        DIS->>DIS: Сохранить замечания и состояние InProgress<br/>Переназначить тому же или другим исполнителям по решению диспетчера
+        DIS->>K: WorkCompletionRejected(workOrderId, comments, rejectedBy)
+        K-->>AUD: Аудит отказа и замечаний
+        K-->>NOT: Уведомить исполнителей и исходного диспетчера
+        NOT-->>APP: Показать комментарии в задаче
+        APP-->>W: Задача снова видна назначенным исполнителям
+        OD->>APP: При необходимости меняет состав исполнителей/главного
+        APP->>GW: ReassignWorkers(workOrderId, workerIds, leadWorkerId, teamId)
+        GW->>DIS: Сохранить новое внутреннее распределение
+        DIS->>K: WorkOrderWorkersReassigned(workOrderId, workerIds, leadWorkerId)
+        K-->>AUD: Аудит переназначения исполнителей
+        Note over OD,DIS: Принятое в схеме правило: при отклонении отчёта SLA продолжает идти в текущем интервале до принятия результата, отдельный сброс не выполняется
+    else Диспетчер принимает акт и фото
+        OD->>APP: Подтверждает результат исполнителей
+        APP->>GW: ApproveWorkCompletion(workOrderId)
+        GW->>DIS: Перевести Work Order в Resolved
+        DIS->>DIS: Остановить SLA текущего интервала<br/>Сохранить длительность и историю исполнения
+        DIS->>K: WorkOrderResolved(workOrderId, incidentId,<br/>resolvedAt, evidenceIds, approvedBy)
+        K-->>AUD: Аудит принятия акта и остановки SLA
+        K-->>NOT: Уведомить жителя и участников о готовности результата
+        NOT-->>APP: Общий статус «Работы выполнены, ожидает подтверждения»
+        APP-->>R: Показать статус без внутренней детализации по бригадам
+    end

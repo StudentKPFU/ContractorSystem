@@ -1,0 +1,93 @@
+sequenceDiagram
+    autonumber
+    actor R as Житель
+    participant P as Портал жителя
+    participant G as API Gateway
+    participant F as File Storage Service
+    participant FDB as File Storage DB
+    participant M as MinIO
+    participant I as Incident Service
+    participant K as Kafka Integration
+    participant D as Dispatch Service
+    participant DDB as Dispatch DB / локальная GIS-проекция
+    participant N as Notify Service
+    participant CP as Кабинет подрядчика
+
+    Note over R,CP: Сценарий: создание обращения с необязательными фото, регистрация инцидента и назначение УК
+
+    rect rgb(235, 245, 255)
+        Note over R,M: 1. Опциональная загрузка фото
+        alt Житель прикрепляет фото
+            R->>P: Выбирает фото
+            P->>G: POST /attachments/upload-url<br/>(filename, contentType, size)
+            G->>G: Проверить access token, права и лимиты
+            G->>F: Запросить временную ссылку загрузки
+            F->>F: Проверить тип и размер файла
+            F->>FDB: Создать attachmentId и PendingUpload
+            F->>M: Подготовить pre-signed PUT URL и object key
+            F-->>G: attachmentId, временный URL и срок действия
+            G-->>P: Передать URL и attachmentId
+            P-->>R: Показать загрузку
+            Note over R,M: Фото передаётся напрямую в MinIO, байты не проходят через Gateway
+            R->>M: PUT file по временной ссылке
+            M-->>R: Загрузка завершена
+            R->>P: Подтвердить завершение загрузки
+            P->>G: POST /attachments/{attachmentId}/complete
+            G->>F: Проверить завершение загрузки
+            F->>M: HEAD object: проверить наличие и метаданные
+            M-->>F: Объект существует, размер и тип получены
+            F->>FDB: Установить статус Uploaded/Available
+            F-->>G: Вложение готово к привязке
+            G-->>P: Подтверждение
+            P-->>R: Показать фото как прикреплённое
+        else Житель отправляет без фото
+            Note over R,P: Загрузка не выполняется, attachmentIds будет пустым списком
+        end
+    end
+
+    rect rgb(241, 250, 238)
+        Note over R,I: 2. Отправка заявления и регистрация инцидента
+        R->>P: Заполняет категорию, описание и координаты<br/>Нажимает «Отправить»
+        P->>G: POST /reports<br/>(поля, attachmentIds? пустой список допустим, Idempotency-Key)
+        G->>G: Проверить токен, роль, формат и rate limit
+        G->>I: Создать Report/Incident
+        I->>I: Проверить поля, координаты и Idempotency-Key
+        opt В заявлении есть attachmentIds
+            I->>F: Проверить и зарезервировать вложения за новым Report
+            F->>FDB: Проверить статус, владельца, доступность и отсутствие привязки
+            FDB-->>F: Вложения доступны для этого пользователя
+            F->>FDB: Атомарно зарезервировать attachmentIds за Report
+            F-->>I: Подтверждение и безопасные метаданные вложений
+        end
+        I->>I: Транзакция: сохранить Report/Incident<br/>и IncidentCreated в Outbox
+        I-->>G: 201 Created (reportId, incidentId, Registered)
+        G-->>P: Вернуть номер и начальный статус
+        P-->>R: Показать номер обращения
+        Note over I,K: Outbox publisher публикует событие отдельно и повторяет при сбое
+        I->>K: IncidentCreated(eventId, incidentId, category, location,<br/>attachmentIds?, occurredAt, correlationId)
+    end
+
+    rect rgb(255, 248, 230)
+        Note over K,DDB: 3. Маршрутизация по последней локальной версии GIS-проекции
+        K-->>D: Доставить IncidentCreated<br/>(consumer group Dispatch)
+        D->>DDB: Проверить Inbox по eventId
+        alt eventId уже обработан
+            DDB-->>D: Дубликат, повторно бизнес-операцию не выполнять
+        else новое событие
+            D->>DDB: Найти Coverage Area по координатам<br/>и получить ContractorId и projectionVersion
+            DDB-->>D: Подходящая УК, версия проекции и время её обновления
+            D->>D: Выбрать УК по зоне, категории и правилам приоритета
+            Note over D,DDB: При устаревшей проекции назначать по последней сохранённой версии<br/>и зафиксировать её версию в Work Order
+            D->>DDB: Одна транзакция: создать WorkOrder и SLA deadlines<br/>с ContractorId и projectionVersion<br/>отметить eventId в Inbox и записать Outbox WorkOrderAssigned
+            D->>K: WorkOrderAssigned(eventId, workOrderId, incidentId,<br/>contractorId, projectionVersion, SLA, correlationId)
+            K-->>N: Событие назначения для уведомлений
+            N->>CP: SignalR/push: новый наряд в tenant кабинете УК
+            N->>P: SignalR/push: статус «Назначено подрядчику»
+            CP-->>CP: Обновить очередь нарядов для tenant УК
+            P-->>R: Житель видит обновлённый статус обращения
+            D->>D: Запустить контроль SLA по сохранённым deadline
+        end
+    end
+
+    Note over F,M: Незавершённые PendingUpload и осиротевшие объекты удаляются после TTL
+    Note over I,DDB: Сервисы не читают БД друг друга, Dispatch использует собственную проекцию NSI

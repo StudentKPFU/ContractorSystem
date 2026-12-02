@@ -1,0 +1,75 @@
+erDiagram
+    ATTACHMENT ||--o| ATTACHMENT_SCAN : "результат проверки"
+    ATTACHMENT ||--o{ ATTACHMENT_ACCESS_LOG : "журнал выдач"
+    UPLOAD_SESSION ||--o| ATTACHMENT : "порождает"
+
+    ATTACHMENT {
+        uuid id PK
+        uuid ownerId "пользователь, загрузивший файл"
+        string ownerTenantId
+        string kind "ReportPhoto | ActPhoto | ActDocument | Other"
+        string bucket
+        string objectKey "tenant/{tenantId}/{ownerId}/{uuid}.ext"
+        string contentType
+        bigint sizeBytes
+        string checksumSha256
+        string status "Pending | Available | Rejected | Deleted"
+        uuid boundEntityId "incidentId или workOrderId, если привязан"
+        string boundEntityType "Incident | WorkOrder | Completion"
+        boolean isConfirmedByClient "клиент подтвердил привязку"
+        timestamp createdAt
+        timestamp expiresAt "TTL для непривязанных"
+    }
+
+    UPLOAD_SESSION {
+        uuid id PK
+        uuid ownerId
+        string ownerTenantId
+        string intendedKind
+        string declaredContentType
+        bigint declaredSizeBytes
+        string objectKey
+        string uploadUrlHash "hash временного URL"
+        string status "Issued | Uploaded | Expired"
+        timestamp issuedAt
+        timestamp expiresAt
+        timestamp completedAt
+    }
+
+    ATTACHMENT_SCAN {
+        uuid attachmentId FK
+        string engine "ClamAV или другой"
+        string result "Clean | Infected | Error"
+        string detail
+        timestamp scannedAt
+        timestamp nextCheckAt
+    }
+
+    ATTACHMENT_ACCESS_LOG {
+        bigint id PK
+        uuid attachmentId FK
+        uuid accessorId "пользователь"
+        string accessorRole
+        string action "View | Download | Denied"
+        string reason
+        timestamp accessedAt
+    }
+
+    ATTACHMENT_ORPHAN_CANDIDATE {
+        uuid attachmentId FK
+        timestamp detectedAt
+        string reason "NotBoundBeyondTtl"
+        timestamp scheduledDeleteAt
+        string status "Pending | Deleted | Kept"
+    }
+
+    OUTBOX {
+        bigint id PK
+        string aggregateType
+        uuid aggregateId
+        string eventType
+        int eventVersion
+        jsonb payload
+        timestamp createdAt
+        timestamp publishedAt
+    }

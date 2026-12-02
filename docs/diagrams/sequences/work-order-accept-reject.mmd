@@ -1,0 +1,62 @@
+sequenceDiagram
+    autonumber
+    participant OD as Диспетчер исходной УК
+    participant APP as Единое клиентское приложение
+    participant AUTH as Keycloak / OpenLDAP
+    participant GW as API Gateway
+    participant DIS as Dispatch Service
+    participant K as Kafka Integration
+    participant NOT as Notify Service
+    participant ADM as Админка мэрии
+    participant AUD as Audit Service
+    participant ND as Диспетчер новой УК
+
+    Note over OD,ND: 2A. Исходная УК принимает наряд или отклоняет его и передаёт в ручной разбор
+    Note over APP,AUTH: UI один для всех ролей. Keycloak аутентифицирует пользователя, роли и ContractorId приходят из OpenLDAP. Проверка доступа выполняется сервером по role и tenant
+
+    DIS->>K: WorkOrderAssigned(workOrderId, incidentId, contractorId,<br/>slaDeadline, projectionVersion)
+    K-->>NOT: Событие о новом наряде
+    NOT-->>APP: Уведомление диспетчеру исходной УК
+    OD->>APP: Открывает очередь нарядов своей УК
+    APP->>GW: GET /work-orders (токен диспетчера)
+    GW->>DIS: Получить наряды только для ContractorId из токена
+    DIS-->>GW: Наряд, инцидент, deadline и версия GIS-проекции
+    GW-->>APP: Показать карточку наряда
+
+    alt Исходная УК принимает наряд
+        OD->>APP: Нажимает «Принять»
+        APP->>GW: AcceptWorkOrder(workOrderId)
+        GW->>DIS: Проверить tenant, права и текущее состояние
+        DIS->>DIS: Зафиксировать Accepted<br/>Первоначальный SLA не сбрасывать
+        DIS->>K: WorkOrderAccepted(workOrderId, contractorId,<br/>acceptedBy, occurredAt)
+        K-->>AUD: Зафиксировать действие и пользователя
+        K-->>NOT: Обновить статус наряда
+        NOT-->>APP: Обновить представление участников
+        APP-->>OD: «Принято», SLA продолжает идти
+        Note over APP,OD: В общем представлении для жителя, мэрии и прочих участников отображается только статус «В работе» без подробностей внутреннего распределения
+    else Исходная УК считает назначение ошибочным
+        OD->>APP: Нажимает «Отклонить», указывает причину
+        APP->>GW: RejectWorkOrder(workOrderId, reason)
+        GW->>DIS: Проверить право отклонения и назначенную УК
+        DIS->>DIS: Зафиксировать отказ, причину и инициатора<br/>Остановить и сбросить текущий SLA-интервал<br/>Поместить Work Order в очередь ManualReview
+        DIS->>K: WorkOrderRejectedByContractor<br/>(workOrderId, contractorId, reason, rejectedBy)
+        K-->>AUD: Аудит отказа и причины
+        K-->>NOT: Сообщить мэрии о ручном разборе
+        NOT-->>APP: Показать заявку в админской очереди
+
+        ADM->>APP: Открывает ручной разбор
+        APP->>GW: GET /manual-review/{workOrderId}
+        GW->>DIS: Получить инцидент, координаты, историю назначения и отказ
+        DIS-->>GW: Материалы ручного разбора
+        GW-->>APP: Показать админу историю и основание отказа
+        ADM->>APP: Выбирает ответственную УК
+        APP->>GW: ReassignWorkOrder(workOrderId, newContractorId)
+        GW->>DIS: Сохранить решение мэрии и новое назначение
+        DIS->>DIS: Зафиксировать новую УК и assignmentVersion<br/>Создать новый SLA-интервал с нуля для новой УК
+        DIS->>K: WorkOrderReassigned(workOrderId, oldContractorId,<br/>newContractorId, assignmentVersion, newSlaStartedAt, manualReviewId)
+        K-->>AUD: Аудит решения мэрии и нового назначения
+        K-->>NOT: Уведомить новую УК
+        NOT-->>APP: Наряд в очереди новой УК
+        Note over ND,DIS: Новая УК проходит тот же шаг «Принять / Отклонить».<br/>Если отклонит, заявка снова попадёт в ручной разбор
+        Note over ADM,DIS: Мэрия может установить, что отказ исходной УК был необоснованным.<br/>Применение штрафа — отдельное правило регламента
+    end

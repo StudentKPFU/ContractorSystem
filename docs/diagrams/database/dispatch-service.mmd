@@ -1,0 +1,283 @@
+erDiagram
+    WORK_ORDER ||--o{ WORK_ORDER_INCIDENT : "объединяет инциденты"
+    WORK_ORDER ||--o{ WORK_ORDER_STATUS_HISTORY : "журнал статусов"
+    WORK_ORDER ||--o{ WORK_ORDER_ASSIGNMENT : "назначение внутри УК"
+    WORK_ORDER_ASSIGNMENT ||--o{ WORK_ORDER_WORKER : "состав исполнителей"
+    WORK_ORDER ||--o{ WORK_COMPLETION : "отчёты о выполнении"
+    WORK_COMPLETION ||--o{ WORK_COMPLETION_ATTACHMENT : "вложения отчёта"
+    WORK_ORDER ||--o{ SLA_INTERVAL : "интервалы SLA"
+    SLA_INTERVAL ||--o{ SLA_VIOLATION : "нарушения интервала"
+    WORK_ORDER ||--o{ MANUAL_REVIEW : "ручной разбор мэрией"
+    WORK_ORDER ||--o{ RESIDENT_DECISION_RECEIVED : "решения жителя"
+    WORK_ORDER ||--o{ REOPEN_WINDOW : "окно возобновления"
+    GIS_PROJECTION_STATE ||--o{ GIS_PROJECTION : "версия каталога"
+    GIS_PROJECTION ||--o{ WORK_ORDER : "зона при назначении"
+    GIS_PROJECTION ||--o{ GIS_COVERAGE_AREA_CATEGORY : "категории зоны"
+    FACILITY_PROJECTION ||--o{ FACILITY_RESPONSIBILITY_PROJECTION : "ответственные по категориям"
+    FACILITY_PROJECTION ||--o{ WORK_ORDER : "объект при назначении"
+    TEAM_PROJECTION ||--o{ WORKER_PROJECTION : "состав бригады"
+    TEAM_PROJECTION ||--o{ WORK_ORDER_ASSIGNMENT : "назначенная бригада"
+    WORKER_PROJECTION ||--o{ WORK_ORDER_WORKER : "назначенный исполнитель"
+    SLA_RULE ||--o{ SLA_INTERVAL : "правило для интервала"
+
+    WORK_ORDER {
+        uuid id PK
+        uuid primaryIncidentId "первый инцидент группы"
+        string categoryCode "снимок"
+        uuid assetId "снимок, необязательно"
+        numeric latitude "снимок"
+        numeric longitude "снимок"
+        uuid contractorId "ответственная УК"
+        string status "Assigned | Accepted | InProgress | CompletionReview | Resolved | Closed | RejectedByContractor | ManualReview"
+        bigint projectionVersion "версия GIS-каталога при назначении"
+        int assignmentVersion
+        uuid activeSlaIntervalId
+        uuid openManualReviewId
+        timestamp assignedAt
+        timestamp acceptedAt
+        timestamp resolvedAt
+        timestamp closedAt
+        string closeReason "ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled"
+        timestamp createdAt
+        timestamp updatedAt
+    }
+
+    WORK_ORDER_INCIDENT {
+        uuid workOrderId FK
+        uuid incidentId "идентификатор из Incident Service"
+        string incidentCategory
+        numeric incidentLatitude
+        numeric incidentLongitude
+        uuid incidentAssetId
+        timestamp incidentRegisteredAt
+        string linkType "Primary | Duplicate"
+        string linkedBy "System | Dispatcher | Admin"
+        string linkReason
+        timestamp linkedAt
+    }
+
+    GIS_PROJECTION_STATE {
+        string id PK "singleton"
+        bigint projectionVersion "текущая версия каталога из NSI"
+        bigint sourceCatalogVersion
+        timestamp syncedAt
+        string syncStatus "Success | Failed | Partial"
+        string lastError
+    }
+
+    GIS_PROJECTION {
+        uuid id PK
+        bigint projectionVersion FK "к какой версии относится"
+        uuid contractorId
+        string contractorName
+        geometry coverageArea "PostGIS Polygon 4326"
+        boolean coversAllCategories
+        int priority
+        timestamp validFrom
+        timestamp validTo
+        timestamp syncedAt
+    }
+
+    GIS_COVERAGE_AREA_CATEGORY {
+        uuid coverageAreaId FK
+        string categoryCode
+    }
+
+    FACILITY_PROJECTION {
+        uuid id PK "идентификатор объекта из NSI"
+        bigint projectionVersion FK
+        string assetKindCode
+        string geometryKind "Point | LineString | Polygon | MultiPolygon"
+        string name
+        string locationText
+        geometry shape "PostGIS 4326"
+        uuid parentRefId "мягкая ссылка на объект-контейнер"
+        boolean isActive
+        timestamp syncedAt
+    }
+
+    FACILITY_RESPONSIBILITY_PROJECTION {
+        uuid id PK
+        uuid facilityId FK
+        string categoryCode
+        uuid contractorId
+        timestamp validFrom
+        timestamp validTo
+        timestamp syncedAt
+    }
+
+    SLA_RULE {
+        uuid id PK
+        string categoryCode
+        string priority "Critical | Normal | Low"
+        int reactionMinutes
+        int resolutionMinutes
+        string calendarMode "24x7 | WorkHours"
+        bigint sourceVersion "версия из NSI"
+        boolean isActive
+    }
+
+    SLA_INTERVAL {
+        uuid id PK
+        uuid workOrderId FK
+        uuid slaRuleId FK
+        int intervalIndex
+        timestamp startedAt
+        timestamp reactionDeadline
+        timestamp resolutionDeadline
+        timestamp stoppedAt
+        string stopReason "Resolved | ContractorRejected | ResidentRejected | WorkOrderClosed | ManualHold"
+        uuid triggerEventId
+    }
+
+    SLA_VIOLATION {
+        uuid id PK
+        uuid slaIntervalId FK
+        uuid workOrderId FK
+        uuid contractorId
+        string breachType "Reaction | Resolution"
+        timestamp deadlineAt
+        timestamp detectedAt
+        int overdueMinutes "snapshot на момент обнаружения"
+        string status "Reported | Waived"
+    }
+
+    WORK_ORDER_ASSIGNMENT {
+        uuid id PK
+        uuid workOrderId FK
+        uuid contractorId
+        uuid teamId
+        string targetKind "Worker | TeamMembers | WholeCrew"
+        string status "Assigned | Accepted | Cancelled | Superseded"
+        timestamp assignedAt
+        timestamp closedAt
+    }
+
+    WORK_ORDER_WORKER {
+        uuid workOrderId FK
+        uuid assignmentId FK
+        uuid workerId "пользователь из OpenLDAP"
+        string role "Worker | LeadWorker | Foreman"
+        timestamp assignedAt
+    }
+
+    WORK_COMPLETION {
+        uuid id PK
+        uuid workOrderId FK
+        uuid submittedBy
+        uuid leadWorkerId
+        string note
+        string status "Submitted | Accepted | Rejected"
+        uuid reviewedBy
+        string rejectionComment
+        timestamp submittedAt
+        timestamp reviewedAt
+    }
+
+    WORK_COMPLETION_ATTACHMENT {
+        uuid completionId FK
+        uuid attachmentId "идентификатор из File Storage"
+    }
+
+    MANUAL_REVIEW {
+        uuid id PK
+        uuid workOrderId FK
+        uuid incidentId
+        string kind "ContractorRejected | ResidentDispute | Other"
+        string status "Open | Decided"
+        uuid assignedAdminId
+        string contractorReason "обоснование диспетчера УК"
+        string residentComment "временная копия комментария жителя"
+        string decision
+        string decisionReason "обоснование решения мэрии"
+        uuid newContractorId
+        timestamp createdAt
+        timestamp decidedAt
+    }
+
+    RESIDENT_DECISION_RECEIVED {
+        uuid id PK
+        uuid workOrderId FK
+        uuid incidentId
+        uuid residentId
+        string decision "Confirmed | Rejected | Reopened"
+        string comment
+        uuid sourceEventId
+        timestamp receivedAt
+    }
+
+    REOPEN_WINDOW {
+        uuid id PK
+        uuid workOrderId FK
+        uuid incidentId
+        timestamp openedAt
+        timestamp expiresAt
+        string status "Open | Expired | Reopened | Closed"
+        uuid reopenedWorkOrderId
+    }
+
+    WORK_ORDER_STATUS_HISTORY {
+        bigint id PK
+        uuid workOrderId FK
+        string fromStatus
+        string toStatus
+        uuid actorId
+        string actorRole
+        string reason
+        timestamp changedAt
+    }
+
+    OUTBOX {
+        bigint id PK
+        uuid eventId UK "ключ идемпотентности события"
+        uuid workOrderId "агрегат события"
+        string eventType
+        int eventVersion
+        jsonb payload
+        timestamp createdAt
+        timestamp publishedAt
+    }
+
+    INBOX {
+        string consumerName
+        uuid eventId
+        string eventType
+        timestamp processedAt
+    }
+
+    OUTBOX_DLQ {
+        bigint id PK
+        bigint outboxId FK
+        string failureReason
+        int attempts
+        timestamp createdAt
+    }
+
+    TEAM_PROJECTION {
+        uuid id PK
+        uuid contractorId
+        string name
+        string kind "Crew | Brigade"
+        uuid foremanUserId "идентификатор из OpenLDAP"
+        int memberCount
+        boolean isActive
+        bigint sourceVersion "версия из NSI"
+        timestamp syncedAt
+    }
+
+    WORKER_PROJECTION {
+        uuid id PK "идентификатор пользователя из OpenLDAP"
+        uuid contractorId
+        uuid teamId FK
+        string displayName
+        string roles "Worker | LeadWorker | Foreman"
+        boolean isActive
+        bigint sourceVersion "версия из NSI"
+        timestamp syncedAt
+    }
+
+    SLA_SCAN_CURSOR {
+        string scannerName PK
+        timestamp lastScannedDeadline
+        timestamp updatedAt
+    }

@@ -1,0 +1,28 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+
+# Build
+bin/
+obj/
+node_modules/
+dist/
+build/
+
+# Local config and secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+secrets.json
+
+# Logs and temp
+*.log
+logs/
+tmp/

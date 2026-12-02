@@ -1,0 +1,131 @@
+erDiagram
+    CONTRACT ||--o{ CONTRACT_TERM : "условия санкций"
+    CONTRACT ||--o{ PENALTY : "выставленные санкции"
+    SLA_VIOLATION_RECEIVED ||--o| PENALTY : "порождает"
+    PENALTY ||--o{ PENALTY_LINE : "строки расчёта"
+    PENALTY ||--o{ PENALTY_DISPUTE : "оспаривание"
+    PENALTY ||--o| INVOICE : "включено в счёт"
+    INVOICE ||--o{ INVOICE_PAYMENT : "платежи"
+
+    CONTRACT {
+        uuid id PK
+        uuid contractorId
+        string contractorTenantId
+        string number
+        date validFrom
+        date validTo
+        string status "Draft | Active | Suspended | Terminated"
+        string currency "RUB"
+        timestamp createdAt
+    }
+
+    CONTRACT_TERM {
+        uuid id PK
+        uuid contractId FK
+        string categoryCode "или ALL"
+        string penaltyKind "Fixed | PerHour | PercentOfContract"
+        numeric baseAmount
+        numeric perHourAmount
+        numeric percentRate
+        numeric maxAmountPerEvent
+        numeric monthlyCap "лимит на календарный месяц"
+        int graceMinutes
+        boolean waiveIfStartedBeforeDeadline
+        timestamp validFrom
+        timestamp validTo
+    }
+
+    SLA_VIOLATION_RECEIVED {
+        uuid id PK
+        uuid sourceEventId "eventId из Dispatch через Kafka"
+        uuid workOrderId
+        uuid slaIntervalId
+        uuid contractorId
+        string breachType "Reaction | Resolution"
+        timestamp deadlineAt
+        timestamp detectedAt
+        int overdueMinutes
+        string categoryCode
+        string status "Received | Applied | IgnoredByContract | Duplicate"
+        string ignoreReason
+        timestamp receivedAt
+    }
+
+    PENALTY {
+        uuid id PK
+        uuid contractId FK
+        uuid receivedViolationId FK
+        uuid workOrderId
+        uuid contractorId
+        string status "Draft | Issued | Disputed | Waived | Invoiced | Paid"
+        numeric amount
+        string currency "RUB"
+        string calculationMode "Automatic | Manual"
+        uuid appliedTermId FK
+        uuid invoiceId FK
+        string reason
+        timestamp issuedAt
+        timestamp dueAt
+        timestamp updatedAt
+    }
+
+    PENALTY_LINE {
+        uuid penaltyId FK
+        int lineNo
+        string formula
+        numeric baseValue
+        numeric coefficient
+        numeric amount
+        string comment
+    }
+
+    PENALTY_DISPUTE {
+        uuid id PK
+        uuid penaltyId FK
+        uuid raisedBy "contractorId"
+        string reason
+        string status "Open | Accepted | Rejected"
+        uuid reviewedBy "adminId мэрии"
+        string decisionComment
+        timestamp createdAt
+        timestamp decidedAt
+    }
+
+    INVOICE {
+        uuid id PK
+        uuid contractorId
+        string period "YYYY-MM"
+        string status "Draft | Issued | Sent | Paid | PartiallyPaid"
+        numeric totalAmount
+        numeric paidAmount
+        date issueDate
+        date dueDate
+        timestamp createdAt
+    }
+
+    INVOICE_PAYMENT {
+        uuid id PK
+        uuid invoiceId FK
+        numeric amount
+        date paidAt
+        string paymentRef
+        string status "Registered | Confirmed | Reversed"
+    }
+
+    OUTBOX {
+        bigint id PK
+        string aggregateType
+        uuid aggregateId
+        string eventType
+        int eventVersion
+        jsonb payload
+        timestamp createdAt
+        timestamp publishedAt
+    }
+
+    INBOX {
+        string consumerName
+        uuid eventId
+        string eventType
+        timestamp processedAt
+    }

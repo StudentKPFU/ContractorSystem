@@ -1,0 +1,63 @@
+flowchart TB
+    subgraph CLIENT[Клиент]
+        APP[Единое клиентское приложение<br/>интерфейс по роли]
+    end
+
+    subgraph EDGE[Периметр]
+        GW[API Gateway<br/>TLS, валидация токена, rate limit]
+        KC[Keycloak<br/>OIDC]
+        LDAP[(OpenLDAP<br/>учётные записи и роли)]
+    end
+
+    subgraph CORE[Бизнес-сервисы]
+        INC[Incident Service]
+        DIS[Dispatch Service]
+        NSI[NSI Service]
+        BIL[Billing Service]
+    end
+
+    subgraph SUPPORT[Вспомогательные]
+        FS[File Storage Service]
+        NOT[Notify Service]
+        AUD[Audit Service]
+    end
+
+    subgraph DATA[Хранилища]
+        PG[(PostgreSQL + PostGIS)]
+        MINIO[(MinIO)]
+        KFK[(Kafka)]
+        RD[(Redis)]
+    end
+
+    APP -->|HTTPS| GW
+    APP -->|OIDC| KC
+    GW -->|проверка токена| KC
+    KC --> LDAP
+
+    GW --> INC
+    GW --> DIS
+    GW --> NSI
+    GW --> BIL
+    GW --> FS
+
+    INC -->|события| KFK
+    DIS -->|события| KFK
+    BIL -->|события| KFK
+
+    KFK -->|подписка| AUD
+    KFK -->|подписка| NOT
+    KFK -->|подписка| DIS
+
+    INC --> PG
+    DIS --> PG
+    NSI --> PG
+    BIL --> PG
+    AUD --> PG
+
+    DIS -->|снимки справочников| NSI
+    INC -->|временные ссылки| FS
+    DIS -->|временные ссылки| FS
+    FS --> MINIO
+
+    APP -->|загрузка по pre-signed URL| MINIO
+    NOT -->|SignalR push| APP

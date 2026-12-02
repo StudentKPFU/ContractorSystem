@@ -1,0 +1,221 @@
+erDiagram
+    CITY ||--o{ ORGANIZATION : "работает в городе"
+    CITY ||--o{ FACILITY : "содержит объекты"
+    CITY ||--o{ COVERAGE_AREA : "делится на зоны"
+    CITY ||--o{ STREET : "содержит улицы"
+    STREET ||--o{ FACILITY : "адресная привязка"
+    ORGANIZATION ||--o{ COVERAGE_AREA : "обслуживает"
+    ORGANIZATION ||--o{ CONTRACTOR_TEAM_REF : "имеет бригады"
+    ORGANIZATION ||--o{ EMPLOYEE : "имеет сотрудников"
+    CONTRACTOR_TEAM_REF ||--o{ TEAM_MEMBER : "состав бригады"
+    EMPLOYEE ||--o{ TEAM_MEMBER : "участие в бригадах"
+    NSI_CATALOG_VERSION ||--o{ CONTRACTOR_TEAM_REF : "версионирует"
+    NSI_CATALOG_VERSION ||--o{ COVERAGE_AREA : "версионирует"
+    NSI_CATALOG_VERSION ||--o{ EMPLOYEE : "версионирует"
+    NSI_CATALOG_VERSION ||--o{ FACILITY : "версионирует"
+    NSI_CATALOG_VERSION ||--o{ SLA_RULE : "версионирует"
+    ASSET_KIND ||--o{ FACILITY : "определяет тип"
+    FACILITY ||--o{ FACILITY_ADDRESS : "адреса"
+    FACILITY ||--o{ FACILITY_RESPONSIBILITY : "ответственные"
+    ORGANIZATION ||--o{ FACILITY_RESPONSIBILITY : "отвечает за объект"
+    INCIDENT_CATEGORY ||--o{ FACILITY_RESPONSIBILITY : "по категории"
+    INCIDENT_CATEGORY ||--o{ SLA_RULE : "имеет нормативы"
+    SLA_RULE ||--o{ SLA_RULE_VERSION : "версии норматива"
+    COVERAGE_AREA ||--o{ COVERAGE_AREA_CATEGORY : "категории зоны"
+    INCIDENT_CATEGORY ||--o{ COVERAGE_AREA_CATEGORY : "входит в зону"
+
+    NSI_CATALOG_VERSION {
+        uuid id PK
+        string scope "Города | Зоны | Нормативы"
+        bigint versionNumber
+        timestamp publishedAt
+        string publishedBy
+        string checksum
+    }
+
+    CITY {
+        uuid id PK
+        string code
+        string name
+        string timezone "Europe/Moscow"
+        geometry boundary "PostGIS MultiPolygon 4326"
+        boolean isActive
+    }
+
+    ORGANIZATION {
+        uuid id PK
+        uuid cityId FK
+        uuid organizationTypeId FK
+        string legalName
+        string inn
+        string kpp
+        string status "Active | Suspended | Terminated"
+        boolean isIndependentCrew "без полигона, только по запросу УК"
+        timestamp validFrom
+        timestamp validTo
+    }
+
+    ORGANIZATION_TYPE {
+        string code PK "ManagementCompany | ResourceSupply | RoadService | Elevator | Other"
+        string name
+        boolean canOwnCoverage "имеет зоны обслуживания"
+        boolean canReceiveFromDispatch "может получить наряд напрямую"
+        boolean isActive
+    }
+
+    CONTRACTOR_TEAM_REF {
+        uuid id PK
+        uuid organizationId FK
+        string name
+        string kind "Crew | Brigade"
+        uuid foremanUserId "идентификатор из OpenLDAP"
+        int memberCount
+        boolean isActive
+        bigint catalogVersionId FK
+    }
+
+    EMPLOYEE {
+        uuid id PK "идентификатор пользователя из OpenLDAP"
+        uuid organizationId FK
+        string displayName
+        string role "Dispatcher | Worker | Foreman | Other"
+        boolean canBeLead "может быть главным на задаче"
+        string status "Active | Suspended | Dismissed"
+        timestamp validFrom
+        timestamp validTo
+        timestamp updatedAt
+    }
+
+    TEAM_MEMBER {
+        uuid teamId FK
+        uuid employeeId FK
+        string roleInTeam "Worker | Foreman"
+        boolean isActive
+        timestamp joinedAt
+        timestamp leftAt
+    }
+
+    COVERAGE_AREA {
+        uuid id PK
+        uuid cityId FK
+        uuid organizationId FK
+        string name
+        geometry polygon "PostGIS Polygon 4326"
+        int priority "если зоны пересекаются"
+        boolean coversAllCategories "ALL"
+        timestamp validFrom
+        timestamp validTo
+        uuid catalogVersionId FK
+    }
+
+    INCIDENT_CATEGORY {
+        uuid id PK
+        string code
+        string parentCode
+        string name
+        string defaultPriority "Critical | Normal | Low"
+        boolean isActive
+    }
+
+    SLA_RULE {
+        uuid id PK
+        string categoryCode
+        string cityCode
+        string priority
+        int reactionMinutes
+        int resolutionMinutes
+        string calendarMode "24x7 | WorkHours"
+        uuid catalogVersionId FK
+        boolean isActive
+        timestamp validFrom
+    }
+
+    SLA_RULE_VERSION {
+        uuid id PK
+        uuid slaRuleId FK
+        bigint versionNumber
+        int reactionMinutes
+        int resolutionMinutes
+        string calendarMode
+        timestamp changedAt
+        string changedBy
+    }
+
+    ASSET_KIND {
+        string code PK "ApartmentBuilding | RoadSegment | Pipe | Tunnel | Lift | TrafficLight | ..."
+        string name
+        string geometryKind "Point | LineString | Polygon | MultiPolygon"
+        string categoryGroup "ЖКХ | Дорожное | Благоустройство | Освещение | Транспорт | Прочее"
+        boolean hasFloors "атрибут этажности применим"
+        boolean hasLength "линейный объект с протяжённостью"
+        boolean isActive
+    }
+
+    FACILITY {
+        uuid id PK
+        uuid cityId FK
+        uuid assetKindCode FK
+        uuid parentRefId FK "мягкая ссылка на объект-контейнер, без иерархии"
+        string name
+        string description
+        geometry shape "PostGIS Point | LineString | Polygon | MultiPolygon 4326"
+        numeric lengthMeters "для линейных объектов"
+        numeric areaSqm "для площадных объектов"
+        int floors "только если применимо к виду"
+        int yearBuilt
+        uuid streetId FK "опционально, если объект привязан к улице"
+        string locationText "описание расположения"
+        uuid catalogVersionId FK
+        boolean isActive
+        timestamp updatedAt
+    }
+
+    FACILITY_ADDRESS {
+        uuid id PK
+        uuid facilityId FK
+        string street
+        string house
+        string building
+        string entranceInfo "только для зданий, необязательно"
+        string postalCode
+        boolean isPrimary
+    }
+
+    FACILITY_RESPONSIBILITY {
+        uuid id PK
+        uuid facilityId FK
+        string categoryCode FK "категория инцидента"
+        uuid organizationId FK
+        int priority "если допускается уточнение"
+        timestamp validFrom
+        timestamp validTo "NULL означает действующую ответственность"
+        string assignedBy "NSI | Admin"
+        timestamp createdAt
+    }
+
+    COVERAGE_AREA_CATEGORY {
+        uuid coverageAreaId FK
+        string categoryCode FK
+        boolean coversAll "вся категория целиком"
+    }
+
+    STREET {
+        uuid id PK
+        uuid cityId FK
+        string name
+        string nameFull
+        geometry centerline "PostGIS LineString 4326"
+        boolean isActive
+    }
+
+    NSI_SYNC_LOG {
+        bigint id PK
+        string consumer "Dispatch или другой сервис"
+        string scope
+        bigint fromVersion
+        bigint toVersion
+        timestamp startedAt
+        timestamp finishedAt
+        string status "Success | Failed | Partial"
+        string errorMessage
+    }

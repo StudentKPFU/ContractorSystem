@@ -1,0 +1,950 @@
+{
+  "meta": {
+    "version": "1.0",
+    "date": "2026-12-02",
+    "topics": [
+      {
+        "name": "incident.events",
+        "owner": "Incident Service",
+        "partitionKey": "incidentId",
+        "notes": "События инцидентов и обращений"
+      },
+      {
+        "name": "work-order.events",
+        "owner": "Dispatch Service",
+        "partitionKey": "workOrderId",
+        "notes": "Жизненный цикл нарядов и SLA"
+      },
+      {
+        "name": "billing.events",
+        "owner": "Billing Service",
+        "partitionKey": "penaltyId",
+        "notes": "Штрафы и счета"
+      },
+      {
+        "name": "attachment.events",
+        "owner": "File Storage Service",
+        "partitionKey": "attachmentId",
+        "notes": "Статусы файлов"
+      },
+      {
+        "name": "notification.events",
+        "owner": "Notify Service",
+        "partitionKey": "notificationId",
+        "notes": "Статусы доставки"
+      },
+      {
+        "name": "nsi.catalog.events",
+        "owner": "NSI Service",
+        "partitionKey": "scope",
+        "notes": "Версии справочников"
+      }
+    ],
+    "envelope": {
+      "eventId": "uuid, генерируется в Outbox при вставке, UNIQUE",
+      "eventType": "string, имя события из каталога",
+      "eventVersion": "int, версия контракта, начинается с 1",
+      "occurredAt": "timestamp, бизнес-время события",
+      "correlationId": "uuid, сквозная цепочка обработки",
+      "causationId": "uuid, eventId события-причины (для событий, порождённых другими событиями)",
+      "actorId": "uuid, nullable для системных событий",
+      "actorRole": "string, nullable",
+      "tenantId": "uuid, nullable для общегородских событий",
+      "payload": "jsonb, поля конкретного события"
+    }
+  },
+  "events": [
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "ReportCreated",
+      "eventVersion": 1,
+      "description": "Обращение создано, ждёт валидации",
+      "fields": {
+        "reportId": "uuid",
+        "residentId": "uuid",
+        "channel": "string: Portal | Admin | Hotline",
+        "categoryCode": "string",
+        "description": "string",
+        "addressText": "string|null",
+        "latitude": "numeric|null",
+        "longitude": "numeric|null",
+        "attachmentIds": "uuid[]",
+        "createdAt": "timestamp"
+      },
+      "partitionKey": "incidentId (reportId до создания инцидента)",
+      "consumers": [
+        {
+          "Dispatch Service": "для проекции обращений, если требуется"
+        },
+        {
+          "Notify Service": "уведомление о приёме"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции создания Report",
+      "notes": "Если Report и Incident создаются в одной транзакции, событие может не публиковаться отдельно — тогда поле reportId присутствует в IncidentCreated"
+    },
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "IncidentCreated",
+      "eventVersion": 1,
+      "description": "Инцидент зарегистрирован (статус Registered)",
+      "fields": {
+        "incidentId": "uuid",
+        "reportId": "uuid",
+        "residentId": "uuid",
+        "categoryCode": "string",
+        "assetId": "uuid|null",
+        "latitude": "numeric",
+        "longitude": "numeric",
+        "registeredAt": "timestamp",
+        "tenantId": "uuid (город)",
+        "correlationId": "uuid"
+      },
+      "partitionKey": "incidentId",
+      "consumers": [
+        {
+          "Dispatch Service": "маршрутизация: объект → зона → назначение"
+        },
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "подтверждение жителю"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции регистрации инцидента",
+      "notes": "Главное событие для Dispatch. Дубликаты определяет Dispatch"
+    },
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "IncidentRejected",
+      "eventVersion": 1,
+      "description": "Обращение отклонено при валидации",
+      "fields": {
+        "reportId": "uuid",
+        "residentId": "uuid",
+        "reason": "string",
+        "rejectedAt": "timestamp"
+      },
+      "partitionKey": "reportId",
+      "consumers": [
+        {
+          "Notify Service": "уведомление жителю"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции отклонения",
+      "notes": "Инцидент при этом не создаётся"
+    },
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "IncidentStatusChanged",
+      "eventVersion": 1,
+      "description": "Смена статуса инцидента",
+      "fields": {
+        "incidentId": "uuid",
+        "fromStatus": "string",
+        "toStatus": "string",
+        "changedBy": "uuid|null",
+        "actorRole": "string|null",
+        "reason": "string|null",
+        "changedAt": "timestamp"
+      },
+      "partitionKey": "incidentId",
+      "consumers": [
+        {
+          "Audit Service": "история статусов"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции смены статуса",
+      "notes": "Заменил INCIDENT_STATUS_HISTORY; история переходов восстанавливается из аудита"
+    },
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "ResidentDecisionReceived",
+      "eventVersion": 1,
+      "description": "Житель выразил решение по результату работ",
+      "fields": {
+        "incidentId": "uuid",
+        "residentId": "uuid",
+        "decision": "string: Confirmed | Rejected | Reopened",
+        "comment": "string|null",
+        "decidedAt": "timestamp"
+      },
+      "partitionKey": "incidentId",
+      "consumers": [
+        {
+          "Dispatch Service": "принять решение, создать новый наряд или закрыть наряд"
+        },
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить УК"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции решения жителя",
+      "notes": "Событие триггерит Dispatch: Confirmed → закрыть наряд, Rejected → новый наряд, Reopened → тот же наряд в работу"
+    },
+    {
+      "topic": "incident.events",
+      "publisher": "Incident Service",
+      "name": "IncidentClosed",
+      "eventVersion": 1,
+      "description": "Инцидент закрыт",
+      "fields": {
+        "incidentId": "uuid",
+        "closeReason": "string: ResidentConfirmed | AutoTimeout | AdminDecision",
+        "closedBy": "uuid|null",
+        "closedAt": "timestamp"
+      },
+      "partitionKey": "incidentId",
+      "consumers": [
+        {
+          "Dispatch Service": "закрыть соответствующий наряд, если ещё открыт"
+        },
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить участников"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции закрытия",
+      "notes": "При AutoTimeout — окно 7 дней истекло без действий жителя"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderAssigned",
+      "eventVersion": 1,
+      "description": "Наряд создан и назначен УК",
+      "fields": {
+        "workOrderId": "uuid",
+        "incidentId": "uuid",
+        "primaryIncidentId": "uuid",
+        "categoryCode": "string",
+        "assetId": "uuid|null",
+        "latitude": "numeric",
+        "longitude": "numeric",
+        "contractorId": "uuid",
+        "projectionVersion": "bigint",
+        "slaInterval": {
+          "intervalIndex": "int",
+          "slaRuleId": "uuid",
+          "reactionDeadline": "timestamp",
+          "resolutionDeadline": "timestamp"
+        },
+        "assignedAt": "timestamp",
+        "correlationId": "uuid"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить диспетчера УК"
+        },
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Incident Service": "обновить статус инцидента в Assigned"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции маршрутизации",
+      "notes": "SLA запускается одновременно с назначением; активный интервал фиксируется в WORK_ORDER.activeSlaIntervalId"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderAccepted",
+      "eventVersion": 1,
+      "description": "УК приняла наряд",
+      "fields": {
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "acceptedBy": "uuid",
+        "acceptedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "обновление статуса"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции принятия",
+      "notes": "Первый SLA-интервал не сбрасывается"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderRejectedByContractor",
+      "eventVersion": 1,
+      "description": "УК отклонила наряд, требуется ручной разбор",
+      "fields": {
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "rejectedBy": "uuid",
+        "reason": "string",
+        "rejectedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить мэрию"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции отклонения",
+      "notes": "SLA текущего интервала останавливается; наряд переходит в ManualReview"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderReassigned",
+      "eventVersion": 1,
+      "description": "Мэрия переназначила наряд другой УК",
+      "fields": {
+        "workOrderId": "uuid",
+        "oldContractorId": "uuid",
+        "newContractorId": "uuid",
+        "assignmentVersion": "int",
+        "newSlaInterval": {
+          "intervalIndex": "int",
+          "reactionDeadline": "timestamp",
+          "resolutionDeadline": "timestamp"
+        },
+        "manualReviewId": "uuid|null",
+        "reassignedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить новую УК"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции переназначения",
+      "notes": "Новый SLA-интервал с нуля для новой УК"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderAssignedToWorker",
+      "eventVersion": 1,
+      "description": "Наряд назначен одному исполнителю",
+      "fields": {
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "workerId": "uuid",
+        "teamId": "uuid|null",
+        "assignedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "задача в списке исполнителя"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции назначения",
+      "notes": "Назначение внутри tenant УК; проверка через WORKER_PROJECTION"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderAssignedToTeamMembers",
+      "eventVersion": 1,
+      "description": "Наряд назначен части бригады с главным",
+      "fields": {
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "teamId": "uuid",
+        "workerIds": "uuid[]",
+        "leadWorkerId": "uuid",
+        "assignedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "задачи всем назначенным"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции назначения",
+      "notes": "Акт/фото отправляет leadWorkerId"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderAssignedToWholeCrew",
+      "eventVersion": 1,
+      "description": "Наряд назначен всей бригаде",
+      "fields": {
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "teamId": "uuid",
+        "foremanId": "uuid",
+        "workerIds": "uuid[]",
+        "assignedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "задачи всем сотрудникам бригады"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции назначения",
+      "notes": "Используется штатный бригадир бригады"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkStarted",
+      "eventVersion": 1,
+      "description": "Работы начаты",
+      "fields": {
+        "workOrderId": "uuid",
+        "startedBy": "uuid",
+        "workerIds": "uuid[]|null",
+        "startedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "обновить статус"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции начала работ",
+      "notes": "workerIds заполнено при групповом старте"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkCompletionSubmitted",
+      "eventVersion": 1,
+      "description": "Отчёт о выполнении отправлен на проверку",
+      "fields": {
+        "workOrderId": "uuid",
+        "submittedBy": "uuid",
+        "leadWorkerId": "uuid|null",
+        "attachmentIds": "uuid[]",
+        "note": "string|null",
+        "submittedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить диспетчера УК"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции отправки отчёта",
+      "notes": "SLA продолжает идти до решения диспетчера"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkCompletionRejected",
+      "eventVersion": 1,
+      "description": "Диспетчер отклонил отчёт исполнителей",
+      "fields": {
+        "workOrderId": "uuid",
+        "reviewedBy": "uuid",
+        "comments": "string",
+        "reviewedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить исполнителей"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции отклонения отчёта",
+      "notes": "Задача возвращается исполнителям, SLA не сбрасывается"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderWorkersReassigned",
+      "eventVersion": 1,
+      "description": "Диспетчер изменил состав исполнителей",
+      "fields": {
+        "workOrderId": "uuid",
+        "workerIds": "uuid[]",
+        "leadWorkerId": "uuid|null",
+        "teamId": "uuid|null",
+        "reassignedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "обновить списки задач"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции переназначения",
+      "notes": "Возможно до начала работ или после отклонения отчёта"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderResolved",
+      "eventVersion": 1,
+      "description": "Диспетчер принял результат, наряд выполнен",
+      "fields": {
+        "workOrderId": "uuid",
+        "incidentId": "uuid",
+        "resolvedBy": "uuid",
+        "resolvedAt": "timestamp",
+        "attachmentIds": "uuid[]"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Incident Service": "перевести инцидент в AwaitingResident"
+        },
+        {
+          "Notify Service": "уведомить жителя"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции принятия отчёта",
+      "notes": "Текущий SLA-интервал останавливается; наряд ожидает подтверждения жителя или окна 7 дней"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderClosed",
+      "eventVersion": 1,
+      "description": "Наряд окончательно закрыт",
+      "fields": {
+        "workOrderId": "uuid",
+        "incidentId": "uuid",
+        "closedAt": "timestamp",
+        "closeReason": "string: ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Incident Service": "открыть окно 7 дней или закрыть инцидент"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции закрытия",
+      "notes": "Триггер для INCIDENT_COMPLAINT_WINDOW в Incident Service"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "WorkOrderReopenedForRework",
+      "eventVersion": 1,
+      "description": "Наряд возвращён в работу после претензии жителя",
+      "fields": {
+        "workOrderId": "uuid",
+        "incidentId": "uuid",
+        "reopenedBy": "uuid",
+        "newSlaInterval": {
+          "intervalIndex": "int",
+          "startedAt": "timestamp",
+          "resolutionDeadline": "timestamp"
+        },
+        "residentComment": "string|null",
+        "reopenedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить исполнителей и УК"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции возврата в работу",
+      "notes": "Новый SLA-интервал с нуля; счётчик reopenCount устарел, порядок восстанавливается по интервалам"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "SlaViolationDetected",
+      "eventVersion": 1,
+      "description": "Зафиксировано нарушение SLA",
+      "fields": {
+        "violationId": "uuid",
+        "workOrderId": "uuid",
+        "slaIntervalId": "uuid",
+        "contractorId": "uuid",
+        "breachType": "string: Reaction | Resolution",
+        "deadlineAt": "timestamp",
+        "detectedAt": "timestamp",
+        "overdueMinutes": "int (snapshot)"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Billing Service": "начислить штраф по условиям договора"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции SLA-сканера",
+      "notes": "Поле billingEventId убрано: Billing сам решает, применять ли нарушение по договору"
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
+      "name": "ManualReviewDecisionRecorded",
+      "eventVersion": 1,
+      "description": "Мэрия приняла решение по ручному разбору",
+      "fields": {
+        "manualReviewId": "uuid",
+        "workOrderId": "uuid",
+        "kind": "string: ContractorRejected | ResidentDispute | Other",
+        "decision": "string",
+        "decisionReason": "string",
+        "newContractorId": "uuid|null",
+        "decidedBy": "uuid",
+        "decidedAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить стороны"
+        },
+        {
+          "Incident Service": "при необходимости обновить статус"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции решения",
+      "notes": "Поля contractorReason и residentComment хранятся в MANUAL_REVIEW; в событие выносится только итог решения"
+    },
+    {
+      "topic": "billing.events",
+      "publisher": "Billing Service",
+      "name": "PenaltyIssued",
+      "eventVersion": 1,
+      "description": "Штраф выставлен по нарушению SLA",
+      "fields": {
+        "penaltyId": "uuid",
+        "workOrderId": "uuid",
+        "contractorId": "uuid",
+        "amount": "numeric",
+        "currency": "string",
+        "calculationMode": "string: Automatic | Manual",
+        "appliedTermId": "uuid",
+        "issuedAt": "timestamp",
+        "dueAt": "timestamp"
+      },
+      "partitionKey": "penaltyId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить УК"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции начисления",
+      "notes": "Может быть IgnoredByContract, тогда событие не публикуется, а SLA_VIOLATION_RECEIVED получает статус"
+    },
+    {
+      "topic": "billing.events",
+      "publisher": "Billing Service",
+      "name": "PenaltyDisputed",
+      "eventVersion": 1,
+      "description": "Подрядчик оспорил штраф",
+      "fields": {
+        "penaltyId": "uuid",
+        "raisedBy": "uuid",
+        "reason": "string",
+        "raisedAt": "timestamp"
+      },
+      "partitionKey": "penaltyId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить мэрию"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции оспаривания",
+      "notes": "Статус штрафа переходит в Disputed"
+    },
+    {
+      "topic": "billing.events",
+      "publisher": "Billing Service",
+      "name": "PenaltyResolved",
+      "eventVersion": 1,
+      "description": "Решение по спору о штрафе",
+      "fields": {
+        "penaltyId": "uuid",
+        "outcome": "string: Accepted | Rejected | Waived",
+        "reviewedBy": "uuid",
+        "decisionComment": "string",
+        "decidedAt": "timestamp"
+      },
+      "partitionKey": "penaltyId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить УК"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции решения",
+      "notes": "Waived — штраф отменён; Accepted — штраф подтверждён"
+    },
+    {
+      "topic": "billing.events",
+      "publisher": "Billing Service",
+      "name": "InvoiceIssued",
+      "eventVersion": 1,
+      "description": "Счёт по штрафам за период сформирован",
+      "fields": {
+        "invoiceId": "uuid",
+        "contractorId": "uuid",
+        "period": "string: YYYY-MM",
+        "totalAmount": "numeric",
+        "penaltyIds": "uuid[]",
+        "issuedAt": "timestamp",
+        "dueDate": "date"
+      },
+      "partitionKey": "invoiceId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        },
+        {
+          "Notify Service": "уведомить УК"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции выставления счёта",
+      "notes": "Штрафы переходят в статус Invoiced"
+    },
+    {
+      "topic": "billing.events",
+      "publisher": "Billing Service",
+      "name": "InvoicePaymentRegistered",
+      "eventVersion": 1,
+      "description": "Оплата по счёту зарегистрирована",
+      "fields": {
+        "invoiceId": "uuid",
+        "paymentId": "uuid",
+        "amount": "numeric",
+        "paidAt": "date",
+        "paymentRef": "string"
+      },
+      "partitionKey": "invoiceId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции регистрации платежа",
+      "notes": "Обновляет paidAmount счёта"
+    },
+    {
+      "topic": "attachment.events",
+      "publisher": "File Storage Service",
+      "name": "AttachmentUploaded",
+      "eventVersion": 1,
+      "description": "Файл загружен по временной ссылке",
+      "fields": {
+        "attachmentId": "uuid",
+        "ownerId": "uuid",
+        "tenantId": "uuid",
+        "objectKey": "string",
+        "contentType": "string",
+        "sizeBytes": "bigint",
+        "uploadedAt": "timestamp"
+      },
+      "partitionKey": "attachmentId",
+      "consumers": [
+        {
+          "Notify Service": "не требуется"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции подтверждения загрузки",
+      "notes": "Клиент подтверждает загрузку сам; сервис проверяет наличие объекта в MinIO"
+    },
+    {
+      "topic": "attachment.events",
+      "publisher": "File Storage Service",
+      "name": "AttachmentScanCompleted",
+      "eventVersion": 1,
+      "description": "Антивирусная проверка файла завершена",
+      "fields": {
+        "attachmentId": "uuid",
+        "result": "string: Clean | Infected | Error",
+        "scannedAt": "timestamp"
+      },
+      "partitionKey": "attachmentId",
+      "consumers": [
+        {
+          "File Storage Service": "обновить статус вложения"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции результата сканирования",
+      "notes": "При Infected вложение переходит в Rejected"
+    },
+    {
+      "topic": "attachment.events",
+      "publisher": "File Storage Service",
+      "name": "AttachmentOrphanDetected",
+      "eventVersion": 1,
+      "description": "Файл не привязан за TTL, кандидат на удаление",
+      "fields": {
+        "attachmentId": "uuid",
+        "detectedAt": "timestamp",
+        "scheduledDeleteAt": "timestamp"
+      },
+      "partitionKey": "attachmentId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции обнаружения осиротевшего файла",
+      "notes": "Удаление выполняется позже отдельным процессом"
+    },
+    {
+      "topic": "notification.events",
+      "publisher": "Notify Service",
+      "name": "NotificationDelivered",
+      "eventVersion": 1,
+      "description": "Уведомление доставлено получателю",
+      "fields": {
+        "notificationId": "uuid",
+        "recipientId": "uuid",
+        "channel": "string: InApp | Push | Email",
+        "deliveredAt": "timestamp"
+      },
+      "partitionKey": "notificationId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции доставки",
+      "notes": "Для отслеживания доставки"
+    },
+    {
+      "topic": "notification.events",
+      "publisher": "Notify Service",
+      "name": "NotificationFailed",
+      "eventVersion": 1,
+      "description": "Уведомление не доставлено",
+      "fields": {
+        "notificationId": "uuid",
+        "recipientId": "uuid",
+        "channel": "string",
+        "attempt": "int",
+        "failureReason": "string",
+        "failedAt": "timestamp"
+      },
+      "partitionKey": "notificationId",
+      "consumers": [
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции неудачной доставки",
+      "notes": "Повторные попытки делаются самим Notify"
+    },
+    {
+      "topic": "nsi.catalog.events",
+      "publisher": "NSI Service",
+      "name": "CatalogVersionPublished",
+      "eventVersion": 1,
+      "description": "Новая версия справочника опубликована",
+      "fields": {
+        "scope": "string: Cities | CoverageAreas | SLARules | Facilities | Employees | Teams",
+        "catalogVersion": "bigint",
+        "checksum": "string",
+        "publishedBy": "uuid",
+        "publishedAt": "timestamp"
+      },
+      "partitionKey": "scope",
+      "consumers": [
+        {
+          "Dispatch Service": "обновить GIS_PROJECTION, SLA_RULE, TEAM_PROJECTION, WORKER_PROJECTION, FACILITY_PROJECTION"
+        },
+        {
+          "Notify Service": "не требуется"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции публикации версии",
+      "notes": "Dispatch запрашивает снимок новой версии по API NSI; событие только сигналит об изменении"
+    },
+    {
+      "topic": "nsi.catalog.events",
+      "publisher": "NSI Service",
+      "name": "FacilityResponsibilityChanged",
+      "eventVersion": 1,
+      "description": "Изменена ответственность по объекту",
+      "fields": {
+        "facilityId": "uuid",
+        "categoryCode": "string",
+        "organizationId": "uuid|null",
+        "validFrom": "timestamp",
+        "validTo": "timestamp|null",
+        "changedAt": "timestamp"
+      },
+      "partitionKey": "scope",
+      "consumers": [
+        {
+          "Dispatch Service": "обновить FACILITY_RESPONSIBILITY_PROJECTION"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции изменения ответственности",
+      "notes": "Влияет на маршрутизацию по объекту"
+    }
+  ]
+}
