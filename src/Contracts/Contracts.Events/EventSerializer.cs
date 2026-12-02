@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Contracts.Events;
 
@@ -8,8 +9,9 @@ namespace Contracts.Events;
 /// </summary>
 /// <remarks>
 /// Настройки соответствуют <c>contracts/envelope.schema.json</c>:
-/// имена полей в camelCase, необязательные поля пишутся как <c>null</c> (схема их допускает),
-/// а лишние поля при чтении запрещены — как <c>additionalProperties: false</c> в схеме.
+/// имена полей в camelCase, незаполненные необязательные поля не пишутся вовсе
+/// (схема их не требует, а <c>residentId</c> допускает только строку, не <c>null</c>),
+/// лишние поля при чтении запрещены — как <c>additionalProperties: false</c> в схеме.
 /// Даты пишутся в ISO 8601 через <see cref="DateTimeOffset"/>.
 /// </remarks>
 public static class EventSerializer
@@ -45,8 +47,9 @@ public static class EventSerializer
     {
         var options = new JsonSerializerOptions
         {
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             WriteIndented = false,
         };
