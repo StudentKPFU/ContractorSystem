@@ -114,6 +114,8 @@ erDiagram
         string parentCode
         string name
         string defaultPriority "Critical | Normal | Low"
+        int duplicateWindowHours "окно поиска дубликатов, по умолчанию 24"
+        int duplicateRadiusMeters "радиус поиска дубликатов, по умолчанию 50"
         boolean isActive
     }
 
@@ -124,7 +126,6 @@ erDiagram
         string priority
         int reactionMinutes
         int resolutionMinutes
-        string calendarMode "24x7 | WorkHours"
         uuid catalogVersionId FK
         boolean isActive
         timestamp validFrom
@@ -136,7 +137,6 @@ erDiagram
         bigint versionNumber
         int reactionMinutes
         int resolutionMinutes
-        string calendarMode
         timestamp changedAt
         string changedBy
     }

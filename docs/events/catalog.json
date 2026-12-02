@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": "1.0",
+    "version": "1.1",
     "date": "2026-12-02",
     "topics": [
       {
@@ -307,7 +307,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции отклонения",
-      "notes": "SLA текущего интервала останавливается; наряд переходит в ManualReview"
+      "notes": "SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Отказ фиксируется в аудите без автоматического штрафа (ADR-012)."
     },
     {
       "topic": "work-order.events",
@@ -636,7 +636,7 @@
         "manualReviewId": "uuid",
         "workOrderId": "uuid",
         "kind": "string: ContractorRejected | ResidentDispute | Other",
-        "decision": "string",
+        "decision": "string: Rework | ConfirmCompletion | ReassignContractor | CancelIncident",
         "decisionReason": "string",
         "newContractorId": "uuid|null",
         "decidedBy": "uuid",
@@ -645,17 +645,17 @@
       "partitionKey": "workOrderId",
       "consumers": [
         {
+          "Incident Service": "ConfirmCompletion и CancelIncident закрывают инцидент"
+        },
+        {
           "Audit Service": "журнал"
         },
         {
           "Notify Service": "уведомить стороны"
-        },
-        {
-          "Incident Service": "при необходимости обновить статус"
         }
       ],
       "producedWhen": "COMMIT транзакции решения",
-      "notes": "Поля contractorReason и residentComment хранятся в MANUAL_REVIEW; в событие выносится только итог решения"
+      "notes": "Решения по ADR-012. SLA на время разбора остановлен (ADR-013). После Rework и ReassignContractor открывается новый интервал SLA."
     },
     {
       "topic": "billing.events",
@@ -708,7 +708,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции оспаривания",
-      "notes": "Статус штрафа переходит в Disputed"
+      "notes": "Статус штрафа переходит в Disputed Отложено после MVP."
     },
     {
       "topic": "billing.events",
@@ -733,7 +733,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции решения",
-      "notes": "Waived — штраф отменён; Accepted — штраф подтверждён"
+      "notes": "Waived — штраф отменён; Accepted — штраф подтверждён Отложено после MVP."
     },
     {
       "topic": "billing.events",
@@ -760,7 +760,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции выставления счёта",
-      "notes": "Штрафы переходят в статус Invoiced"
+      "notes": "Штрафы переходят в статус Invoiced Отложено после MVP."
     },
     {
       "topic": "billing.events",
@@ -782,7 +782,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции регистрации платежа",
-      "notes": "Обновляет paidAmount счёта"
+      "notes": "Обновляет paidAmount счёта Отложено после MVP."
     },
     {
       "topic": "attachment.events",
@@ -829,7 +829,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции результата сканирования",
-      "notes": "При Infected вложение переходит в Rejected"
+      "notes": "При Infected вложение переходит в Rejected Отложено после MVP."
     },
     {
       "topic": "attachment.events",
@@ -849,7 +849,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции обнаружения осиротевшего файла",
-      "notes": "Удаление выполняется позже отдельным процессом"
+      "notes": "Удаление выполняется позже отдельным процессом Отложено после MVP."
     },
     {
       "topic": "notification.events",
@@ -860,7 +860,7 @@
       "fields": {
         "notificationId": "uuid",
         "recipientId": "uuid",
-        "channel": "string: InApp | Push | Email",
+        "channel": "string: InApp | Email",
         "deliveredAt": "timestamp"
       },
       "partitionKey": "notificationId",
@@ -881,7 +881,7 @@
       "fields": {
         "notificationId": "uuid",
         "recipientId": "uuid",
-        "channel": "string",
+        "channel": "string: InApp | Email",
         "attempt": "int",
         "failureReason": "string",
         "failedAt": "timestamp"

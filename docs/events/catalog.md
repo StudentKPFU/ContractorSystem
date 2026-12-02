@@ -1,6 +1,6 @@
 # Каталог событий
 
-Версия 1.0 · 2026-12-02
+Версия 1.1 · 2026-12-02
 
 ## Топики
 
@@ -193,7 +193,7 @@
 | `longitude` | numeric |
 | `contractorId` | uuid |
 | `projectionVersion` | bigint |
-| `slaInterval` | [object Object] |
+| `slaInterval` | {"intervalIndex":"int","slaRuleId":"uuid","reactionDeadline":"timestamp","resolutionDeadline":"timestamp"} |
 | `assignedAt` | timestamp |
 | `correlationId` | uuid |
 
@@ -247,7 +247,7 @@
 
 **Когда публикуется:** COMMIT транзакции отклонения
 
-**Замечания:** SLA текущего интервала останавливается; наряд переходит в ManualReview
+**Замечания:** SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Отказ фиксируется в аудите без автоматического штрафа (ADR-012).
 
 ### `WorkOrderReassigned` (v1)
 
@@ -261,7 +261,7 @@
 | `oldContractorId` | uuid |
 | `newContractorId` | uuid |
 | `assignmentVersion` | int |
-| `newSlaInterval` | [object Object] |
+| `newSlaInterval` | {"intervalIndex":"int","reactionDeadline":"timestamp","resolutionDeadline":"timestamp"} |
 | `manualReviewId` | uuid|null |
 | `reassignedAt` | timestamp |
 
@@ -483,7 +483,7 @@
 | `workOrderId` | uuid |
 | `incidentId` | uuid |
 | `reopenedBy` | uuid |
-| `newSlaInterval` | [object Object] |
+| `newSlaInterval` | {"intervalIndex":"int","startedAt":"timestamp","resolutionDeadline":"timestamp"} |
 | `residentComment` | string|null |
 | `reopenedAt` | timestamp |
 
@@ -531,20 +531,20 @@
 | `manualReviewId` | uuid |
 | `workOrderId` | uuid |
 | `kind` | string: ContractorRejected | ResidentDispute | Other |
-| `decision` | string |
+| `decision` | string: Rework | ConfirmCompletion | ReassignContractor | CancelIncident |
 | `decisionReason` | string |
 | `newContractorId` | uuid|null |
 | `decidedBy` | uuid |
 | `decidedAt` | timestamp |
 
 **Потребители:**
+- Incident Service — ConfirmCompletion и CancelIncident закрывают инцидент
 - Audit Service — журнал
 - Notify Service — уведомить стороны
-- Incident Service — при необходимости обновить статус
 
 **Когда публикуется:** COMMIT транзакции решения
 
-**Замечания:** Поля contractorReason и residentComment хранятся в MANUAL_REVIEW; в событие выносится только итог решения
+**Замечания:** Решения по ADR-012. SLA на время разбора остановлен (ADR-013). После Rework и ReassignContractor открывается новый интервал SLA.
 
 ## Billing Service
 
@@ -593,7 +593,7 @@
 
 **Когда публикуется:** COMMIT транзакции оспаривания
 
-**Замечания:** Статус штрафа переходит в Disputed
+**Замечания:** Статус штрафа переходит в Disputed Отложено после MVP.
 
 ### `PenaltyResolved` (v1)
 
@@ -615,7 +615,7 @@
 
 **Когда публикуется:** COMMIT транзакции решения
 
-**Замечания:** Waived — штраф отменён; Accepted — штраф подтверждён
+**Замечания:** Waived — штраф отменён; Accepted — штраф подтверждён Отложено после MVP.
 
 ### `InvoiceIssued` (v1)
 
@@ -639,7 +639,7 @@
 
 **Когда публикуется:** COMMIT транзакции выставления счёта
 
-**Замечания:** Штрафы переходят в статус Invoiced
+**Замечания:** Штрафы переходят в статус Invoiced Отложено после MVP.
 
 ### `InvoicePaymentRegistered` (v1)
 
@@ -660,7 +660,7 @@
 
 **Когда публикуется:** COMMIT транзакции регистрации платежа
 
-**Замечания:** Обновляет paidAmount счёта
+**Замечания:** Обновляет paidAmount счёта Отложено после MVP.
 
 ## File Storage Service
 
@@ -705,7 +705,7 @@
 
 **Когда публикуется:** COMMIT транзакции результата сканирования
 
-**Замечания:** При Infected вложение переходит в Rejected
+**Замечания:** При Infected вложение переходит в Rejected Отложено после MVP.
 
 ### `AttachmentOrphanDetected` (v1)
 
@@ -724,7 +724,7 @@
 
 **Когда публикуется:** COMMIT транзакции обнаружения осиротевшего файла
 
-**Замечания:** Удаление выполняется позже отдельным процессом
+**Замечания:** Удаление выполняется позже отдельным процессом Отложено после MVP.
 
 ## Notify Service
 
@@ -738,7 +738,7 @@
 |---|---|
 | `notificationId` | uuid |
 | `recipientId` | uuid |
-| `channel` | string: InApp | Push | Email |
+| `channel` | string: InApp | Email |
 | `deliveredAt` | timestamp |
 
 **Потребители:**
@@ -758,7 +758,7 @@
 |---|---|
 | `notificationId` | uuid |
 | `recipientId` | uuid |
-| `channel` | string |
+| `channel` | string: InApp | Email |
 | `attempt` | int |
 | `failureReason` | string |
 | `failedAt` | timestamp |

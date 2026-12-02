@@ -19,6 +19,7 @@ erDiagram
     TEAM_PROJECTION ||--o{ WORK_ORDER_ASSIGNMENT : "назначенная бригада"
     WORKER_PROJECTION ||--o{ WORK_ORDER_WORKER : "назначенный исполнитель"
     SLA_RULE ||--o{ SLA_INTERVAL : "правило для интервала"
+    CATEGORY_PROJECTION ||--o{ SLA_RULE : "нормативы категории"
 
     WORK_ORDER {
         uuid id PK
@@ -112,7 +113,6 @@ erDiagram
         string priority "Critical | Normal | Low"
         int reactionMinutes
         int resolutionMinutes
-        string calendarMode "24x7 | WorkHours"
         bigint sourceVersion "версия из NSI"
         boolean isActive
     }
@@ -126,7 +126,7 @@ erDiagram
         timestamp reactionDeadline
         timestamp resolutionDeadline
         timestamp stoppedAt
-        string stopReason "Resolved | ContractorRejected | ResidentRejected | WorkOrderClosed | ManualHold"
+        string stopReason "Resolved | ContractorRejected | ResidentRejected | WorkOrderClosed | ManualReview"
         uuid triggerEventId
     }
 
@@ -188,7 +188,7 @@ erDiagram
         uuid assignedAdminId
         string contractorReason "обоснование диспетчера УК"
         string residentComment "временная копия комментария жителя"
-        string decision
+        string decision "Rework | ConfirmCompletion | ReassignContractor | CancelIncident"
         string decisionReason "обоснование решения мэрии"
         uuid newContractorId
         timestamp createdAt
@@ -271,6 +271,17 @@ erDiagram
         uuid teamId FK
         string displayName
         string roles "Worker | LeadWorker | Foreman"
+        boolean isActive
+        bigint sourceVersion "версия из NSI"
+        timestamp syncedAt
+    }
+
+    CATEGORY_PROJECTION {
+        string code PK
+        string name
+        string defaultPriority
+        int duplicateWindowHours "окно поиска дубликатов"
+        int duplicateRadiusMeters "радиус поиска дубликатов"
         boolean isActive
         bigint sourceVersion "версия из NSI"
         timestamp syncedAt

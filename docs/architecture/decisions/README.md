@@ -34,3 +34,10 @@
 | [009](009-mvp-no-external-crews.md) | Отсутствие внешних бригад в MVP | Принято |
 | [010](010-employees-in-nsi.md) | Сотрудники и бригады в NSI | Принято |
 | [011](011-sla-violation-snapshot.md) | Нарушение SLA как снапшот | Принято |
+| [012](012-manual-review-decisions.md) | Решения ручного разбора мэрией | Принято |
+| [013](013-sla-stopped-during-review.md) | SLA останавливается на время разбора | Принято |
+| [014](014-no-business-calendar.md) | Календарь рабочих часов не используется | Принято |
+| [015](015-duplicate-detection-rules.md) | Правила определения дубликатов | Принято |
+| [016](016-identity-ldap-keycloak-nsi.md) | Связь идентификаторов LDAP, Keycloak и NSI | Принято |
+| [017](017-notifications-signalr-email.md) | Уведомления: SignalR и email | Принято |
+| [018](018-single-kafka-broker-mvp.md) | Один брокер Kafka в MVP | Принято |
