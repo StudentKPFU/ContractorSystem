@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/event-envelope.schema.json",
+  "title": "Event Envelope",
+  "description": "Общий конверт любого интеграционного события платформы",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "occurredAt",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Уникальный идентификатор события. Генерируется в Outbox при вставке."
+    },
+    "eventType": {
+      "type": "string",
+      "description": "Имя события из каталога"
+    },
+    "eventVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Версия контракта события"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Бизнес-время события"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Сквозная цепочка обработки"
+    },
+    "causationId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "eventId события-причины"
+    },
+    "actorId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Идентификатор пользователя, инициировавшего действие"
+    },
+    "actorRole": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Роль пользователя на момент действия"
+    },
+    "tenantId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Организация, к которой относится событие"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Тело события, специфичное для типа"
+    }
+  },
+  "additionalProperties": false
+}
