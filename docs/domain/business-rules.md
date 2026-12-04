@@ -67,7 +67,8 @@
 
 - **BR-SEC-01.** Все роли работают в одном клиентском приложении; интерфейс адаптируется по роли.
 - **BR-SEC-02.** Аутентификация выполняется Keycloak. Учётные записи и роли сотрудников — в OpenLDAP, подключённом к Keycloak через User Federation.
-- **BR-SEC-08.** Токен сотрудника содержит `employeeId` (стабильный атрибут LDAP) и `organizationId`. `NSI.EMPLOYEE.id` совпадает с `employeeId`. См. ADR-016.
+- **BR-SEC-08.** Токен сотрудника содержит `employeeId` и `organizationId`, оба взяты из `entryUUID` записей OpenLDAP. `NSI.EMPLOYEE.id` совпадает с `employeeId`, `NSI.ORGANIZATION.id` — с `organizationId`. Читаемые `uid` и `employeeNumber` ключами не являются. См. ADR-016.
+- **BR-SEC-09.** Публичный клиент единого приложения использует только authorization code + PKCE: вход по логину и паролю прямо в token endpoint запрещён.
 - **BR-SEC-03.** Доступ проверяется на сервере по роли и tenant, а не только скрытием кнопок в интерфейсе.
 - **BR-SEC-04.** Сотрудник одной организации не видит данные другой.
 - **BR-SEC-05.** Администрация города имеет сквозной доступ.

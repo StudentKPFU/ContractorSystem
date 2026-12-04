@@ -80,18 +80,35 @@ OpenLDAP наполняется тестовыми сотрудниками из
 ```bash
 docker exec cs-openldap ldapsearch -x -H ldap://localhost \
   -D 'cn=admin,dc=contractor,dc=local' -w "$LDAP_ADMIN_PASSWORD" \
-  -b 'ou=employees,dc=contractor,dc=local' '(uid=*)' uid title
+  -b 'ou=employees,dc=contractor,dc=local' '(uid=*)' entryUUID uid title employeeNumber
 ```
 
 **Федерация LDAP ещё не настроена.** Для MVP нужно подключить OpenLDAP в Keycloak
-через User Federation по ADR-016: маппинг `uid` → `employeeId`, код организации → `organizationId`,
-`title` → роль. Это часть задачи S-02, а не окружения:
+через User Federation по ADR-016. Идентификаторы берутся из `entryUUID`, а не из читаемых
+атрибутов — они не меняются при переименовании записи:
+
+- `employeeId` ← `entryUUID` сотрудника (не `uid`);
+- `organizationId` ← `entryUUID` записи организации, к которой относится сотрудник
+  (`ou=ald,ou=organizations,…`, `ou=water,ou=organizations,…`);
+- роль ← `title`.
+
+Читаемые `uid` и `employeeNumber` остаются справочными: `uid` — для входа, `employeeNumber` — код организации для отладки.
+
+Это часть задачи S-02, а не окружения:
 
 1. Keycloak Console → User Federation → Add provider → LDAP.
 2. Connection URL: `ldap://openldap:389`, bind DN: `cn=admin,dc=contractor,dc=local`,
    пароль — `LDAP_ADMIN_PASSWORD` из `.env`.
 3. Users DN: `ou=employees,dc=contractor,dc=local`.
-4. Мапперы атрибутов и ролей — по ADR-016.
+4. Мапперы атрибутов и ролей — по ADR-016: `entryUUID` → `employeeId`, `entryUUID` организации → `organizationId`, `title` → роль.
+
+Проверить `entryUUID` организации:
+
+```bash
+docker exec cs-openldap ldapsearch -x -H ldap://localhost \
+  -D 'cn=admin,dc=contractor,dc=local' -w "$LDAP_ADMIN_PASSWORD" \
+  -b 'ou=organizations,dc=contractor,dc=local' '(objectClass=organization)' entryUUID o
+```
 
 ## Kafka
 

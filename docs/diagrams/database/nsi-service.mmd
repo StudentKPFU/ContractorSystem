@@ -43,7 +43,8 @@ erDiagram
     }
 
     ORGANIZATION {
-        uuid id PK
+        uuid id PK "entryUUID организации из OpenLDAP"
+        string code UK "читаемый код из employeeNumber, только для отображения"
         uuid cityId FK
         uuid organizationTypeId FK
         string legalName
@@ -75,8 +76,8 @@ erDiagram
     }
 
     EMPLOYEE {
-        uuid id PK "идентификатор пользователя из OpenLDAP"
-        uuid organizationId FK
+        uuid id PK "entryUUID сотрудника из OpenLDAP"
+        uuid organizationId FK "entryUUID организации"
         string displayName
         string role "Dispatcher | Worker | Foreman | Other"
         boolean canBeLead "может быть главным на задаче"

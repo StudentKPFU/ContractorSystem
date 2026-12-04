@@ -1,13 +1,20 @@
 # Тестовые сотрудники и организации для локального входа.
 #
 # Подхватывается OpenLDAP при bootstrap (--copy-service).
-# employeeId (uid) совпадает с NSI.EMPLOYEE.id (ADR-016) — полный seed
-# появится в задаче N-08; здесь только учётные записи для Keycloak.
+# Полный seed NSI появится в задаче N-08; здесь только учётные записи для Keycloak.
 #
-# Атрибуты:
-#   uid            — employeeId, стабильный идентификатор из ADR-016
-#   employeeNumber — код организации из NSI (ald, water, city)
+# Идентификаторы (ADR-016): ключ — entryUUID, который генерирует сам сервер каталога.
+# Руками он не задаётся и при переименовании записи не меняется.
+#   employeeId     = entryUUID записи сотрудника  → NSI.EMPLOYEE.id
+#   organizationId = entryUUID записи организации → NSI.ORGANIZATION.id
+#
+# Справочные атрибуты:
+#   uid            — логин, по которому сотрудник входит
+#   employeeNumber — читаемый код организации (ald, water, city), для отладки
 #   title          — роль для сопоставления в Keycloak (Dispatcher | Worker | Foreman | CityAdmin)
+#
+# Seed NSI строится выгрузкой entryUUID из каталога после применения этого файла,
+# а не копированием uids: так идентификаторы гарантированно совпадают.
 #
 # Файл подаётся как seedLDIF (LDAP_SEED_INTERNAL_LDIF_PATH в docker-compose.yml).
 # Плейсхолдер {{ LDAP_BASE_DN }} подставляет dc=contractor,dc=local — в seedLDIF
@@ -30,13 +37,19 @@ dn: ou=teams,{{ LDAP_BASE_DN }}
 objectClass: organizationalUnit
 ou: teams
 
+# Организации — записи objectClass organization, а не подразделения:
+# их entryUUID становится NSI.ORGANIZATION.id и уходит в токен как organizationId.
 dn: ou=ald,ou=organizations,{{ LDAP_BASE_DN }}
-objectClass: organizationalUnit
+objectClass: organization
+objectClass: top
 ou: ald
+o: АЛД
 
 dn: ou=water,ou=organizations,{{ LDAP_BASE_DN }}
-objectClass: organizationalUnit
+objectClass: organization
+objectClass: top
 ou: water
+o: Водоканал
 
 dn: uid=ald-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
