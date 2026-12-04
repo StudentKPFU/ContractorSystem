@@ -1,0 +1,111 @@
+# Тестовые сотрудники и организации для локального входа.
+#
+# Подхватывается OpenLDAP при bootstrap (--copy-service).
+# employeeId (uid) совпадает с NSI.EMPLOYEE.id (ADR-016) — полный seed
+# появится в задаче N-08; здесь только учётные записи для Keycloak.
+#
+# Атрибуты:
+#   uid            — employeeId, стабильный идентификатор из ADR-016
+#   employeeNumber — код организации из NSI (ald, water, city)
+#   title          — роль для сопоставления в Keycloak (Dispatcher | Worker | Foreman | CityAdmin)
+#
+# Файл подаётся как seedLDIF (LDAP_SEED_INTERNAL_LDIF_PATH в docker-compose.yml).
+# Плейсхолдер {{ LDAP_BASE_DN }} подставляет dc=contractor,dc=local — в seedLDIF
+# образ ищет именно его. Базовые подразделения (people, groups, ...) создаёт образ.
+#
+# Пароли задаёт администратор LDAP (LDAP_ADMIN_PASSWORD из .env);
+# только для локальной разработки.
+
+version: 1
+
+dn: ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: organizations
+
+dn: ou=employees,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: employees
+
+dn: ou=teams,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: teams
+
+dn: ou=ald,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: ald
+
+dn: ou=water,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organizationalUnit
+ou: water
+
+dn: uid=ald-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-dispatcher-01
+cn: Диспетчер АЛД
+sn: АЛД
+employeeNumber: ald
+title: Dispatcher
+mail: ald-dispatcher-01@contractor.local
+
+dn: uid=ald-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-01
+cn: Исполнитель АЛД
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-01@contractor.local
+
+dn: uid=ald-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-foreman-01
+cn: Бригадир АЛД
+sn: АЛД
+employeeNumber: ald
+title: Foreman
+mail: ald-foreman-01@contractor.local
+
+dn: uid=water-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-dispatcher-01
+cn: Диспетчер Водоканала
+sn: Водоканал
+employeeNumber: water
+title: Dispatcher
+mail: water-dispatcher-01@contractor.local
+
+dn: uid=water-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-01
+cn: Исполнитель Водоканала
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-01@contractor.local
+
+dn: uid=city-admin-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: city-admin-01
+cn: Администратор города
+sn: Мэрия
+employeeNumber: city
+title: CityAdmin
+mail: city-admin-01@contractor.local

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/work-order-assigned.schema.json",
+  "title": "WorkOrderAssigned v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "WorkOrderAssigned"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "workOrderId",
+            "incidentId",
+            "contractorId",
+            "projectionVersion",
+            "assignedAt"
+          ],
+          "properties": {
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "incidentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "primaryIncidentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "categoryCode": {
+              "type": "string"
+            },
+            "assetId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            },
+            "contractorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "projectionVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "slaInterval": {
+              "type": "object",
+              "required": [
+                "intervalIndex",
+                "slaRuleId",
+                "reactionDeadline",
+                "resolutionDeadline"
+              ],
+              "properties": {
+                "intervalIndex": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "slaRuleId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reactionDeadline": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resolutionDeadline": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "assignedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

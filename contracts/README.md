@@ -1,11 +1,12 @@
 # Контракты
 
-Копии JSON-схем событий, по которым проверяются контрактные тесты.
+Копии JSON-схем событий, по которым проверяются контрактные тесты и CI.
 
 | Файл | Источник |
 |---|---|
 | `event-envelope.schema.json` | [docs/events/contracts/event-envelope.schema.json](../docs/events/contracts/event-envelope.schema.json) |
 | `incident/incident-created.schema.json` | [docs/events/contracts/incident/incident-created.schema.json](../docs/events/contracts/incident/incident-created.schema.json) |
+| `dispatch/work-order-assigned.schema.json` | [docs/events/contracts/dispatch/work-order-assigned.schema.json](../docs/events/contracts/dispatch/work-order-assigned.schema.json) |
 
 Раскладка каталогов повторяет `$id` схем: конверт с `$id` `…/contracts/event-envelope.schema.json`
 лежит в корне, событие с `$id` `…/contracts/incident/incident-created.schema.json` — в `incident/`.
@@ -17,3 +18,8 @@
 который опубликован в документации. Схемы остальных событий добавляются по мере их реализации.
 
 Схемы читает `tests/Contract.Tests` — каталог целиком копируется в каталог сборки тестового проекта.
+Совпадение копий с источниками проверяет CI — `node deploy/ci/check-schemas.mjs`.
+
+Новое событие: схема в `docs/events/contracts/<путь>/`, копия в `contracts/<путь>/`,
+затем `node deploy/ci/generate-contracts.mjs` — событие попадёт в манифест
+`deploy/ci/contracts.yml` со статусом `implemented` по наличию C#-класса контракта.

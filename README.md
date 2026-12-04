@@ -21,9 +21,12 @@
 ├── docs/              проектная документация и исходники схем
 ├── src/               исходный код сервисов (заполняется по мере реализации)
 ├── tests/             интеграционные и контрактные тесты
-├── contracts/         контракты событий и API
-└── deploy/            конфигурация локального запуска и деплоя
+├── contracts/         копии JSON-схем событий для контрактных тестов
+├── deploy/            локальное окружение (Docker Compose) и скрипты CI
+└── .github/workflows/ проверки GitHub Actions
 ```
+
+Локальное окружение поднимается из `deploy/` — см. [deploy/README.md](deploy/README.md).
 
 ## Ключевые решения
 
@@ -36,6 +39,16 @@
 | Incident не знает о Work Order | [006](docs/architecture/decisions/006-uncoupled-incident-and-workorder.md) |
 
 Полный реестр — [docs/architecture/decisions/README.md](docs/architecture/decisions/README.md).
+
+## Локальный запуск инфраструктуры
+
+```bash
+cp deploy/.env.example deploy/.env
+docker compose -f deploy/docker-compose.yml up -d              # базы, Kafka, MinIO
+docker compose -f deploy/docker-compose.yml --profile auth up -d   # + Keycloak, OpenLDAP
+```
+
+Сами сервисы на этом этапе запускаются вручную (из IDE или `dotnet run`) и подключаются к контейнерам через `localhost`.
 
 ## Участие в разработке
 
