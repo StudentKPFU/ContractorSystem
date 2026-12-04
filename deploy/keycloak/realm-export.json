@@ -1,0 +1,220 @@
+{
+  "realm": "contractor",
+  "enabled": true,
+  "displayName": "ContractorSystem",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "Resident",
+        "description": "Житель — обращается и подтверждает устранение. Самостоятельная регистрация в Keycloak, без LDAP."
+      },
+      {
+        "name": "Dispatcher",
+        "description": "Диспетчер организации — принимает наряды, назначает исполнителей, проверяет отчёты."
+      },
+      {
+        "name": "Worker",
+        "description": "Исполнитель бригады — выполняет работы и отправляет отчёт."
+      },
+      {
+        "name": "Foreman",
+        "description": "Штатный бригадир — используется при назначении всей бригады."
+      },
+      {
+        "name": "CityAdmin",
+        "description": "Администрация города — сквозной доступ и ручной разбор."
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-contractor",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false,
+    "containerId": "contractor",
+    "attributes": {}
+  },
+  "clients": [
+    {
+      "clientId": "contractor-portal",
+      "name": "Единое клиентское приложение",
+      "description": "Публичный клиент единого интерфейса по роли (SPA / desktop).",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:3000/*",
+        "http://localhost:5000/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    },
+    {
+      "clientId": "contractor-services",
+      "name": "Сервисы ContractorSystem",
+      "description": "Confidential-клиент для проверки токенов в API Gateway и сервисах (audience).",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "contractor-services-local-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.signed.response.alg": "RS256"
+      }
+    },
+    {
+      "clientId": "contractor-api",
+      "name": "Аудитория токенов сервисов",
+      "description": "Клиент только как audience в access token: aud = contractor-api.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "bearerOnly": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-contractor-services",
+      "enabled": true,
+      "serviceAccountClientId": "contractor-services",
+      "realmRoles": [
+        "default-roles-contractor"
+      ]
+    }
+  ],
+  "identityProviders": [],
+  "userFederationProviders": [],
+  "components": {
+    "org.keycloak.storage.UserStorageProvider": [],
+    "org.keycloak.keys.KeyProvider": [
+      {
+        "name": "rsa-generated",
+        "providerId": "rsa-generated",
+        "subComponents": {},
+        "config": {
+          "priority": [
+            "100"
+          ],
+          "keySize": [
+            "2048"
+          ],
+          "active": [
+            "true"
+          ],
+          "enabled": [
+            "true"
+          ]
+        }
+      }
+    ]
+  },
+  "requiredActions": [
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "browser",
+      "description": "browser flow with user-directory mapper",
+      "providerId": "basic-flow",
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-spnego",
+          "requirement": "DISABLED",
+          "priority": 20,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false
+        },
+        {
+          "flowAlias": "browser - forms",
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "browser - forms",
+      "description": "Username, password, otp and other auth forms.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "flowAlias": "browser - forms - conditional otp",
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "browser - forms - conditional otp",
+      "description": "Opt-in flow for otp execution",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
+      ]
+    }
+  ],
+  "browserSecurityHeaders": {
+    "contentSecurityPolicy": "",
+    "xContentTypeOptions": "nosniff",
+    "xFrameOptions": "SAMEORIGIN"
+  }
+}

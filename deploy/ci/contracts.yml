@@ -1,0 +1,315 @@
+# Манифест контрактов событий (F-04).
+#
+# Генерируется из docs/events/catalog.md командой
+#   node deploy/ci/generate-contracts.mjs
+# implemented: true  — контракт реализован (класс с EventType в Contracts.Events).
+# Проверка в CI: node deploy/ci/check-schemas.mjs.
+
+version: 1
+
+# Consumer group Kafka на каждого потребителя топика (docs/events/catalog.md).
+consumers:
+  incident.events:
+    - audit-consumer
+    - dispatch-consumer
+    - notify-consumer
+  work-order.events:
+    - audit-consumer
+    - billing-consumer
+    - incident-consumer
+    - notify-consumer
+  billing.events:
+    - audit-consumer
+    - notify-consumer
+  attachment.events:
+    - audit-consumer
+    - filestorage-consumer
+    - notify-consumer
+  notification.events:
+    - audit-consumer
+  nsi.catalog.events:
+    - audit-consumer
+    - dispatch-consumer
+    - notify-consumer
+events:
+  - event: ReportCreated
+    topic: incident.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: IncidentCreated
+    topic: incident.events
+    implemented: true
+    schemas:
+      - incident/incident-created.schema.json
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: IncidentRejected
+    topic: incident.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: IncidentStatusChanged
+    topic: incident.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: ResidentDecisionReceived
+    topic: incident.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: IncidentClosed
+    topic: incident.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: WorkOrderAssigned
+    topic: work-order.events
+    implemented: false
+    schemas:
+      - dispatch/work-order-assigned.schema.json
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderAccepted
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderRejectedByContractor
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderReassigned
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderAssignedToWorker
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderAssignedToTeamMembers
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderAssignedToWholeCrew
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkStarted
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkCompletionSubmitted
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkCompletionRejected
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderWorkersReassigned
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderResolved
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderClosed
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: WorkOrderReopenedForRework
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: SlaViolationDetected
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: ManualReviewDecisionRecorded
+    topic: work-order.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - billing
+      - incident
+      - notify
+  - event: PenaltyIssued
+    topic: billing.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - notify
+  - event: PenaltyDisputed
+    topic: billing.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - notify
+  - event: PenaltyResolved
+    topic: billing.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - notify
+  - event: InvoiceIssued
+    topic: billing.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - notify
+  - event: InvoicePaymentRegistered
+    topic: billing.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - notify
+  - event: AttachmentUploaded
+    topic: attachment.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - filestorage
+      - notify
+  - event: AttachmentScanCompleted
+    topic: attachment.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - filestorage
+      - notify
+  - event: AttachmentOrphanDetected
+    topic: attachment.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - filestorage
+      - notify
+  - event: NotificationDelivered
+    topic: notification.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+  - event: NotificationFailed
+    topic: notification.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+  - event: CatalogVersionPublished
+    topic: nsi.catalog.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify
+  - event: FacilityResponsibilityChanged
+    topic: nsi.catalog.events
+    implemented: false
+    schemas:
+    consumers:
+      - audit
+      - dispatch
+      - notify

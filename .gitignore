@@ -19,6 +19,8 @@ build/
 .env
 .env.*
 !.env.example
+# Compose читает .env из своего каталога — шаблон deploy/.env.example коммитится
+!deploy/.env.example
 appsettings.Local.json
 secrets.json
 
