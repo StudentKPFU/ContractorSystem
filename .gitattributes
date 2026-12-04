@@ -1,0 +1,14 @@
+# Единый перевод строки: LF и в репозитории, и в рабочем каталоге.
+#
+# .editorconfig требует end_of_line = lf, а джоб "format" в CI проверяет это через
+# dotnet format. Без этого файла git на Windows с core.autocrlf=true отдаёт файлы
+# с CRLF, и локальный dotnet format падает на каждом файле (ENDOFLINE), хотя CI зелёный.
+* text=auto eol=lf
+
+# Бинарные артефакты не нормализуются.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.zip binary
