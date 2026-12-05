@@ -96,6 +96,42 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
             () => context.SaveChangesAsync(CancellationToken.None));
     }
 
+
+    [Fact]
+    public void Enqueue_SameEnvelopeTwice_ThrowsBeforeSaving()
+    {
+        var incidentId = Guid.CreateVersion7();
+        var envelope = CreateEnvelope(incidentId);
+
+        var writer = new OutboxWriter(_dbContext);
+        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => writer.Enqueue(envelope, AggregateTypes.Incident, incidentId));
+
+        Assert.Contains(envelope.EventId.ToString(), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Enqueue_SetsCreatedAtToWriteTime_NotEventTime()
+    {
+        var incidentId = Guid.CreateVersion7();
+        var occurredAt = DateTimeOffset.UtcNow.AddHours(-2);
+        var envelope = CreateEnvelope(incidentId, occurredAt);
+
+        var before = DateTimeOffset.UtcNow;
+
+        var writer = new OutboxWriter(_dbContext);
+        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+        await _dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var stored = await _dbContext.Outbox.SingleAsync(
+            message => message.EventId == envelope.EventId,
+            CancellationToken.None);
+
+        Assert.True(stored.CreatedAt >= before, "created_at должен быть моментом записи, а не временем события.");
+    }
+
     private DispatchDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<DispatchDbContext>()
@@ -105,7 +141,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
         return new DispatchDbContext(options);
     }
 
-    private static EventEnvelope<IncidentCreatedV1> CreateEnvelope(Guid incidentId)
+    private static EventEnvelope<IncidentCreatedV1> CreateEnvelope(Guid incidentId, DateTimeOffset? occurredAt = null)
         => EventEnvelope<IncidentCreatedV1>.Create(
             new IncidentCreatedV1
             {
@@ -116,7 +152,8 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
                 Longitude = 37.61,
                 RegisteredAt = DateTimeOffset.UtcNow,
             },
-            correlationId: Guid.CreateVersion7());
+            correlationId: Guid.CreateVersion7(),
+            occurredAt: occurredAt);
 
     private static OutboxMessage CreateMessage(EventEnvelope<IncidentCreatedV1> envelope, Guid aggregateId)
         => new()

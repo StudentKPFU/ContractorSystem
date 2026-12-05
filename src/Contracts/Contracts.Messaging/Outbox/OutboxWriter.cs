@@ -1,6 +1,5 @@
 using Contracts.Events;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Contracts.Messaging.Outbox;
 
@@ -16,13 +15,27 @@ namespace Contracts.Messaging.Outbox;
 public sealed class OutboxWriter(DbContext dbContext) : IOutboxWriter
 {
     /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">
+    /// Событие с таким <c>eventId</c> уже добавлено в контекст: повторная запись создала бы
+    /// нарушение уникального индекса при сохранении.
+    /// </exception>
     public void Enqueue<TPayload>(EventEnvelope<TPayload> envelope, string aggregateType, Guid aggregateId)
         where TPayload : class, IEventContract
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregateType);
 
-        dbContext.Set<OutboxMessage>().Add(new OutboxMessage
+        var outbox = dbContext.Set<OutboxMessage>();
+
+        var duplicate = outbox.Local.Any(message => message.EventId == envelope.EventId);
+        if (duplicate)
+        {
+            throw new InvalidOperationException(
+                $"Событие {envelope.EventId} типа {envelope.EventType} уже добавлено в Outbox. " +
+                "Создайте новый конверт через EventEnvelope.Create вместо повторной записи того же.");
+        }
+
+        outbox.Add(new OutboxMessage
         {
             EventId = envelope.EventId,
             AggregateType = aggregateType,
@@ -31,7 +44,7 @@ public sealed class OutboxWriter(DbContext dbContext) : IOutboxWriter
             EventVersion = envelope.EventVersion,
             Payload = EventSerializer.Serialize(envelope),
             Attempts = 0,
-            CreatedAt = envelope.OccurredAt,
+            CreatedAt = DateTimeOffset.UtcNow,
         });
     }
 }

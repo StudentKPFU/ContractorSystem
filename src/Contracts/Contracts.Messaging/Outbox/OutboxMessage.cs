@@ -15,7 +15,7 @@ public sealed class OutboxMessage
 
     /// <summary>
     /// Идентификатор события: ключ идемпотентности для Inbox потребителя.
-    /// Генерируется при вставке и не меняется при повторной публикации.
+    /// Берётся из конверта без изменений, поэтому повторная публикация не меняет значение.
     /// </summary>
     public Guid EventId { get; init; }
 
@@ -31,7 +31,12 @@ public sealed class OutboxMessage
     /// <summary>Версия контракта события.</summary>
     public int EventVersion { get; init; }
 
-    /// <summary>Тело события в JSON: сериализованный конверт целиком.</summary>
+    /// <summary>
+    /// Сериализованный конверт события целиком — включая обязательные поля конверта.
+    /// Хранится в таком виде, чтобы публикатор отправлял в Kafka готовое сообщение без
+    /// реконструкции. Колонки <see cref="EventId"/>, <see cref="EventType"/> и
+    /// <see cref="EventVersion"/> дублируют значения из JSON для выборки и фильтрации в SQL.
+    /// </summary>
     public string Payload { get; init; } = string.Empty;
 
     /// <summary>Число неудачных попыток публикации.</summary>

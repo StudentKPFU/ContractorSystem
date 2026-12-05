@@ -14,7 +14,10 @@ namespace Contracts.Events;
 public sealed record EventEnvelope<TPayload>
     where TPayload : class, IEventContract
 {
-    /// <summary>Уникальный идентификатор события. Генерируется при записи в Outbox.</summary>
+    /// <summary>
+    /// Уникальный идентификатор события: ключ идемпотентности для Inbox потребителя.
+    /// Генерируется при создании конверта и переносится в Outbox без изменений.
+    /// </summary>
     [JsonPropertyName("eventId")]
     public required Guid EventId { get; init; }
 

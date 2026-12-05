@@ -18,6 +18,9 @@ public interface IOutboxWriter
     /// <param name="aggregateType">Тип агрегата из <see cref="AggregateTypes"/>.</param>
     /// <param name="aggregateId">Идентификатор агрегата; он же ключ партиционирования.</param>
     /// <exception cref="ArgumentException">Тип агрегата не задан.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Событие с таким <c>eventId</c> уже добавлено в контекст.
+    /// </exception>
     void Enqueue<TPayload>(EventEnvelope<TPayload> envelope, string aggregateType, Guid aggregateId)
         where TPayload : class, IEventContract;
 }
