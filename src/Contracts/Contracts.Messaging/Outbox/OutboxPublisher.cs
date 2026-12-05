@@ -22,11 +22,12 @@ namespace Contracts.Messaging.Outbox;
 /// <param name="topicResolver">Определяет топик по имени события.</param>
 /// <param name="options">Настройки публикатора.</param>
 /// <param name="logger">Логгер.</param>
-public sealed class OutboxPublisher(
+public sealed class OutboxPublisher<TContext>(
     IServiceScopeFactory scopeFactory,
     IEventTopicResolver topicResolver,
     IOptions<OutboxPublisherOptions> options,
-    ILogger<OutboxPublisher> logger) : BackgroundService
+    ILogger<OutboxPublisher<TContext>> logger) : BackgroundService
+    where TContext : DbContext
 {
     private readonly OutboxPublisherOptions _options = options.Value;
     private IProducer<string, string>? _producer;
@@ -80,7 +81,7 @@ public sealed class OutboxPublisher(
     private async Task<int> PublishBatchAsync(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<TContext>();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

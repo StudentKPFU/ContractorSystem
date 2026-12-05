@@ -33,7 +33,7 @@ public static class MessagingServiceCollectionExtensions
 
         services.AddSingleton<IEventTopicResolver, EventTopicResolver>();
         services.AddScoped<IOutboxWriter, OutboxWriter>();
-        services.AddHostedService<OutboxPublisher>();
+        services.AddHostedService<OutboxPublisher<TContext>>();
 
         return services;
     }
