@@ -70,11 +70,14 @@ erDiagram
 
     OUTBOX {
         bigint id PK
-        string aggregateType
-        uuid aggregateId
+        uuid eventId UK "ключ идемпотентности события"
+        string aggregateType "Incident | WorkOrder | Penalty | Attachment | Notification | CatalogVersion"
+        uuid aggregateId "ключ партиционирования Kafka"
         string eventType
         int eventVersion
         jsonb payload
+        int attempts "число неудачных попыток публикации"
+        timestamp nextAttemptAt "пауза перед повтором, NULL означает сейчас"
         timestamp createdAt
         timestamp publishedAt
     }
