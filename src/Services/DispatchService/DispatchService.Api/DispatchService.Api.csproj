@@ -7,10 +7,14 @@
   <ItemGroup>
     <ProjectReference Include="..\DispatchService.Application\DispatchService.Application.csproj" />
     <ProjectReference Include="..\DispatchService.Infrastructure\DispatchService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>
