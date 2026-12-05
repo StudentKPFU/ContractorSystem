@@ -1,10 +1,10 @@
 #!/bin/sh
-# Создаёт топики из таблицы топиков в docs/events/catalog.md.
+# Создаёт топики из таблиц «Топики» и «Служебные топики» в docs/events/catalog.md.
 #
 # Каталог событий — единственный источник истины: топики не перечисляются
-# здесь повторно. Строки таблицы «| `topic.name` | Владелец | Ключ |» из
-# раздела «Топики» публикуются в Kafka с idempotent-флагом, поэтому
-# повторный запуск безопасен.
+# здесь повторно. Строки таблиц «| `topic.name` | Владелец | Ключ |» из
+# раздела «Топики» и DLQ-топики «| `topic.name.dlq` | ... |» публикуются в Kafka
+# с idempotent-флагом, поэтому повторный запуск безопасен.
 
 set -eu
 
@@ -18,7 +18,7 @@ until /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP" --list >/de
     sleep 2
 done
 
-topics=$(grep -E '^\| `[a-z][a-z0-9.-]+\.events` \|' "$CATALOG" | sed -E 's/^\| `([^`]+)`.*/\1/')
+topics=$(grep -E '^\| `[a-z][a-z0-9.-]+\.(events|dlq)` \|' "$CATALOG" | sed -E 's/^\| `([^`]+)`.*/\1/')
 
 if [ -z "$topics" ]; then
     echo "В ${CATALOG} не найдена таблица топиков." >&2

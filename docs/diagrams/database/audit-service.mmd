@@ -12,8 +12,8 @@ erDiagram
         string topic
         int partition
         bigint kafkaOffset
-        string aggregateType "Incident | WorkOrder | Penalty | Attachment"
-        uuid aggregateId
+        string aggregateType "тип агрегата из AggregateTypes, см. ADR-019"
+        string aggregateId
         bigint aggregateVersion
         string eventType "IncidentCreated | WorkOrderAssigned ..."
         int eventVersion
@@ -30,7 +30,7 @@ erDiagram
 
     EVENT_INDEX_BY_AGGREGATE {
         string aggregateType
-        uuid aggregateId
+        string aggregateId
         bigint eventStoreId FK
         timestamp occurredAt
     }

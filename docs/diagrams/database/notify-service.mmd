@@ -71,8 +71,8 @@ erDiagram
     OUTBOX {
         bigint id PK
         uuid eventId UK "ключ идемпотентности события"
-        string aggregateType "Incident | WorkOrder | Penalty | Attachment | Notification | CatalogVersion"
-        uuid aggregateId "ключ партиционирования Kafka"
+        string aggregateType "тип агрегата из AggregateTypes, см. ADR-019"
+        string aggregateId "ключ партиционирования Kafka"
         string eventType
         int eventVersion
         jsonb payload

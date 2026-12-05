@@ -47,7 +47,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
     {
         var incidentId = Guid.CreateVersion7();
         var envelope = CreateEnvelope(incidentId);
-        await EnqueueAsync(envelope, incidentId);
+        await EnqueueAsync(envelope, incidentId.ToString());
 
         var publisher = CreatePublisher(kafka.BootstrapServers);
         await InvokePublishAsync(publisher);
@@ -58,15 +58,33 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
 
         Assert.NotNull(stored.PublishedAt);
 
-        var received = await KafkaFixture.ConsumeAsync(
+        var received = await KafkaFixture.ConsumeUntilAsync(
             kafka.BootstrapServers,
             Topics.IncidentEvents,
-            count: 1,
+            message => message.Message.Key == incidentId.ToString(),
             CancellationToken.None);
 
-        Assert.Single(received);
-        Assert.Equal(incidentId.ToString(), received[0].Message.Key);
-        Assert.Contains(EventTypeNames.IncidentCreated, received[0].Message.Value, StringComparison.Ordinal);
+        Assert.NotNull(received);
+        Assert.Contains(EventTypeNames.IncidentCreated, received.Message.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Publish_UsesAggregateIdAsPartitionKeyWithoutConversion()
+    {
+        // Ключ партиции — произвольная строка: у событий NSI это имя справочника (scope).
+        var envelope = CreateEnvelope(Guid.CreateVersion7());
+        await EnqueueAsync(envelope, "Cities");
+
+        var publisher = CreatePublisher(kafka.BootstrapServers);
+        await InvokePublishAsync(publisher);
+
+        var received = await KafkaFixture.ConsumeUntilAsync(
+            kafka.BootstrapServers,
+            Topics.IncidentEvents,
+            message => message.Message.Key == "Cities",
+            CancellationToken.None);
+
+        Assert.NotNull(received);
     }
 
     [Fact]
@@ -74,7 +92,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
     {
         var incidentId = Guid.CreateVersion7();
         var envelope = CreateEnvelope(incidentId);
-        await EnqueueAsync(envelope, incidentId);
+        await EnqueueAsync(envelope, incidentId.ToString());
 
         var publisher = CreatePublisher("localhost:1");
         await InvokePublishAsync(publisher);
@@ -88,7 +106,54 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         Assert.NotNull(stored.NextAttemptAt);
     }
 
-    private async Task EnqueueAsync(EventEnvelope<IncidentCreatedV1> envelope, Guid incidentId)
+    [Fact]
+    public async Task Publish_UnknownEventType_AfterMaxAttempts_GoesToFallbackDeadLetter()
+    {
+        // Топик определить нельзя: событие должно оказаться в DLQ, а запись — перестать блокировать очередь.
+        var eventId = await EnqueueUnknownEventAsync(attempts: 0);
+
+        var publisher = CreatePublisher(kafka.BootstrapServers, maxAttempts: 1);
+        await InvokePublishAsync(publisher);
+
+        await using (var scope = _provider.CreateAsyncScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+            var stored = await dbContext.Outbox.SingleAsync(message => message.EventId == eventId);
+
+            Assert.NotNull(stored.PublishedAt);
+            Assert.Equal(1, stored.Attempts);
+        }
+
+        var received = await KafkaFixture.ConsumeUntilAsync(
+            kafka.BootstrapServers,
+            DeadLetterTopics.Fallback,
+            message => message.Message.Value.Contains(eventId.ToString(), StringComparison.Ordinal),
+            CancellationToken.None);
+
+        Assert.NotNull(received);
+    }
+
+    [Fact]
+    public async Task Publish_DeadLetterUnavailable_KeepsAttemptsAndSchedulesRetry()
+    {
+        // Регрессия: раньше ошибка отправки в DLQ вылетала из цикла и откатывала транзакцию,
+        // из-за чего attempts не сохранялся, а событие повторялось бесконечно.
+        var eventId = await EnqueueUnknownEventAsync(attempts: 0);
+
+        var publisher = CreatePublisher("localhost:1", maxAttempts: 1);
+
+        await InvokePublishAsync(publisher);
+
+        await using var scope = _provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+        var stored = await dbContext.Outbox.SingleAsync(message => message.EventId == eventId);
+
+        Assert.Null(stored.PublishedAt);
+        Assert.Equal(1, stored.Attempts);
+        Assert.NotNull(stored.NextAttemptAt);
+    }
+
+    private async Task EnqueueAsync(EventEnvelope<IncidentCreatedV1> envelope, string aggregateId)
     {
         await using var scope = _provider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
@@ -97,7 +162,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         {
             EventId = envelope.EventId,
             AggregateType = AggregateTypes.Incident,
-            AggregateId = incidentId,
+            AggregateId = aggregateId,
             EventType = envelope.EventType,
             EventVersion = envelope.EventVersion,
             Payload = EventSerializer.Serialize(envelope),
@@ -108,7 +173,35 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         await dbContext.SaveChangesAsync();
     }
 
-    private OutboxPublisher<DispatchDbContext> CreatePublisher(string bootstrapServers)
+    /// <summary>
+    /// Кладёт в Outbox событие с типом, для которого не задан топик.
+    /// </summary>
+    /// <returns>Идентификатор события: он же встречается в теле сообщения.</returns>
+    private async Task<Guid> EnqueueUnknownEventAsync(int attempts)
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+
+        var envelope = CreateEnvelope(Guid.CreateVersion7());
+
+        dbContext.Outbox.Add(new OutboxMessage
+        {
+            EventId = envelope.EventId,
+            AggregateType = AggregateTypes.Incident,
+            AggregateId = Guid.CreateVersion7().ToString(),
+            EventType = "UnknownEvent",
+            EventVersion = 1,
+            Payload = EventSerializer.Serialize(envelope),
+            Attempts = attempts,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        await dbContext.SaveChangesAsync();
+
+        return envelope.EventId;
+    }
+
+    private OutboxPublisher<DispatchDbContext> CreatePublisher(string bootstrapServers, int maxAttempts = 5)
         => new(
             _provider.GetRequiredService<IServiceScopeFactory>(),
             new EventTopicResolver(),
@@ -117,7 +210,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
                 BootstrapServers = bootstrapServers,
                 BatchSize = 10,
                 PollInterval = TimeSpan.FromMilliseconds(50),
-                MaxAttempts = 5,
+                MaxAttempts = maxAttempts,
                 MaxRetryDelay = TimeSpan.FromSeconds(3),
             }),
             NullLogger<OutboxPublisher<DispatchDbContext>>.Instance);

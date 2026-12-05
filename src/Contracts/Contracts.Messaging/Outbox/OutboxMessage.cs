@@ -22,8 +22,17 @@ public sealed class OutboxMessage
     /// <summary>Тип агрегата: <c>Incident</c>, <c>WorkOrder</c>, <c>Penalty</c> и другие из <see cref="AggregateTypes"/>.</summary>
     public string AggregateType { get; init; } = string.Empty;
 
-    /// <summary>Идентификатор агрегата. Он же ключ партиционирования Kafka.</summary>
-    public Guid AggregateId { get; init; }
+    /// <summary>
+    /// Идентификатор агрегата. Он же ключ партиционирования Kafka.
+    /// </summary>
+    /// <remarks>
+    /// Строка, а не <see cref="Guid"/>: не у всех событий агрегат имеет uuid. События NSI
+    /// ключуются по имени справочника (<c>scope</c>: <c>Cities</c>, <c>Facilities</c> и т. д.),
+    /// а каталог событий задаёт ключ на каждое событие, а не на топик. Хранение ключа строкой
+    /// позволяет всем сервисам передавать его в Kafka без преобразований и сохраняет порядок
+    /// событий одного агрегата в одной партиции.
+    /// </remarks>
+    public string AggregateId { get; init; } = string.Empty;
 
     /// <summary>Имя события из каталога.</summary>
     public string EventType { get; init; } = string.Empty;

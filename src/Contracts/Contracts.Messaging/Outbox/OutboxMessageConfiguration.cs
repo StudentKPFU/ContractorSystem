@@ -28,7 +28,9 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
 
         builder.Property(message => message.EventId).HasColumnName("event_id");
         builder.Property(message => message.AggregateType).HasColumnName("aggregate_type").HasMaxLength(64).IsRequired();
-        builder.Property(message => message.AggregateId).HasColumnName("aggregate_id");
+        // Ключ партиции хранится строкой: у событий NSI это имя справочника (scope),
+        // у остальных — строковое представление uuid агрегата.
+        builder.Property(message => message.AggregateId).HasColumnName("aggregate_id").HasMaxLength(128).IsRequired();
         builder.Property(message => message.EventType).HasColumnName("event_type").HasMaxLength(128).IsRequired();
         builder.Property(message => message.EventVersion).HasColumnName("event_version").IsRequired();
         builder.Property(message => message.Payload).HasColumnName("payload").HasColumnType("jsonb").IsRequired();
