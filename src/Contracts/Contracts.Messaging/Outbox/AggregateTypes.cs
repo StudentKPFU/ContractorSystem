@@ -1,0 +1,29 @@
+namespace Contracts.Messaging.Outbox;
+
+/// <summary>
+/// Типы агрегатов, к которым относятся события.
+/// </summary>
+/// <remarks>
+/// Значение попадает в <see cref="OutboxMessage.AggregateType"/> и в событие, поэтому задаётся
+/// константами: опечатка создала бы неявно новый тип. Перечень — ADR-019.
+/// </remarks>
+public static class AggregateTypes
+{
+    /// <summary>Инцидент или обращение жителя.</summary>
+    public const string Incident = "Incident";
+
+    /// <summary>Наряд на устранение.</summary>
+    public const string WorkOrder = "WorkOrder";
+
+    /// <summary>Штраф.</summary>
+    public const string Penalty = "Penalty";
+
+    /// <summary>Вложение.</summary>
+    public const string Attachment = "Attachment";
+
+    /// <summary>Уведомление.</summary>
+    public const string Notification = "Notification";
+
+    /// <summary>Версия справочника NSI.</summary>
+    public const string CatalogVersion = "CatalogVersion";
+}

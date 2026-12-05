@@ -1,0 +1,29 @@
+using Contracts.Events;
+
+namespace Contracts.Messaging.Outbox;
+
+/// <summary>
+/// Соответствие событий топикам. Покрывает события, реализованные в <see cref="EventTypeNames"/>.
+/// </summary>
+/// <remarks>
+/// Новый контракт события добавляет строку и сюда — иначе публикатор не сможет выбрать топик,
+/// и событие уйдёт в очередь ошибок.
+/// </remarks>
+public sealed class EventTopicResolver : IEventTopicResolver
+{
+    private static readonly Dictionary<string, string> TopicsByEvent = new(StringComparer.Ordinal)
+    {
+        [EventTypeNames.IncidentCreated] = Topics.IncidentEvents,
+    };
+
+    /// <inheritdoc />
+    public string Resolve(string eventType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
+
+        return TopicsByEvent.TryGetValue(eventType, out var topic)
+            ? topic
+            : throw new InvalidOperationException(
+                $"Для события '{eventType}' не задан топик Kafka. Добавьте его в {nameof(EventTopicResolver)}.");
+    }
+}

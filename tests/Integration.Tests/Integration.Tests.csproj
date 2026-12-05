@@ -9,5 +9,14 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.Kafka" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Contracts\Contracts.Events\Contracts.Events.csproj" />
+    <ProjectReference Include="..\..\src\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Infrastructure\DispatchService.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

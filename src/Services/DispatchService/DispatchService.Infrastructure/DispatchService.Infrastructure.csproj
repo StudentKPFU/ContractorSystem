@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\DispatchService.Application\DispatchService.Application.csproj" />
     <ProjectReference Include="..\DispatchService.Domain\DispatchService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
@@ -14,6 +15,5 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Confluent.Kafka" />
   </ItemGroup>
 </Project>

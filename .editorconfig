@@ -13,3 +13,11 @@ indent_size = 4
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Сгенерированные EF Core миграции не правятся руками: анализаторы выдают замечания
+# к коду, который создаёт инструмент, а не к нашему.
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+dotnet_diagnostic.IDE0300.severity = none
+dotnet_diagnostic.CA1861.severity = none
