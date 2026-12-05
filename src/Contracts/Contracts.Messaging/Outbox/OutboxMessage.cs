@@ -1,0 +1,48 @@
+namespace Contracts.Messaging.Outbox;
+
+/// <summary>
+/// Событие, ожидающее публикации в Kafka.
+/// </summary>
+/// <remarks>
+/// Запись создаётся в той же транзакции, что и бизнес-изменение (ADR-002), и публикуется
+/// фоновым процессом <see cref="OutboxPublisher"/>. Структура таблицы едина для всех сервисов —
+/// см. <c>docs/architecture/decisions/019-unified-outbox-aggregate-contract.md</c>.
+/// </remarks>
+public sealed class OutboxMessage
+{
+    /// <summary>Порядковый номер записи. Определяет порядок публикации внутри агрегата.</summary>
+    public long Id { get; init; }
+
+    /// <summary>
+    /// Идентификатор события: ключ идемпотентности для Inbox потребителя.
+    /// Генерируется при вставке и не меняется при повторной публикации.
+    /// </summary>
+    public Guid EventId { get; init; }
+
+    /// <summary>Тип агрегата: <c>Incident</c>, <c>WorkOrder</c>, <c>Penalty</c> и другие из <see cref="AggregateTypes"/>.</summary>
+    public string AggregateType { get; init; } = string.Empty;
+
+    /// <summary>Идентификатор агрегата. Он же ключ партиционирования Kafka.</summary>
+    public Guid AggregateId { get; init; }
+
+    /// <summary>Имя события из каталога.</summary>
+    public string EventType { get; init; } = string.Empty;
+
+    /// <summary>Версия контракта события.</summary>
+    public int EventVersion { get; init; }
+
+    /// <summary>Тело события в JSON: сериализованный конверт целиком.</summary>
+    public string Payload { get; init; } = string.Empty;
+
+    /// <summary>Число неудачных попыток публикации.</summary>
+    public int Attempts { get; init; }
+
+    /// <summary>Момент, раньше которого повторять публикацию не нужно. <c>null</c> — можно сейчас.</summary>
+    public DateTimeOffset? NextAttemptAt { get; init; }
+
+    /// <summary>Момент записи события в Outbox.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Момент успешной публикации. <c>null</c> — событие ещё не опубликовано.</summary>
+    public DateTimeOffset? PublishedAt { get; init; }
+}
