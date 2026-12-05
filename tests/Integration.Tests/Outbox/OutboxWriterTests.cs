@@ -1,6 +1,5 @@
 using Contracts.Events;
 using Contracts.Events.Incident;
-using Contracts.Messaging;
 using Contracts.Messaging.Outbox;
 using DispatchService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
@@ -40,7 +39,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
         var envelope = CreateEnvelope(incidentId);
 
         var writer = new OutboxWriter(_dbContext);
-        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId.ToString());
 
         await _dbContext.SaveChangesAsync(CancellationToken.None);
 
@@ -49,10 +48,29 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
             CancellationToken.None);
 
         Assert.Equal(AggregateTypes.Incident, stored.AggregateType);
-        Assert.Equal(incidentId, stored.AggregateId);
+        Assert.Equal(incidentId.ToString(), stored.AggregateId);
         Assert.Equal(EventTypeNames.IncidentCreated, stored.EventType);
         Assert.Null(stored.PublishedAt);
         Assert.Equal(0, stored.Attempts);
+    }
+
+    [Fact]
+    public async Task Enqueue_AcceptsNonUuidPartitionKey()
+    {
+        // События NSI ключуются по имени справочника: ключ партиции не обязан быть uuid.
+        var envelope = CreateEnvelope(Guid.CreateVersion7());
+
+        var writer = new OutboxWriter(_dbContext);
+        writer.Enqueue(envelope, AggregateTypes.CatalogScope, "Cities");
+
+        await _dbContext.SaveChangesAsync(CancellationToken.None);
+
+        var stored = await _dbContext.Outbox.SingleAsync(
+            message => message.EventId == envelope.EventId,
+            CancellationToken.None);
+
+        Assert.Equal(AggregateTypes.CatalogScope, stored.AggregateType);
+        Assert.Equal("Cities", stored.AggregateId);
     }
 
     [Fact]
@@ -64,7 +82,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
         await using (var transaction = await _dbContext.Database.BeginTransactionAsync(CancellationToken.None))
         {
             var writer = new OutboxWriter(_dbContext);
-            writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+            writer.Enqueue(envelope, AggregateTypes.Incident, incidentId.ToString());
             await _dbContext.SaveChangesAsync(CancellationToken.None);
 
             await transaction.RollbackAsync(CancellationToken.None);
@@ -87,15 +105,14 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
 
         await using var context = CreateContext();
 
-        context.Outbox.Add(CreateMessage(envelope, incidentId));
+        context.Outbox.Add(CreateMessage(envelope, incidentId.ToString()));
         await context.SaveChangesAsync(CancellationToken.None);
 
-        context.Outbox.Add(CreateMessage(envelope, incidentId));
+        context.Outbox.Add(CreateMessage(envelope, incidentId.ToString()));
 
         await Assert.ThrowsAsync<DbUpdateException>(
             () => context.SaveChangesAsync(CancellationToken.None));
     }
-
 
     [Fact]
     public void Enqueue_SameEnvelopeTwice_ThrowsBeforeSaving()
@@ -104,12 +121,22 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
         var envelope = CreateEnvelope(incidentId);
 
         var writer = new OutboxWriter(_dbContext);
-        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId.ToString());
 
         var exception = Assert.Throws<InvalidOperationException>(
-            () => writer.Enqueue(envelope, AggregateTypes.Incident, incidentId));
+            () => writer.Enqueue(envelope, AggregateTypes.Incident, incidentId.ToString()));
 
         Assert.Contains(envelope.EventId.ToString(), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Enqueue_EmptyPartitionKey_Throws()
+    {
+        var envelope = CreateEnvelope(Guid.CreateVersion7());
+        var writer = new OutboxWriter(_dbContext);
+
+        Assert.Throws<ArgumentException>(
+            () => writer.Enqueue(envelope, AggregateTypes.Incident, " "));
     }
 
     [Fact]
@@ -122,7 +149,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
         var before = DateTimeOffset.UtcNow;
 
         var writer = new OutboxWriter(_dbContext);
-        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId);
+        writer.Enqueue(envelope, AggregateTypes.Incident, incidentId.ToString());
         await _dbContext.SaveChangesAsync(CancellationToken.None);
 
         var stored = await _dbContext.Outbox.SingleAsync(
@@ -155,7 +182,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
             correlationId: Guid.CreateVersion7(),
             occurredAt: occurredAt);
 
-    private static OutboxMessage CreateMessage(EventEnvelope<IncidentCreatedV1> envelope, Guid aggregateId)
+    private static OutboxMessage CreateMessage(EventEnvelope<IncidentCreatedV1> envelope, string aggregateId)
         => new()
         {
             EventId = envelope.EventId,

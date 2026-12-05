@@ -31,8 +31,10 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<Guid>("AggregateId")
-                        .HasColumnType("uuid")
+                    b.Property<string>("AggregateId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("aggregate_id");
 
                     b.Property<string>("AggregateType")

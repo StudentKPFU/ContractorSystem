@@ -1,3 +1,4 @@
+using System.Text;
 using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -109,15 +110,32 @@ public sealed class OutboxPublisher<TContext>(
 
         foreach (var message in batch)
         {
+            var topic = TryResolveTopic(message);
+
+            if (topic is null)
+            {
+                // Топик неизвестен: отправлять некуда, но bookkeeping обязателен — иначе событие
+                // останется навсегда в начале очереди и будет повторяться на каждом цикле.
+                await HandleFailureAsync(
+                    dbContext,
+                    message,
+                    topic: null,
+                    new InvalidOperationException($"Для события '{message.EventType}' не задан топик Kafka."),
+                    now,
+                    cancellationToken);
+
+                continue;
+            }
+
             try
             {
-                await PublishAsync(message, cancellationToken);
+                await PublishAsync(topic, message, cancellationToken);
                 await MarkPublishedAsync(dbContext, message.EventId, now, cancellationToken);
                 published++;
             }
             catch (Exception exception)
             {
-                await HandleFailureAsync(dbContext, message, exception, now, cancellationToken);
+                await HandleFailureAsync(dbContext, message, topic, exception, now, cancellationToken);
             }
         }
 
@@ -127,27 +145,54 @@ public sealed class OutboxPublisher<TContext>(
         return published;
     }
 
-    private async Task PublishAsync(OutboxMessage message, CancellationToken cancellationToken)
+    private string? TryResolveTopic(OutboxMessage message)
     {
-        _producer ??= new ProducerBuilder<string, string>(new ProducerConfig
+        try
+        {
+            return topicResolver.Resolve(message.EventType);
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError(
+                exception,
+                "Событие {EventId} типа {EventType}: топик не определён, будет отправлено в {DeadLetterTopic}.",
+                message.EventId,
+                message.EventType,
+                DeadLetterTopics.Fallback);
+
+            return null;
+        }
+    }
+
+    private IProducer<string, string> EnsureProducer()
+    {
+        return _producer ??= new ProducerBuilder<string, string>(new ProducerConfig
         {
             BootstrapServers = _options.BootstrapServers,
             EnableIdempotence = true,
             Acks = Acks.All,
+
+            // Ограничиваем ожидание брокера: со значениями по умолчанию (300 секунд) зависший
+            // брокер останавливает публикацию всех остальных событий очереди.
+            MessageTimeoutMs = (int)_options.MessageTimeout.TotalMilliseconds,
+            RequestTimeoutMs = (int)_options.RequestTimeout.TotalMilliseconds,
         }).Build();
+    }
 
-        var topic = topicResolver.Resolve(message.EventType);
+    private async Task PublishAsync(string topic, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        var producer = EnsureProducer();
 
-        await _producer.ProduceAsync(
+        await producer.ProduceAsync(
             topic,
             new Message<string, string>
             {
-                Key = message.AggregateId.ToString(),
+                Key = message.AggregateId,
                 Value = message.Payload,
                 Headers =
                 [
                     new Header("eventId", message.EventId.ToByteArray()),
-                    new Header("eventType", System.Text.Encoding.UTF8.GetBytes(message.EventType)),
+                    new Header("eventType", Encoding.UTF8.GetBytes(message.EventType)),
                 ],
             },
             cancellationToken);
@@ -168,81 +213,121 @@ public sealed class OutboxPublisher<TContext>(
     private async Task HandleFailureAsync(
         DbContext dbContext,
         OutboxMessage message,
+        string? topic,
         Exception exception,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var attempts = message.Attempts + 1;
 
-        if (attempts >= _options.MaxAttempts)
+        if (attempts < _options.MaxAttempts)
         {
-            logger.LogError(
+            var delaySeconds = Math.Min(Math.Pow(2, attempts), _options.MaxRetryDelay.TotalSeconds);
+            var nextAttemptAt = now.AddSeconds(delaySeconds);
+
+            logger.LogWarning(
                 exception,
-                "Событие {EventId} типа {EventType} не опубликовано за {Attempts} попыток. Отправка в DLQ.",
+                "Публикация события {EventId} типа {EventType} не удалась. Попытка {Attempts}, повтор в {NextAttemptAt}.",
                 message.EventId,
                 message.EventType,
-                attempts);
+                attempts,
+                nextAttemptAt);
 
-            await PublishToDeadLetterAsync(message, exception, cancellationToken);
-
-            await dbContext
-                .Set<OutboxMessage>()
-                .Where(item => item.EventId == message.EventId)
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(item => item.Attempts, attempts)
-                        .SetProperty(item => item.PublishedAt, now),
-                    cancellationToken);
-
+            await TryUpdateAsync(dbContext, message.EventId, attempts, nextAttemptAt, publishedAt: null, cancellationToken);
             return;
         }
 
-        var delaySeconds = Math.Min(Math.Pow(2, attempts), _options.MaxRetryDelay.TotalSeconds);
-        var nextAttemptAt = now.AddSeconds(delaySeconds);
+        // Попытки исчерпаны. Отправка в DLQ может не удаться (брокер недоступен, топик не создан) —
+        // это не повод терять учёт попыток: bookkeeping выполняется в любом случае, иначе событие
+        // навсегда остаётся в очереди и повторяется на каждом цикле.
+        var deadLetterTopic = topic is null ? DeadLetterTopics.Fallback : DeadLetterTopics.For(topic);
 
-        logger.LogWarning(
-            exception,
-            "Публикация события {EventId} типа {EventType} не удалась. Попытка {Attempts}, повтор в {NextAttemptAt}.",
-            message.EventId,
-            message.EventType,
-            attempts,
-            nextAttemptAt);
+        try
+        {
+            await PublishToDeadLetterAsync(deadLetterTopic, topic, message, exception, cancellationToken);
 
-        await dbContext
-            .Set<OutboxMessage>()
-            .Where(item => item.EventId == message.EventId)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(item => item.Attempts, attempts)
-                    .SetProperty(item => item.NextAttemptAt, nextAttemptAt),
-                cancellationToken);
+            logger.LogError(
+                exception,
+                "Событие {EventId} типа {EventType} не опубликовано за {Attempts} попыток. Отправлено в {DeadLetterTopic}.",
+                message.EventId,
+                message.EventType,
+                attempts,
+                deadLetterTopic);
+
+            await TryUpdateAsync(dbContext, message.EventId, attempts, nextAttemptAt: null, now, cancellationToken);
+        }
+        catch (Exception deadLetterException)
+        {
+            var nextAttemptAt = now.Add(_options.MaxRetryDelay);
+
+            logger.LogError(
+                deadLetterException,
+                "Событие {EventId} типа {EventType}: не удалось отправить в {DeadLetterTopic} после {Attempts} попыток. Повтор в {NextAttemptAt}.",
+                message.EventId,
+                message.EventType,
+                deadLetterTopic,
+                attempts,
+                nextAttemptAt);
+
+            await TryUpdateAsync(dbContext, message.EventId, attempts, nextAttemptAt, publishedAt: null, cancellationToken);
+        }
     }
 
     private async Task PublishToDeadLetterAsync(
+        string deadLetterTopic,
+        string? originalTopic,
         OutboxMessage message,
         Exception exception,
         CancellationToken cancellationToken)
     {
-        if (_producer is null)
-        {
-            return;
-        }
+        var producer = EnsureProducer();
 
-        var topic = topicResolver.Resolve(message.EventType);
-
-        await _producer.ProduceAsync(
-            DeadLetterTopics.For(topic),
+        await producer.ProduceAsync(
+            deadLetterTopic,
             new Message<string, string>
             {
-                Key = message.AggregateId.ToString(),
+                Key = message.AggregateId,
                 Value = message.Payload,
                 Headers =
                 [
                     new Header("eventId", message.EventId.ToByteArray()),
-                    new Header("eventType", System.Text.Encoding.UTF8.GetBytes(message.EventType)),
-                    new Header("failure", System.Text.Encoding.UTF8.GetBytes(exception.Message)),
+                    new Header("eventType", Encoding.UTF8.GetBytes(message.EventType)),
+                    new Header("originalTopic", Encoding.UTF8.GetBytes(originalTopic ?? string.Empty)),
+                    new Header("failure", Encoding.UTF8.GetBytes(exception.Message)),
                 ],
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Сохраняет учёт попыток, не прерывая цикл публикации при ошибке записи.
+    /// </summary>
+    private async Task TryUpdateAsync(
+        DbContext dbContext,
+        Guid eventId,
+        int attempts,
+        DateTimeOffset? nextAttemptAt,
+        DateTimeOffset? publishedAt,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext
+                .Set<OutboxMessage>()
+                .Where(message => message.EventId == eventId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(message => message.Attempts, attempts)
+                        .SetProperty(message => message.NextAttemptAt, nextAttemptAt)
+                        .SetProperty(message => message.PublishedAt, publishedAt),
+                    cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Не удалось сохранить состояние публикации события {EventId}. Повтор на следующем цикле.",
+                eventId);
+        }
     }
 }

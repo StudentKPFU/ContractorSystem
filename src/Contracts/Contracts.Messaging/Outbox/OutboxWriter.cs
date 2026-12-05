@@ -19,11 +19,12 @@ public sealed class OutboxWriter(DbContext dbContext) : IOutboxWriter
     /// Событие с таким <c>eventId</c> уже добавлено в контекст: повторная запись создала бы
     /// нарушение уникального индекса при сохранении.
     /// </exception>
-    public void Enqueue<TPayload>(EventEnvelope<TPayload> envelope, string aggregateType, Guid aggregateId)
+    public void Enqueue<TPayload>(EventEnvelope<TPayload> envelope, string aggregateType, string aggregateId)
         where TPayload : class, IEventContract
     {
         ArgumentNullException.ThrowIfNull(envelope);
         ArgumentException.ThrowIfNullOrWhiteSpace(aggregateType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(aggregateId);
 
         var outbox = dbContext.Set<OutboxMessage>();
 

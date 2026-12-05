@@ -1,6 +1,6 @@
 # Каталог событий
 
-Версия 1.1 · 2026-12-02
+Версия 1.2 · 2026-12-05
 
 ## Топики
 
@@ -12,6 +12,30 @@
 | `attachment.events` | File Storage Service | `attachmentId` |
 | `notification.events` | Notify Service | `notificationId` |
 | `nsi.catalog.events` | NSI Service | `scope` |
+
+Колонка «Ключ» — преобладающий ключ топика. Точный ключ конкретного события указан в его разделе
+ниже: например, `ReportCreated` и `IncidentRejected` ключуются по `reportId`, а не по `incidentId`.
+Ключ задаётся на каждое сообщение, а не на топик.
+
+## Служебные топики
+
+Куда попадают события, которые не удалось опубликовать за отведённое число попыток.
+DLQ-топики создаёт тот же init-контейнер, что и основные: список читается из этой таблицы.
+Сообщения в DLQ разбираются вручную и не блокируют очередь публикатора.
+
+| Топик | Владелец | Ключ партиционирования |
+|---|---|---|
+| `incident.events.dlq` | Incident Service | `aggregateId` |
+| `work-order.events.dlq` | Dispatch Service | `aggregateId` |
+| `billing.events.dlq` | Billing Service | `aggregateId` |
+| `attachment.events.dlq` | File Storage Service | `aggregateId` |
+| `notification.events.dlq` | Notify Service | `aggregateId` |
+| `nsi.catalog.events.dlq` | NSI Service | `aggregateId` |
+| `outbox.dlq` | публикующий сервис | `aggregateId` |
+
+События в DLQ сохраняют исходный конверт в значении и несут заголовки `eventId`, `eventType`,
+`originalTopic` и `failure`. `outbox.dlq` — резервный топик для событий, у которых не удалось
+определить топик по имени события.
 
 ## Конверт события
 

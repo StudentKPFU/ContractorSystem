@@ -1,7 +1,7 @@
 {
   "meta": {
-    "version": "1.1",
-    "date": "2026-12-02",
+    "version": "1.2",
+    "date": "2026-12-05",
     "topics": [
       {
         "name": "incident.events",
@@ -38,6 +38,50 @@
         "owner": "NSI Service",
         "partitionKey": "scope",
         "notes": "Версии справочников"
+      }
+    ],
+    "deadLetterTopics": [
+      {
+        "name": "incident.events.dlq",
+        "owner": "Incident Service",
+        "partitionKey": "aggregateId",
+        "notes": "События Incident, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "work-order.events.dlq",
+        "owner": "Dispatch Service",
+        "partitionKey": "aggregateId",
+        "notes": "События Dispatch, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "billing.events.dlq",
+        "owner": "Billing Service",
+        "partitionKey": "aggregateId",
+        "notes": "События Billing, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "attachment.events.dlq",
+        "owner": "File Storage Service",
+        "partitionKey": "aggregateId",
+        "notes": "События File Storage, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "notification.events.dlq",
+        "owner": "Notify Service",
+        "partitionKey": "aggregateId",
+        "notes": "События Notify, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "nsi.catalog.events.dlq",
+        "owner": "NSI Service",
+        "partitionKey": "aggregateId",
+        "notes": "События NSI, не опубликованные за отведённое число попыток"
+      },
+      {
+        "name": "outbox.dlq",
+        "owner": "публикующий сервис",
+        "partitionKey": "aggregateId",
+        "notes": "Резервный DLQ: событие, для которого не удалось определить топик"
       }
     ],
     "envelope": {

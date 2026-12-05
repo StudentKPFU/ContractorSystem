@@ -53,6 +53,60 @@ public sealed class KafkaFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Читает топик с начала до первого сообщения, удовлетворяющего условию, или до таймаута.
+    /// </summary>
+    /// <param name="bootstrapServers">Адрес брокера в формате <c>host:port</c>.</param>
+    /// <param name="topic">Топик.</param>
+    /// <param name="predicate">Условие выбора сообщения.</param>
+    /// <param name="cancellationToken">Отмена ожидания.</param>
+    /// <returns>Первое подходящее сообщение либо <c>null</c>, если оно не появилось за таймаут.</returns>
+    /// <remarks>
+    /// Топик общий для всех тестов коллекции, поэтому проверять «первое сообщение» нельзя:
+    /// в нём может лежать событие другого теста.
+    /// </remarks>
+    public static async Task<ConsumeResult<string, string>?> ConsumeUntilAsync(
+        string bootstrapServers,
+        string topic,
+        Func<ConsumeResult<string, string>, bool> predicate,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+
+        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+        {
+            BootstrapServers = bootstrapServers,
+            GroupId = string.Create(CultureInfo.InvariantCulture, $"test-{Guid.NewGuid()}"),
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false,
+        }).Build();
+
+        consumer.Subscribe(topic);
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+
+        try
+        {
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var result = consumer.Consume(TimeSpan.FromMilliseconds(500));
+
+                if (result is not null && !result.IsPartitionEOF && predicate(result))
+                {
+                    return result;
+                }
+            }
+
+            return null;
+        }
+        finally
+        {
+            consumer.Unsubscribe();
+        }
+    }
+
+    /// <summary>
     /// Читает сообщения указанного топика до появления нужного количества или таймаута.
     /// </summary>
     /// <param name="bootstrapServers">Адрес брокера в формате <c>host:port</c>.</param>

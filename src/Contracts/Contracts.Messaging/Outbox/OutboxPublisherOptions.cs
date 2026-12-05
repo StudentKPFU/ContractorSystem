@@ -22,4 +22,17 @@ public sealed class OutboxPublisherOptions
 
     /// <summary>Предельная задержка повтора: рост <c>2^n</c> секунд ограничен этим значением.</summary>
     public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Сколько ждать подтверждения отправки одного сообщения. Ограничивает время, на которое
+    /// зависший брокер может задержать цикл публикации: по умолчанию у клиента Kafka это 300 секунд,
+    /// что останавливает публикацию всех остальных событий.
+    /// </summary>
+    public TimeSpan MessageTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Таймаут отдельного запроса к брокеру. Должен быть меньше <see cref="MessageTimeout"/>:
+    /// клиент Kafka требует, чтобы общий таймаут сообщения был не меньше суммы задержки и таймаута запроса.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 }
