@@ -41,45 +41,20 @@ public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWr
         }
 
         var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
-        var reportId = Guid.CreateVersion7();
 
-        var report = new Report
-        {
-            Id = reportId,
-            ResidentId = command.ResidentId,
-            IdempotencyKey = command.IdempotencyKey,
-            Channel = ReportChannel.Portal,
-            CategoryCode = command.CategoryCode,
-            Description = command.Description,
-            AddressText = command.AddressText,
-            Latitude = command.Latitude,
-            Longitude = command.Longitude,
-            Status = ReportStatus.Validated,
-            CreatedAt = now,
-            ValidatedAt = now,
-            Attachments =
-            [
-                .. command.AttachmentIds.Select(attachmentId => new ReportAttachment
-                {
-                    ReportId = reportId,
-                    AttachmentId = attachmentId,
-                    CreatedAt = now,
-                }),
-            ],
-        };
+        var report = Report.Create(
+            residentId: command.ResidentId,
+            idempotencyKey: command.IdempotencyKey,
+            channel: ReportChannel.Portal,
+            categoryCode: command.CategoryCode,
+            description: command.Description,
+            addressText: command.AddressText,
+            latitude: command.Latitude,
+            longitude: command.Longitude,
+            attachmentIds: command.AttachmentIds,
+            now: now);
 
-        var incident = new Incident
-        {
-            Id = Guid.CreateVersion7(),
-            ReportId = reportId,
-            CategoryCode = command.CategoryCode,
-            // STUB-04: объект из NSI не определяется, маршрутизация по объекту — Этап 2 (N-11).
-            AssetId = null,
-            Latitude = command.Latitude,
-            Longitude = command.Longitude,
-            Status = IncidentStatus.Registered,
-            RegisteredAt = now,
-        };
+        var incident = Incident.Register(report, now);
 
         dbContext.Reports.Add(report);
         dbContext.Incidents.Add(incident);
@@ -89,12 +64,12 @@ public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWr
             IncidentId = incident.Id,
             ReportId = report.Id,
             ResidentId = command.ResidentId,
-            CategoryCode = command.CategoryCode,
-            AssetId = null,
-            Latitude = command.Latitude,
-            Longitude = command.Longitude,
+            CategoryCode = report.CategoryCode,
+            AssetId = incident.AssetId,
+            Latitude = report.Latitude,
+            Longitude = report.Longitude,
             AttachmentIds = command.AttachmentIds,
-            RegisteredAt = now,
+            RegisteredAt = incident.RegisteredAt,
         };
 
         // Один момент времени для регистрации и конверта: occurredAt — бизнес-время события.
