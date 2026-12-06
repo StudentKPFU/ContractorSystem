@@ -13,10 +13,12 @@
     <PackageReference Include="Testcontainers.Kafka" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Contracts\Contracts.Events\Contracts.Events.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Infrastructure\DispatchService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\IncidentService\IncidentService.Api\IncidentService.Api.csproj" />
   </ItemGroup>
 </Project>

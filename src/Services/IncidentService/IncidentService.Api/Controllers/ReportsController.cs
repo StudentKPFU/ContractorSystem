@@ -1,0 +1,116 @@
+using Contracts.Events;
+using IncidentService.Api.Contracts;
+using IncidentService.Application.Abstractions;
+using IncidentService.Application.Reports;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IncidentService.Api.Controllers;
+
+/// <summary>
+/// Обращения жителей.
+/// </summary>
+/// <param name="handler">Регистрация обращения и инцидента.</param>
+/// <param name="currentUser">Текущий пользователь запроса.</param>
+[ApiController]
+[Route("api/v1/reports")]
+public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUser currentUser) : ControllerBase
+{
+    private const string IdempotencyKeyHeader = "Idempotency-Key";
+    private const int MaxAttachments = 20;
+
+    /// <summary>
+    /// Регистрирует обращение и инцидент. Повтор с тем же <c>Idempotency-Key</c> возвращает
+    /// тот же результат и не создаёт нового инцидента.
+    /// </summary>
+    /// <param name="request">Данные обращения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost]
+    [ProducesResponseType(typeof(RegisterReportResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(RegisterReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (currentUser.UserId is not { } residentId)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "Аутентификация ещё не подключена (S-01/S-02). В Development житель передаётся заголовком X-User-Id.");
+        }
+
+        if (!TryReadIdempotencyKey(out var idempotencyKey, out var keyError))
+        {
+            return ProblemResult(StatusCodes.Status400BadRequest, "Некорректный Idempotency-Key", keyError);
+        }
+
+        if (request.AttachmentIds.Count > MaxAttachments)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Слишком много вложений",
+                $"Допустимо не больше {MaxAttachments} вложений.");
+        }
+
+        var command = new RegisterReportCommand(
+            ResidentId: residentId,
+            IdempotencyKey: idempotencyKey,
+            CorrelationId: CorrelationContext.Current ?? Guid.CreateVersion7(),
+            CategoryCode: request.CategoryCode.Trim(),
+            Description: request.Description.Trim(),
+            AddressText: string.IsNullOrWhiteSpace(request.AddressText) ? null : request.AddressText.Trim(),
+            Latitude: request.Latitude,
+            Longitude: request.Longitude,
+            AttachmentIds: request.AttachmentIds);
+
+        var result = await handler.HandleAsync(command, cancellationToken);
+
+        var body = new RegisterReportResponse(
+            result.ReportId,
+            result.IncidentId,
+            "Registered",
+            result.RegisteredAt);
+
+        return result.Created
+            ? Created($"/api/v1/reports/{result.ReportId}", body)
+            : Ok(body);
+    }
+
+    private bool TryReadIdempotencyKey(out Guid idempotencyKey, out string error)
+    {
+        idempotencyKey = Guid.Empty;
+        error = string.Empty;
+
+        var header = Request.Headers[IdempotencyKeyHeader].ToString();
+
+        if (string.IsNullOrWhiteSpace(header))
+        {
+            error = $"Обязательный заголовок {IdempotencyKeyHeader} отсутствует.";
+            return false;
+        }
+
+        if (!Guid.TryParse(header, out idempotencyKey))
+        {
+            error = $"Заголовок {IdempotencyKeyHeader} должен содержать UUID.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private ObjectResult ProblemResult(int statusCode, string title, string detail)
+    {
+        var result = Problem(detail: detail, statusCode: statusCode, title: title);
+
+        if (result.Value is ProblemDetails problem)
+        {
+            problem.Extensions["correlationId"] = CorrelationContext.Current;
+        }
+
+        return result;
+    }
+}
