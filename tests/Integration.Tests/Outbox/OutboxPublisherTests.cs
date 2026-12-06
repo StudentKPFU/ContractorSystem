@@ -1,10 +1,13 @@
 using System.Reflection;
 using Contracts.Events;
 using Contracts.Events.Incident;
+using Contracts.Messaging;
+using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
 using DispatchService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -49,8 +52,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         var envelope = CreateEnvelope(incidentId);
         await EnqueueAsync(envelope, incidentId.ToString());
 
-        var publisher = CreatePublisher(kafka.BootstrapServers);
-        await InvokePublishAsync(publisher);
+        await PublishOnceAsync(kafka.BootstrapServers);
 
         await using var scope = _provider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
@@ -75,8 +77,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         var envelope = CreateEnvelope(Guid.CreateVersion7());
         await EnqueueAsync(envelope, "Cities");
 
-        var publisher = CreatePublisher(kafka.BootstrapServers);
-        await InvokePublishAsync(publisher);
+        await PublishOnceAsync(kafka.BootstrapServers);
 
         var received = await KafkaFixture.ConsumeUntilAsync(
             kafka.BootstrapServers,
@@ -94,8 +95,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         var envelope = CreateEnvelope(incidentId);
         await EnqueueAsync(envelope, incidentId.ToString());
 
-        var publisher = CreatePublisher("localhost:1");
-        await InvokePublishAsync(publisher);
+        await PublishOnceAsync("localhost:1");
 
         await using var scope = _provider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
@@ -112,8 +112,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         // Топик определить нельзя: событие должно оказаться в DLQ, а запись — перестать блокировать очередь.
         var eventId = await EnqueueUnknownEventAsync(attempts: 0);
 
-        var publisher = CreatePublisher(kafka.BootstrapServers, maxAttempts: 1);
-        await InvokePublishAsync(publisher);
+        await PublishOnceAsync(kafka.BootstrapServers, maxAttempts: 1);
 
         await using (var scope = _provider.CreateAsyncScope())
         {
@@ -140,9 +139,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         // из-за чего attempts не сохранялся, а событие повторялось бесконечно.
         var eventId = await EnqueueUnknownEventAsync(attempts: 0);
 
-        var publisher = CreatePublisher("localhost:1", maxAttempts: 1);
-
-        await InvokePublishAsync(publisher);
+        await PublishOnceAsync("localhost:1", maxAttempts: 1);
 
         await using var scope = _provider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
@@ -151,6 +148,21 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         Assert.Null(stored.PublishedAt);
         Assert.Equal(1, stored.Attempts);
         Assert.NotNull(stored.NextAttemptAt);
+    }
+
+    [Fact]
+    public void AddOutbox_RegistersWriterResolvableFromContainer()
+    {
+        // Регрессия: писатель зависит от конкретного контекста сервиса, а не от базового DbContext.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+        services.AddOutbox<DispatchDbContext>(BuildConfiguration(kafka.BootstrapServers));
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IOutboxWriter>());
     }
 
     private async Task EnqueueAsync(EventEnvelope<IncidentCreatedV1> envelope, string aggregateId)
@@ -201,13 +213,22 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         return envelope.EventId;
     }
 
-    private OutboxPublisher<DispatchDbContext> CreatePublisher(string bootstrapServers, int maxAttempts = 5)
-        => new(
+    /// <summary>
+    /// Выполняет один цикл публикации с отдельным продюсером.
+    /// </summary>
+    private async Task PublishOnceAsync(string bootstrapServers, int maxAttempts = 5)
+    {
+        using var producer = new KafkaProducer(Options.Create(new KafkaOptions
+        {
+            BootstrapServers = bootstrapServers,
+        }));
+
+        var publisher = new OutboxPublisher<DispatchDbContext>(
             _provider.GetRequiredService<IServiceScopeFactory>(),
             new EventTopicResolver(),
+            producer,
             Options.Create(new OutboxPublisherOptions
             {
-                BootstrapServers = bootstrapServers,
                 BatchSize = 10,
                 PollInterval = TimeSpan.FromMilliseconds(50),
                 MaxAttempts = maxAttempts,
@@ -215,22 +236,26 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
             }),
             NullLogger<OutboxPublisher<DispatchDbContext>>.Instance);
 
-    /// <summary>
-    /// Вызывает приватный цикл публикации: проверяется логика, а не таймер фоновой службы.
-    /// </summary>
-    private static async Task InvokePublishAsync(OutboxPublisher<DispatchDbContext> publisher)
-    {
+        // Вызывается приватный цикл публикации: проверяется логика, а не таймер фоновой службы.
         var method = typeof(OutboxPublisher<DispatchDbContext>).GetMethod(
             "PublishBatchAsync",
             BindingFlags.Instance | BindingFlags.NonPublic);
 
         Assert.NotNull(method);
 
-        var task = (Task)method.Invoke(publisher, [CancellationToken.None])!;
-        await task;
+        await (Task)method.Invoke(publisher, [CancellationToken.None])!;
 
         publisher.Dispose();
     }
+
+    private static IConfiguration BuildConfiguration(string bootstrapServers)
+        => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kafka:BootstrapServers"] = bootstrapServers,
+                ["OutboxPublisher:BatchSize"] = "10",
+            })
+            .Build();
 
     private static EventEnvelope<IncidentCreatedV1> CreateEnvelope(Guid incidentId)
         => EventEnvelope<IncidentCreatedV1>.Create(

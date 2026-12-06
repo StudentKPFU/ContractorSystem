@@ -90,7 +90,17 @@ public sealed class KafkaFixture : IAsyncLifetime
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var result = consumer.Consume(TimeSpan.FromMilliseconds(500));
+                ConsumeResult<string, string>? result;
+
+                try
+                {
+                    result = consumer.Consume(TimeSpan.FromMilliseconds(500));
+                }
+                catch (ConsumeException)
+                {
+                    // Топик мог ещё не появиться: например, DLQ создаётся первым сообщением.
+                    continue;
+                }
 
                 if (result is not null && !result.IsPartitionEOF && predicate(result))
                 {
