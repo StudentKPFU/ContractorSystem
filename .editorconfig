@@ -21,3 +21,9 @@ generated_code = true
 dotnet_analyzer_diagnostic.severity = none
 dotnet_diagnostic.IDE0300.severity = none
 dotnet_diagnostic.CA1861.severity = none
+
+# CA1873 — совет «аргумент логирования может быть дорогим». Логирование не в горячем пути,
+# а читаемые шаблоны сообщений важнее микроптимизации: джоб format проверяет уровень info,
+# иначе каждое сообщение с Guid в аргументах валит проверку.
+[*.cs]
+dotnet_diagnostic.CA1873.severity = none

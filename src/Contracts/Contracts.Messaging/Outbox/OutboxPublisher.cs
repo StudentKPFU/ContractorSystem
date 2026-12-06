@@ -1,4 +1,5 @@
 using System.Text;
+using Contracts.Messaging.Kafka;
 using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,17 +22,18 @@ namespace Contracts.Messaging.Outbox;
 /// </remarks>
 /// <param name="scopeFactory">Создаёт scope с контекстом базы сервиса.</param>
 /// <param name="topicResolver">Определяет топик по имени события.</param>
+/// <param name="producer">Продюсер сервиса.</param>
 /// <param name="options">Настройки публикатора.</param>
 /// <param name="logger">Логгер.</param>
 public sealed class OutboxPublisher<TContext>(
     IServiceScopeFactory scopeFactory,
     IEventTopicResolver topicResolver,
+    KafkaProducer producer,
     IOptions<OutboxPublisherOptions> options,
     ILogger<OutboxPublisher<TContext>> logger) : BackgroundService
     where TContext : DbContext
 {
     private readonly OutboxPublisherOptions _options = options.Value;
-    private IProducer<string, string>? _producer;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -62,21 +64,6 @@ public sealed class OutboxPublisher<TContext>(
                 await Task.Delay(_options.PollInterval, stoppingToken);
             }
         }
-    }
-
-    /// <inheritdoc />
-    public override void Dispose()
-    {
-        _producer?.Dispose();
-        base.Dispose();
-    }
-
-    /// <inheritdoc />
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        _producer?.Flush(TimeSpan.FromSeconds(5));
-
-        await base.StopAsync(cancellationToken);
     }
 
     private async Task<int> PublishBatchAsync(CancellationToken cancellationToken)
@@ -164,26 +151,8 @@ public sealed class OutboxPublisher<TContext>(
         }
     }
 
-    private IProducer<string, string> EnsureProducer()
-    {
-        return _producer ??= new ProducerBuilder<string, string>(new ProducerConfig
-        {
-            BootstrapServers = _options.BootstrapServers,
-            EnableIdempotence = true,
-            Acks = Acks.All,
-
-            // Ограничиваем ожидание брокера: со значениями по умолчанию (300 секунд) зависший
-            // брокер останавливает публикацию всех остальных событий очереди.
-            MessageTimeoutMs = (int)_options.MessageTimeout.TotalMilliseconds,
-            RequestTimeoutMs = (int)_options.RequestTimeout.TotalMilliseconds,
-        }).Build();
-    }
-
-    private async Task PublishAsync(string topic, OutboxMessage message, CancellationToken cancellationToken)
-    {
-        var producer = EnsureProducer();
-
-        await producer.ProduceAsync(
+    private Task<DeliveryResult<string, string>> PublishAsync(string topic, OutboxMessage message, CancellationToken cancellationToken)
+        => producer.ProduceAsync(
             topic,
             new Message<string, string>
             {
@@ -196,7 +165,6 @@ public sealed class OutboxPublisher<TContext>(
                 ],
             },
             cancellationToken);
-    }
 
     private static Task<int> MarkPublishedAsync(
         DbContext dbContext,
@@ -273,16 +241,13 @@ public sealed class OutboxPublisher<TContext>(
         }
     }
 
-    private async Task PublishToDeadLetterAsync(
+    private Task<DeliveryResult<string, string>> PublishToDeadLetterAsync(
         string deadLetterTopic,
         string? originalTopic,
         OutboxMessage message,
         Exception exception,
         CancellationToken cancellationToken)
-    {
-        var producer = EnsureProducer();
-
-        await producer.ProduceAsync(
+        => producer.ProduceAsync(
             deadLetterTopic,
             new Message<string, string>
             {
@@ -297,7 +262,6 @@ public sealed class OutboxPublisher<TContext>(
                 ],
             },
             cancellationToken);
-    }
 
     /// <summary>
     /// Сохраняет учёт попыток, не прерывая цикл публикации при ошибке записи.
