@@ -1,7 +1,10 @@
+using Contracts.Messaging.Inbox;
+using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Contracts.Messaging;
 
@@ -29,10 +32,15 @@ public static class MessagingServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.AddKafka(configuration);
         services.Configure<OutboxPublisherOptions>(configuration.GetSection(OutboxPublisherOptions.SectionName));
 
-        services.AddSingleton<IEventTopicResolver, EventTopicResolver>();
-        services.AddScoped<IOutboxWriter, OutboxWriter>();
+        services.TryAddSingleton<IEventTopicResolver, EventTopicResolver>();
+
+        // Контекст сервиса регистрируется конкретным типом (например, DispatchDbContext),
+        // поэтому базовый DbContext из контейнера не резолвится: создаём писателя явно.
+        services.AddScoped<IOutboxWriter>(provider => new OutboxWriter(provider.GetRequiredService<TContext>()));
+
         services.AddHostedService<OutboxPublisher<TContext>>();
 
         return services;
@@ -47,5 +55,16 @@ public static class MessagingServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         return modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+    }
+
+    /// <summary>
+    /// Добавляет таблицу <c>inbox</c> в модель контекста сервиса.
+    /// </summary>
+    /// <param name="modelBuilder">Построитель модели EF Core.</param>
+    /// <returns>Тот же построитель для цепочки вызовов.</returns>
+    public static ModelBuilder ApplyInboxConfiguration(this ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        return modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
     }
 }
