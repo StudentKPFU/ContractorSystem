@@ -1,6 +1,8 @@
 using Contracts.Messaging;
 using Contracts.Messaging.Inbox;
 using Contracts.Messaging.Outbox;
+using DispatchService.Domain.WorkOrders;
+using DispatchService.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace DispatchService.Infrastructure.Persistence;
@@ -16,6 +18,12 @@ namespace DispatchService.Infrastructure.Persistence;
 /// <param name="options">Параметры контекста.</param>
 public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> options) : DbContext(options)
 {
+    /// <summary>Наряды на устранение инцидентов.</summary>
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+
+    /// <summary>Связи нарядов с инцидентами и снимки полей инцидента.</summary>
+    public DbSet<WorkOrderIncident> WorkOrderIncidents => Set<WorkOrderIncident>();
+
     /// <summary>События, ожидающие публикации в Kafka.</summary>
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -26,6 +34,9 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.ApplyConfiguration(new WorkOrderConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkOrderIncidentConfiguration());
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();

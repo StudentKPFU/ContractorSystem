@@ -119,6 +119,143 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
 
                     b.ToTable("outbox", (string)null);
                 });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<int>("AssignmentVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("assignment_version");
+
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("category_code");
+
+                    b.Property<Guid>("ContractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contractor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<Guid>("PrimaryIncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("primary_incident_id");
+
+                    b.Property<long>("ProjectionVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("projection_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractorId", "Status")
+                        .HasDatabaseName("ix_work_order_contractor_status");
+
+                    b.ToTable("work_order", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderIncident", b =>
+                {
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid?>("IncidentAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_asset_id");
+
+                    b.Property<string>("IncidentCategory")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("incident_category");
+
+                    b.Property<double>("IncidentLatitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("incident_latitude");
+
+                    b.Property<double>("IncidentLongitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("incident_longitude");
+
+                    b.Property<DateTimeOffset>("IncidentRegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("incident_registered_at");
+
+                    b.Property<string>("LinkReason")
+                        .HasColumnType("text")
+                        .HasColumnName("link_reason");
+
+                    b.Property<string>("LinkType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("link_type");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at");
+
+                    b.Property<string>("LinkedBy")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("linked_by");
+
+                    b.HasKey("WorkOrderId", "IncidentId");
+
+                    b.HasIndex("IncidentId")
+                        .HasDatabaseName("ix_work_order_incident_incident_id");
+
+                    b.ToTable("work_order_incident", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderIncident", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_order_incident_work_order");
+                });
 #pragma warning restore 612, 618
         }
     }
