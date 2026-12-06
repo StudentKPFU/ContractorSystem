@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\IncidentService.Application\IncidentService.Application.csproj" />
     <ProjectReference Include="..\IncidentService.Domain\IncidentService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

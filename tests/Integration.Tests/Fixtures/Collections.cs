@@ -21,3 +21,30 @@ public sealed class KafkaCollection : ICollectionFixture<KafkaFixture>
     /// <summary>Имя набора.</summary>
     public const string Name = "kafka";
 }
+
+/// <summary>
+/// Отдельная база для Incident Service.
+/// </summary>
+/// <remarks>
+/// Схемы сервисов нельзя накатывать в одну базу: у Dispatch и Incident есть одноимённые общие
+/// таблицы <c>outbox</c> и <c>inbox</c>, и вторая миграция упадёт на «relation already exists».
+/// Свой набор даёт свой контейнер PostgreSQL.
+/// </remarks>
+[CollectionDefinition(Name)]
+public sealed class IncidentCollection : ICollectionFixture<PostgresFixture>
+{
+    /// <summary>Имя набора.</summary>
+    public const string Name = "incident";
+}
+
+/// <summary>
+/// Отдельные PostgreSQL и Kafka для тестов публикации событий Incident.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class IncidentMessagingCollection :
+    ICollectionFixture<PostgresFixture>,
+    ICollectionFixture<KafkaFixture>
+{
+    /// <summary>Имя набора.</summary>
+    public const string Name = "incident-messaging";
+}

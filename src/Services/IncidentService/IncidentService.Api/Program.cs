@@ -1,18 +1,91 @@
+using Contracts.Events;
+using Contracts.Messaging;
+using IncidentService.Api.Middleware;
+using IncidentService.Api.Security;
+using IncidentService.Application.Abstractions;
+using IncidentService.Application.Reports;
+using IncidentService.Infrastructure.Persistence;
+using IncidentService.Infrastructure.Reports;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
 namespace IncidentService.Api;
 
 /// <summary>
 /// Точка входа сервиса Incident.
 /// </summary>
-public static class Program
+/// <remarks>
+/// Класс не статический: <c>WebApplicationFactory&lt;Program&gt;</c> в интеграционных тестах
+/// требует тип, который можно использовать как аргумент обобщения.
+/// </remarks>
+public sealed class Program
 {
+    /// <summary>Запускает сервис.</summary>
+    /// <param name="args">Аргументы командной строки.</param>
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+
+        // Строка подключения читается при создании контекста, а не на старте: так интеграционные
+        // тесты могут подменить её своей конфигурацией (WebApplicationFactory добавляет источники
+        // уже после создания builder).
+        builder.Services.AddDbContext<IncidentDbContext>((serviceProvider, options) =>
+        {
+            var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+            var connectionString = configuration.GetConnectionString("IncidentDb")
+                ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:IncidentDb.");
+
+            options.UseNpgsql(connectionString);
+        });
+
+        builder.Services.AddOutbox<IncidentDbContext>(builder.Configuration);
+
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, CurrentUserStub>();
+        builder.Services.AddScoped<IRegisterReportHandler, RegisterReportHandler>();
+
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+
+        // Ошибки валидации модели тоже отдаём как problem+json с correlationId,
+        // иначе клиент получает другой формат, чем в ручных 400.
+        builder.Services.Configure<ApiBehaviorOptions>(options =>
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var problem = new ValidationProblemDetails(context.ModelState)
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Ошибка валидации запроса",
+                };
+
+                problem.Extensions["correlationId"] = CorrelationContext.Current;
+
+                return new BadRequestObjectResult(problem)
+                {
+                    ContentTypes = { "application/problem+json" },
+                };
+            });
 
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
 
         var app = builder.Build();
+
+        // Миграции на старте — только там, где это явно включено (Development).
+        // Конфигурация берётся после Build: тесты добавляют свои источники на этом этапе.
+        // STUB-12: в деплое флаг должен быть выключен, миграции применяются отдельным шагом.
+        using (var scope = app.Services.CreateScope())
+        {
+            var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+
+            if (configuration.GetValue<bool>("Database:AutoMigrate"))
+            {
+                scope.ServiceProvider.GetRequiredService<IncidentDbContext>().Database.Migrate();
+            }
+        }
+
+        app.UseMiddleware<CorrelationMiddleware>();
+        app.UseExceptionHandler();
 
         if (app.Environment.IsDevelopment())
         {
@@ -20,6 +93,8 @@ public static class Program
         }
 
         app.MapHealthChecks("/health");
+        app.MapControllers();
+
         app.Run();
     }
 }
