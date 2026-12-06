@@ -1,6 +1,7 @@
 using Contracts.Messaging;
 using Contracts.Messaging.Inbox;
 using Contracts.Messaging.Outbox;
+using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,8 @@ namespace DispatchService.Infrastructure.Persistence;
 /// во всех сервисах (ADR-019).
 /// </remarks>
 /// <param name="options">Параметры контекста.</param>
-public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> options) : DbContext(options)
+public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> options)
+    : DbContext(options), IDispatchDbContext
 {
     /// <summary>Наряды на устранение инцидентов.</summary>
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
