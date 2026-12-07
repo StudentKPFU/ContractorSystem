@@ -1,6 +1,8 @@
 using Contracts.Events;
 using Contracts.Events.Incident;
+using Contracts.Events.WorkOrder;
 using Contracts.Messaging.Kafka;
+using Contracts.Messaging.Outbox;
 using DispatchService.Application.Options;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
@@ -10,7 +12,8 @@ using Microsoft.Extensions.Options;
 namespace DispatchService.Application.Incidents;
 
 /// <summary>
-/// Обрабатывает <c>IncidentCreated</c>: создаёт наряд и связывает его с инцидентом.
+/// Обрабатывает <c>IncidentCreated</c>: создаёт наряд, связывает его с инцидентом и публикует
+/// <c>WorkOrderAssigned</c> в той же транзакции.
 /// </summary>
 /// <remarks>
 /// Транзакцией и коммитом владеет фоновый потребитель: обработчик только меняет состояние
@@ -19,10 +22,12 @@ namespace DispatchService.Application.Incidents;
 /// STUB-16: определение дубликатов инцидентов не реализовано (N-13) — каждое событие создаёт наряд.
 /// </remarks>
 /// <param name="dbContext">Доступ к данным Dispatch.</param>
+/// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
 /// <param name="options">Настройки с организацией-заглушкой и версией проекции.</param>
 /// <param name="logger">Логгер.</param>
 public sealed class IncidentCreatedHandler(
     IDispatchDbContext dbContext,
+    IOutboxWriter outbox,
     IOptions<DispatchOptions> options,
     ILogger<IncidentCreatedHandler> logger) : IEventHandler<IncidentCreatedV1>
 {
@@ -33,6 +38,8 @@ public sealed class IncidentCreatedHandler(
 
         var incident = envelope.Payload;
         var settings = options.Value;
+
+        // STUB-18: маршрутизация не реализована, организация берётся из конфигурации.
         var contractorId = settings.StubContractorId
             ?? throw new InvalidOperationException(
                 "Не задан Dispatch:StubContractorId — организация-заглушка для назначения нарядов.");
@@ -62,6 +69,8 @@ public sealed class IncidentCreatedHandler(
         dbContext.WorkOrders.Add(workOrder);
         dbContext.WorkOrderIncidents.Add(link);
 
+        EnqueueAssignedEvent(envelope, workOrder, now);
+
         logger.LogInformation(
             "Инцидент {IncidentId} назначен наряду {WorkOrderId} организации {ContractorId}.",
             incident.IncidentId,
@@ -69,6 +78,39 @@ public sealed class IncidentCreatedHandler(
             contractorId);
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Ставит в Outbox событие <c>WorkOrderAssigned</c> в транзакции обработки <c>IncidentCreated</c>.
+    /// </summary>
+    /// <remarks>
+    /// STUB-21: интервал SLA не передаётся — в схеме поля необязательное, а сам интервал появится
+    /// в L-01. Корреляция продолжает цепочку входящего события, причина — его <c>eventId</c>.
+    /// </remarks>
+    private void EnqueueAssignedEvent(
+        EventEnvelope<IncidentCreatedV1> cause,
+        WorkOrder workOrder,
+        DateTimeOffset now)
+    {
+        var payload = new WorkOrderAssignedV1
+        {
+            WorkOrderId = workOrder.Id,
+            IncidentId = workOrder.PrimaryIncidentId,
+            CategoryCode = workOrder.CategoryCode,
+            AssetId = workOrder.AssetId,
+            Latitude = workOrder.Latitude,
+            Longitude = workOrder.Longitude,
+            ContractorId = workOrder.ContractorId,
+            ProjectionVersion = workOrder.ProjectionVersion,
+            AssignedAt = workOrder.AssignedAt,
+        };
+
+        var assigned = EventEnvelope<WorkOrderAssignedV1>.Create(payload, cause.CorrelationId, now) with
+        {
+            CausationId = cause.EventId,
+        };
+
+        outbox.Enqueue(assigned, AggregateTypes.WorkOrder, workOrder.Id.ToString());
     }
 
     /// <summary>
