@@ -27,7 +27,7 @@ public sealed class RegisterReportPublishTests(PostgresFixture postgres, KafkaFi
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
-        _factory = new IncidentApiFactory(postgres, kafka.BootstrapServers, startBackgroundServices: true);
+        _factory = new IncidentApiFactory(postgres.ConnectionString, kafka.BootstrapServers, startBackgroundServices: true);
         _client = _factory.CreateClient();
 
         await _factory.ResetDatabaseAsync();

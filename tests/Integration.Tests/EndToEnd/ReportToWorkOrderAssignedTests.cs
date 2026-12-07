@@ -1,0 +1,208 @@
+using System.Net;
+using Contracts.Events;
+using Contracts.Events.Incident;
+using Contracts.Events.WorkOrder;
+using Contracts.Messaging;
+using Contracts.Messaging.Kafka;
+using DispatchService.Application.Incidents;
+using DispatchService.Application.Options;
+using DispatchService.Application.Persistence;
+using DispatchService.Domain.WorkOrders;
+using DispatchService.Infrastructure.Persistence;
+using IncidentService.Infrastructure.Persistence;
+using Integration.Tests.Fixtures;
+using Integration.Tests.Reports;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Integration.Tests.EndToEnd;
+
+/// <summary>
+/// Сквозной путь скелета: HTTP-обращение жителя → инцидент → Kafka → наряд → <c>WorkOrderAssigned</c>.
+/// </summary>
+/// <remarks>
+/// Это не S-10: шлюз и Keycloak не участвуют, обращения принимает сам Incident Service (заглушка
+/// аутентификации по заголовку). Тест поднимает два сервиса в одном процессе, каждый со своей базой
+/// внутри общего контейнера PostgreSQL, и общий брокер Kafka.
+/// </remarks>
+[Collection(MessagingCollection.Name)]
+public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, KafkaFixture kafka) : IAsyncLifetime
+{
+    private static readonly Guid StubContractorId = Guid.Parse("018f0000-0000-7000-8000-000000000010");
+
+    private readonly string _groupId = $"skeleton-consumer-{Guid.CreateVersion7():N}";
+    private readonly List<IHostedService> _dispatchServices = [];
+
+    private IncidentApiFactory _incidentFactory = default!;
+    private HttpClient _incidentClient = default!;
+    private ServiceProvider? _dispatchProvider;
+    private string _incidentDb = default!;
+    private string _dispatchDb = default!;
+
+    /// <inheritdoc />
+    public async Task InitializeAsync()
+    {
+        var suffix = Guid.CreateVersion7().ToString("N");
+
+        _incidentDb = await PostgresDatabase.CreateAsync(
+            postgres.ConnectionString,
+            $"incident_e2e_{suffix}",
+            CancellationToken.None);
+
+        _dispatchDb = await PostgresDatabase.CreateAsync(
+            postgres.ConnectionString,
+            $"dispatch_e2e_{suffix}",
+            CancellationToken.None);
+
+        await using (var dbContext = new DispatchDbContext(
+                         new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb).Options))
+        {
+            await dbContext.Database.MigrateAsync();
+        }
+
+        await StartDispatchAsync();
+
+        _incidentFactory = new IncidentApiFactory(_incidentDb, kafka.BootstrapServers, startBackgroundServices: true);
+        _incidentClient = _incidentFactory.CreateClient();
+    }
+
+    /// <inheritdoc />
+    public async Task DisposeAsync()
+    {
+        _incidentClient.Dispose();
+        await _incidentFactory.DisposeAsync();
+
+        foreach (var service in _dispatchServices)
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+
+        _dispatchServices.Clear();
+
+        if (_dispatchProvider is not null)
+        {
+            await _dispatchProvider.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Report_BecomesWorkOrderAssignedEvent()
+    {
+        var residentId = Guid.CreateVersion7();
+        var correlationId = Guid.CreateVersion7();
+
+        var response = await ReportsApi.PostAsync(
+            _incidentClient,
+            residentId,
+            Guid.CreateVersion7().ToString(),
+            ReportsApi.CreateBody(),
+            correlationId);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var body = await ReportsApi.ReadAsync(response);
+
+        var workOrder = await WaitForWorkOrderAsync(body.IncidentId);
+        var incidentEventId = await ReadIncidentEventIdAsync();
+
+        var received = await KafkaFixture.ConsumeUntilAsync(
+            kafka.BootstrapServers,
+            Topics.WorkOrderEvents,
+            message => message.Message.Value.Contains(workOrder.Id.ToString(), StringComparison.Ordinal),
+            CancellationToken.None);
+
+        Assert.NotNull(received);
+        Assert.Equal(workOrder.Id.ToString(), received.Message.Key);
+
+        var assigned = EventSerializer.Deserialize<EventEnvelope<WorkOrderAssignedV1>>(received.Message.Value);
+
+        Assert.Equal(EventTypeNames.WorkOrderAssigned, assigned.EventType);
+        Assert.Equal(1, assigned.EventVersion);
+        Assert.Equal(workOrder.Id, assigned.Payload.WorkOrderId);
+        Assert.Equal(body.IncidentId, assigned.Payload.IncidentId);
+        Assert.Equal(StubContractorId, assigned.Payload.ContractorId);
+        Assert.Equal(WorkOrderStatus.Assigned, workOrder.Status);
+
+        // Одна цепочка: тот же correlationId, что пришёл в HTTP-заголовке, и causationId первого события.
+        Assert.Equal(correlationId, assigned.CorrelationId);
+        Assert.Equal(incidentEventId, assigned.CausationId);
+    }
+
+    private async Task StartDispatchAsync()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(_dispatchDb));
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kafka:BootstrapServers"] = kafka.BootstrapServers,
+                ["KafkaConsumer:GroupId"] = _groupId,
+                ["KafkaConsumer:MaxAttempts"] = "3",
+                ["KafkaConsumer:RetryDelay"] = "00:00:00.100",
+                ["KafkaConsumer:PollTimeout"] = "00:00:00.100",
+                ["OutboxPublisher:PollInterval"] = "00:00:00.100",
+                ["OutboxPublisher:BatchSize"] = "10",
+                ["Dispatch:StubContractorId"] = StubContractorId.ToString(),
+                ["Dispatch:StubProjectionVersion"] = "1",
+            })
+            .Build();
+
+        services.AddOutbox<DispatchDbContext>(configuration);
+        services.AddKafkaConsumer<DispatchDbContext>(configuration);
+        services.Configure<DispatchOptions>(configuration.GetSection(DispatchOptions.SectionName));
+        services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
+        services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
+
+        _dispatchProvider = services.BuildServiceProvider();
+        _dispatchServices.AddRange(_dispatchProvider.GetServices<IHostedService>());
+
+        foreach (var service in _dispatchServices)
+        {
+            await service.StartAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<WorkOrder> WaitForWorkOrderAsync(Guid incidentId)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(60);
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await using var dbContext = CreateDispatchContext();
+
+            var workOrder = await dbContext.WorkOrders
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.PrimaryIncidentId == incidentId);
+
+            if (workOrder is not null)
+            {
+                return workOrder;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        Assert.Fail($"Наряд для инцидента {incidentId} не создан за 60 секунд.");
+        return default!;
+    }
+
+    private async Task<Guid> ReadIncidentEventIdAsync()
+    {
+        await using var dbContext = new IncidentDbContext(
+            new DbContextOptionsBuilder<IncidentDbContext>().UseNpgsql(_incidentDb).Options);
+
+        var outbox = await dbContext.Outbox.AsNoTracking().SingleAsync();
+        var envelope = EventSerializer.Deserialize<EventEnvelope<IncidentCreatedV1>>(outbox.Payload);
+
+        return envelope.EventId;
+    }
+
+    private DispatchDbContext CreateDispatchContext()
+        => new(new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb).Options);
+}

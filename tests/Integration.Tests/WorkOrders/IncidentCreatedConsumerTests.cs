@@ -1,0 +1,345 @@
+using System.Globalization;
+using Confluent.Kafka;
+using Confluent.Kafka.Admin;
+using Contracts.Events;
+using Contracts.Events.Incident;
+using Contracts.Events.WorkOrder;
+using Contracts.Messaging;
+using Contracts.Messaging.Kafka;
+using Contracts.Messaging.Outbox;
+using DispatchService.Application.Incidents;
+using DispatchService.Application.Options;
+using DispatchService.Application.Persistence;
+using DispatchService.Domain.WorkOrders;
+using DispatchService.Infrastructure.Persistence;
+using Integration.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Integration.Tests.WorkOrders;
+
+/// <summary>
+/// Проверяет обработку <c>IncidentCreated</c>: наряд создаётся один раз, с организацией-заглушкой
+/// и снимком инцидента, и публикует <c>WorkOrderAssigned</c>.
+/// </summary>
+/// <remarks>
+/// Каждый тест работает в собственных топиках и собственной consumer group. События маршрутизируются
+/// тестовым резолвером: <c>IncidentCreated</c> — в топик инцидентов, <c>WorkOrderAssigned</c> — в топик
+/// нарядов, как в конфигурации сервиса.
+/// </remarks>
+[Collection(MessagingCollection.Name)]
+public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, KafkaFixture kafka) : IAsyncLifetime
+{
+    private static readonly Guid StubContractorId = Guid.Parse("018f0000-0000-7000-8000-000000000010");
+
+    private readonly string _incidentTopic = $"incident-consumer-{Guid.CreateVersion7():N}";
+    private readonly string _workOrderTopic = $"work-order-consumer-{Guid.CreateVersion7():N}";
+    private readonly string _groupId = $"dispatch-consumer-{Guid.CreateVersion7():N}";
+    private readonly List<IHostedService> _hostedServices = [];
+
+    private ServiceProvider? _provider;
+
+    /// <inheritdoc />
+    public async Task InitializeAsync()
+    {
+        await using (var dbContext = CreateContext())
+        {
+            await dbContext.Database.MigrateAsync();
+        }
+
+        await CreateTopicAsync(_incidentTopic);
+        await CreateTopicAsync(_workOrderTopic);
+    }
+
+    /// <inheritdoc />
+    public async Task DisposeAsync()
+    {
+        foreach (var service in _hostedServices)
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+
+        _hostedServices.Clear();
+
+        if (_provider is not null)
+        {
+            await _provider.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Consume_IncidentCreated_CreatesAssignedWorkOrderWithSnapshot()
+    {
+        await StartConsumerAsync();
+
+        var envelope = CreateEnvelope();
+        Produce(envelope);
+
+        var workOrder = await WaitForWorkOrderAsync(envelope.Payload.IncidentId);
+
+        Assert.Equal(envelope.Payload.IncidentId, workOrder.PrimaryIncidentId);
+        Assert.Equal(envelope.Payload.CategoryCode, workOrder.CategoryCode);
+        Assert.Equal(envelope.Payload.AssetId, workOrder.AssetId);
+        Assert.Equal(envelope.Payload.Latitude, workOrder.Latitude);
+        Assert.Equal(envelope.Payload.Longitude, workOrder.Longitude);
+        Assert.Equal(StubContractorId, workOrder.ContractorId);
+        Assert.Equal(WorkOrderStatus.Assigned, workOrder.Status);
+        Assert.Equal(1, workOrder.ProjectionVersion);
+        Assert.Equal(1, workOrder.AssignmentVersion);
+
+        await using var dbContext = CreateContext();
+
+        var link = await dbContext.WorkOrderIncidents
+            .AsNoTracking()
+            .SingleAsync(item => item.WorkOrderId == workOrder.Id);
+
+        Assert.Equal(envelope.Payload.IncidentId, link.IncidentId);
+        Assert.Equal(envelope.Payload.CategoryCode, link.IncidentCategory);
+        Assert.Equal(envelope.Payload.RegisteredAt, link.IncidentRegisteredAt);
+        Assert.Equal(WorkOrderIncidentLinkType.Primary, link.LinkType);
+        Assert.Equal(WorkOrderIncidentLinkedBy.System, link.LinkedBy);
+
+        var inbox = await dbContext.Inbox
+            .AsNoTracking()
+            .SingleAsync(item => item.ConsumerName == _groupId && item.EventId == envelope.EventId);
+
+        Assert.Equal(EventTypeNames.IncidentCreated, inbox.EventType);
+    }
+
+    [Fact]
+    public async Task Consume_SameEventTwice_CreatesSingleWorkOrder()
+    {
+        await StartConsumerAsync();
+
+        var envelope = CreateEnvelope();
+        Produce(envelope);
+        Produce(envelope);
+
+        await WaitForWorkOrderAsync(envelope.Payload.IncidentId);
+
+        // Даём потребителю время дочитать вторую доставку: эффекта быть не должно.
+        await Task.Delay(TimeSpan.FromSeconds(1));
+
+        await using var dbContext = CreateContext();
+
+        var workOrders = await dbContext.WorkOrders
+            .AsNoTracking()
+            .CountAsync(item => item.PrimaryIncidentId == envelope.Payload.IncidentId);
+
+        var links = await dbContext.WorkOrderIncidents
+            .AsNoTracking()
+            .CountAsync(item => item.IncidentId == envelope.Payload.IncidentId);
+
+        Assert.Equal(1, workOrders);
+        Assert.Equal(1, links);
+    }
+
+    [Fact]
+    public async Task Consume_IncidentCreated_PublishesWorkOrderAssigned()
+    {
+        await StartConsumerAsync();
+
+        var envelope = CreateEnvelope();
+        Produce(envelope);
+
+        var workOrder = await WaitForWorkOrderAsync(envelope.Payload.IncidentId);
+
+        var received = await KafkaFixture.ConsumeUntilAsync(
+            kafka.BootstrapServers,
+            _workOrderTopic,
+            message => message.Message.Value.Contains(workOrder.Id.ToString(), StringComparison.Ordinal),
+            CancellationToken.None);
+
+        Assert.NotNull(received);
+        Assert.Equal(workOrder.Id.ToString(), received.Message.Key);
+
+        var assigned = EventSerializer.Deserialize<EventEnvelope<WorkOrderAssignedV1>>(received.Message.Value);
+
+        Assert.Equal(EventTypeNames.WorkOrderAssigned, assigned.EventType);
+        Assert.Equal(1, assigned.EventVersion);
+        Assert.Equal(workOrder.Id, assigned.Payload.WorkOrderId);
+        Assert.Equal(envelope.Payload.IncidentId, assigned.Payload.IncidentId);
+        Assert.Equal(StubContractorId, assigned.Payload.ContractorId);
+        Assert.Equal(workOrder.ProjectionVersion, assigned.Payload.ProjectionVersion);
+        Assert.Equal(workOrder.AssignedAt, assigned.Payload.AssignedAt);
+        Assert.Equal(envelope.CorrelationId, assigned.CorrelationId);
+        Assert.Equal(envelope.EventId, assigned.CausationId);
+
+        var outbox = await WaitForPublishedOutboxAsync(workOrder.Id);
+
+        Assert.Equal(AggregateTypes.WorkOrder, outbox.AggregateType);
+        Assert.Equal(EventTypeNames.WorkOrderAssigned, outbox.EventType);
+        Assert.NotNull(outbox.PublishedAt);
+    }
+
+    private async Task StartConsumerAsync()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kafka:BootstrapServers"] = kafka.BootstrapServers,
+                ["KafkaConsumer:GroupId"] = _groupId,
+                ["KafkaConsumer:MaxAttempts"] = "2",
+                ["KafkaConsumer:RetryDelay"] = "00:00:00.100",
+                ["KafkaConsumer:PollTimeout"] = "00:00:00.100",
+                ["OutboxPublisher:PollInterval"] = "00:00:00.100",
+                ["OutboxPublisher:BatchSize"] = "10",
+                ["Dispatch:StubContractorId"] = StubContractorId.ToString(),
+                ["Dispatch:StubProjectionVersion"] = "1",
+            })
+            .Build();
+
+        services.AddOutbox<DispatchDbContext>(configuration);
+        services.AddKafkaConsumer<DispatchDbContext>(configuration);
+        services.Configure<DispatchOptions>(configuration.GetSection(DispatchOptions.SectionName));
+
+        // Так же, как в Program: прикладной слой получает только DbSet-ы.
+        services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
+
+        services.RemoveAll<IEventTopicResolver>();
+        services.AddSingleton<IEventTopicResolver>(new TopicMapResolver(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [EventTypeNames.IncidentCreated] = _incidentTopic,
+            [EventTypeNames.WorkOrderAssigned] = _workOrderTopic,
+        }));
+
+        services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
+
+        _provider = services.BuildServiceProvider();
+        _hostedServices.AddRange(_provider.GetServices<IHostedService>());
+
+        foreach (var service in _hostedServices)
+        {
+            await service.StartAsync(CancellationToken.None);
+        }
+    }
+
+    private void Produce(EventEnvelope<IncidentCreatedV1> envelope)
+    {
+        using var producer = new ProducerBuilder<string, string>(new ProducerConfig
+        {
+            BootstrapServers = kafka.BootstrapServers,
+        }).Build();
+
+        producer.ProduceAsync(
+                _incidentTopic,
+                new Message<string, string>
+                {
+                    Key = envelope.Payload.IncidentId.ToString(),
+                    Value = EventSerializer.Serialize(envelope),
+                },
+                CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    private async Task<WorkOrder> WaitForWorkOrderAsync(Guid incidentId)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await using var dbContext = CreateContext();
+
+            var workOrder = await dbContext.WorkOrders
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.PrimaryIncidentId == incidentId);
+
+            if (workOrder is not null)
+            {
+                return workOrder;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        Assert.Fail($"Наряд для инцидента {incidentId} не создан за 30 секунд.");
+        return default!;
+    }
+
+    private async Task<OutboxMessage> WaitForPublishedOutboxAsync(Guid workOrderId)
+    {
+        var aggregateId = workOrderId.ToString();
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await using var dbContext = CreateContext();
+
+            var message = await dbContext.Outbox
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.AggregateId == aggregateId);
+
+            if (message?.PublishedAt is not null)
+            {
+                return message;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        Assert.Fail($"Событие WorkOrderAssigned для наряда {workOrderId} не опубликовано за 30 секунд.");
+        return default!;
+    }
+
+    private async Task CreateTopicAsync(string topic)
+    {
+        using var adminClient = new AdminClientBuilder(new AdminClientConfig
+        {
+            BootstrapServers = kafka.BootstrapServers,
+        }).Build();
+
+        try
+        {
+            await adminClient.CreateTopicsAsync(
+            [
+                new TopicSpecification
+                {
+                    Name = topic,
+                    NumPartitions = 1,
+                    ReplicationFactor = 1,
+                },
+            ]);
+        }
+        catch (CreateTopicsException exception)
+            when (exception.Results.TrueForAll(result => result.Error.Code == ErrorCode.TopicAlreadyExists))
+        {
+            // Топик уже есть — это не ошибка.
+        }
+    }
+
+    private DispatchDbContext CreateContext()
+        => new(new DbContextOptionsBuilder<DispatchDbContext>()
+            .UseNpgsql(postgres.ConnectionString)
+            .Options);
+
+    private static EventEnvelope<IncidentCreatedV1> CreateEnvelope()
+        => EventEnvelope<IncidentCreatedV1>.Create(
+            new IncidentCreatedV1
+            {
+                IncidentId = Guid.CreateVersion7(),
+                ReportId = Guid.CreateVersion7(),
+                ResidentId = Guid.CreateVersion7(),
+                CategoryCode = "WATER",
+                AssetId = null,
+                Latitude = 55.75,
+                Longitude = 37.61,
+                AttachmentIds = [],
+                // Incident Service создаёт события с точностью до микросекунд — повторяем это,
+                // иначе значение в БД (timestamptz) и в событии разойдутся на тики.
+                RegisteredAt = TruncateToMicroseconds(DateTimeOffset.UtcNow),
+            },
+            correlationId: Guid.CreateVersion7());
+
+    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
+        => new(value.Ticks - (value.Ticks % 10), value.Offset);
+}
