@@ -6,5 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DispatchService.Domain\DispatchService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Events\Contracts.Events.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Только для доступа к DbSet: обработчики не управляют транзакцией и не вызывают SaveChanges. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 </Project>

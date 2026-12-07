@@ -12,4 +12,7 @@ public static class EventTypeNames
 {
     /// <summary>Инцидент зарегистрирован.</summary>
     public const string IncidentCreated = "IncidentCreated";
+
+    /// <summary>Наряд назначен ответственной организации.</summary>
+    public const string WorkOrderAssigned = "WorkOrderAssigned";
 }

@@ -1,5 +1,4 @@
 using IncidentService.Infrastructure.Persistence;
-using Integration.Tests.Fixtures;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,12 +17,13 @@ namespace Integration.Tests.Reports;
 /// Строка подключения и адрес брокера подставляются в конфигурацию, миграции применяются
 /// на старте флагом <c>Database:AutoMigrate</c>. Фоновые службы можно отключить: тестам API
 /// не нужен публикатор, а без Kafka он засыпал бы лог ошибками подключения.
+/// Строка подключения передаётся отдельно, чтобы тест мог использовать свою базу в контейнере.
 /// </remarks>
-/// <param name="postgres">Контейнер PostgreSQL.</param>
+/// <param name="connectionString">Строка подключения к базе Incident.</param>
 /// <param name="kafkaBootstrapServers">Адрес брокера для публикатора.</param>
 /// <param name="startBackgroundServices">Запускать ли фоновые службы (публикатор Outbox).</param>
 internal sealed class IncidentApiFactory(
-    PostgresFixture postgres,
+    string connectionString,
     string kafkaBootstrapServers,
     bool startBackgroundServices) : WebApplicationFactory<IncidentService.Api.Program>
 {
@@ -47,7 +47,7 @@ internal sealed class IncidentApiFactory(
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:IncidentDb"] = postgres.ConnectionString,
+                ["ConnectionStrings:IncidentDb"] = connectionString,
                 ["Database:AutoMigrate"] = "true",
                 ["Kafka:BootstrapServers"] = kafkaBootstrapServers,
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",

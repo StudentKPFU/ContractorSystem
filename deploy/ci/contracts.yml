@@ -83,7 +83,7 @@ events:
       - notify
   - event: WorkOrderAssigned
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
       - dispatch/work-order-assigned.schema.json
     consumers:

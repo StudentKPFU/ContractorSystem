@@ -22,10 +22,21 @@
 | STUB-09 | `IncidentDbContext` | Таблица `inbox` создана, но потребитель ещё не подключён | Понадобится, когда Incident начнёт читать события Dispatch | C-02 / Этап 5 |
 | STUB-10 | `Report` / `Incident` | Отчёт создаётся сразу `Validated`, инцидент сразу `Registered`; `Pending`, `Rejected`, `IncidentRejected` не используются | Обращение и инцидент создаются атомарно, отдельной валидации нет | Когда появится отклонение обращений |
 | STUB-11 | `Report.Channel` | Всегда `Portal` | В MVP один канал приёма | Каналы Admin/Hotline (после MVP) |
-| STUB-12 | `Program` | `Database:AutoMigrate = true` в Development: миграции применяются при старте | Удобство локального запуска | В деплое выключить, миграции — отдельным шагом |
+| STUB-12 | `Program` (Incident и Dispatch) | `Database:AutoMigrate = true` в Development: миграции применяются при старте | Удобство локального запуска | В деплое выключить, миграции — отдельным шагом |
 | STUB-13 | Incident API | Нет `GET /api/v1/reports/{id}` и списка обращений | В S-04 нужен только приём | UI-02 |
 | STUB-14 | Incident API | Нет ограничения частоты запросов и проверки размера тела | MVP | После MVP |
 | STUB-15 | `ICurrentUserStub` | Роль в конверте всегда `"Resident"`, роли не различаются | Нет ролей без Keycloak | S-01/S-02 |
+
+## Dispatch Service (S-06, S-07)
+
+| ID | Где | Что сделано | Почему | Когда убрать |
+|---|---|---|---|---|
+| STUB-16 | `IncidentCreatedHandler` | Дубликаты инцидентов не определяются: каждое `IncidentCreated` создаёт новый наряд | N-13 не реализован; защита от повторов — только Inbox по `eventId` | N-13 |
+| STUB-17 | `WorkOrder.ProjectionVersion`, `DispatchOptions.StubProjectionVersion` | Версия проекции всегда `1`; реальной маршрутизации по NSI нет; SLA-интервал не создаётся | Проекции NSI — Этап 2. `WorkOrderAssigned` требует `projectionVersion >= 1`, поэтому заглушка `1`, а не `0` | N-11 (версия), L-01 (интервал SLA) |
+| STUB-18 | `DispatchOptions.StubContractorId` | Все наряды назначаются одной организации из конфигурации | Справочники NSI не загружены, маршрутизация по объекту и зоне не реализована | N-08 (seed справочников), N-11 |
+| STUB-19 | Dispatch API | Нет HTTP API нарядов: списка, принятия, назначения исполнителей | В S-07 нужен только приём события | W-01, W-11, UI-03 |
+| STUB-20 | `WorkOrder.Status` | Наряд создаётся в `Assigned`, хотя SLA фактически не запущен: таблицы `SLA_INTERVAL` нет | SLA — Этап 4. Для `WorkOrderAssigned` (S-09) понадобится интервал SLA или изменение контракта | L-01, L-02 |
+| STUB-21 | `WorkOrderAssigned` | Событие публикуется без `slaInterval`: поля нет в payload. В схеме оно необязательное | Интервал SLA появится вместе с расчётом сроков | L-01, L-02 |
 
 ## Что заглушкой не является
 
