@@ -7,6 +7,9 @@
 # Руками он не задаётся и при переименовании записи не меняется.
 #   employeeId     = entryUUID записи сотрудника  → NSI.EMPLOYEE.id
 #   organizationId = entryUUID записи организации → NSI.ORGANIZATION.id
+# entryUUID организации в статический LDIF не вписать (его ещё нет), поэтому seed.sh
+# после импорта читает организации из каталога и прописывает сотрудникам
+# departmentNumber = entryUUID их организации; Keycloak отдаёт его как organizationId.
 #
 # Справочные атрибуты:
 #   uid            — логин, по которому сотрудник входит
@@ -20,8 +23,8 @@
 # Плейсхолдер {{ LDAP_BASE_DN }} подставляет dc=contractor,dc=local — в seedLDIF
 # образ ищет именно его. Базовые подразделения (people, groups, ...) создаёт образ.
 #
-# Пароли задаёт администратор LDAP (LDAP_ADMIN_PASSWORD из .env);
-# только для локальной разработки.
+# Демо-пароль всех сотрудников — Contractor!2026 (хранится в LDIF открытым текстом;
+# только для локальной разработки, в проде пароли живут в самом каталоге).
 
 version: 1
 
@@ -39,15 +42,19 @@ ou: teams
 
 # Организации — записи objectClass organization, а не подразделения:
 # их entryUUID становится NSI.ORGANIZATION.id и уходит в токен как organizationId.
+# organization в схеме не допускает атрибут ou (его требует RDN), поэтому добавлен
+# вспомогательный objectClass extensibleObject, разрешающий произвольные атрибуты.
 dn: ou=ald,ou=organizations,{{ LDAP_BASE_DN }}
 objectClass: organization
 objectClass: top
+objectClass: extensibleObject
 ou: ald
 o: АЛД
 
 dn: ou=water,ou=organizations,{{ LDAP_BASE_DN }}
 objectClass: organization
 objectClass: top
+objectClass: extensibleObject
 ou: water
 o: Водоканал
 
@@ -62,6 +69,7 @@ sn: АЛД
 employeeNumber: ald
 title: Dispatcher
 mail: ald-dispatcher-01@contractor.local
+userPassword: Contractor!2026
 
 dn: uid=ald-worker-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
@@ -74,6 +82,7 @@ sn: АЛД
 employeeNumber: ald
 title: Worker
 mail: ald-worker-01@contractor.local
+userPassword: Contractor!2026
 
 dn: uid=ald-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
@@ -86,6 +95,7 @@ sn: АЛД
 employeeNumber: ald
 title: Foreman
 mail: ald-foreman-01@contractor.local
+userPassword: Contractor!2026
 
 dn: uid=water-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
@@ -98,6 +108,7 @@ sn: Водоканал
 employeeNumber: water
 title: Dispatcher
 mail: water-dispatcher-01@contractor.local
+userPassword: Contractor!2026
 
 dn: uid=water-worker-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
@@ -110,6 +121,7 @@ sn: Водоканал
 employeeNumber: water
 title: Worker
 mail: water-worker-01@contractor.local
+userPassword: Contractor!2026
 
 dn: uid=city-admin-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
@@ -122,3 +134,4 @@ sn: Мэрия
 employeeNumber: city
 title: CityAdmin
 mail: city-admin-01@contractor.local
+userPassword: Contractor!2026

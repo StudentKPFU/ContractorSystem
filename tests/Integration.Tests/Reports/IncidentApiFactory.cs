@@ -1,4 +1,5 @@
 using IncidentService.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,6 +19,7 @@ namespace Integration.Tests.Reports;
 /// на старте флагом <c>Database:AutoMigrate</c>. Фоновые службы можно отключить: тестам API
 /// не нужен публикатор, а без Kafka он засыпал бы лог ошибками подключения.
 /// Строка подключения передаётся отдельно, чтобы тест мог использовать свою базу в контейнере.
+/// Аутентификация подменяется тестовой схемой: настоящий JwtBearer требует доступного Keycloak.
 /// </remarks>
 /// <param name="connectionString">Строка подключения к базе Incident.</param>
 /// <param name="kafkaBootstrapServers">Адрес брокера для публикатора.</param>
@@ -52,10 +54,21 @@ internal sealed class IncidentApiFactory(
                 ["Kafka:BootstrapServers"] = kafkaBootstrapServers,
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",
                 ["OutboxPublisher:BatchSize"] = "10",
+
+                // Настоящий JwtBearer в тестах не используется: Keycloak недоступен, а метаданные
+                // он запрашивает при первом же запросе с токеном. Адрес всё равно нужен,
+                // потому что сервис проверяет его наличие при старте.
+                ["Keycloak:Authority"] = "http://localhost:1/realms/test",
+                ["Keycloak:Audience"] = "contractor-api",
             }));
 
         builder.ConfigureTestServices(services =>
         {
+            // Схема, которая собирает пользователя из заголовка теста вместо проверки токена.
+            services
+                .AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
             if (!startBackgroundServices)
             {
                 services.RemoveAll<IHostedService>();

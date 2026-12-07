@@ -30,3 +30,6 @@ logs/
 tmp/
 # Solution user state
 *.slnx.user
+
+# Ключи Data Protection при локальном запуске шлюза
+.dataprotection/
