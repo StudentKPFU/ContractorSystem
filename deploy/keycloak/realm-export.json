@@ -29,6 +29,37 @@
       {
         "name": "CityAdmin",
         "description": "Администрация города — сквозной доступ и ручной разбор."
+      },
+      {
+        "name": "default-roles-contractor",
+        "description": "Роли, которые Keycloak выдаёт каждому новому пользователю.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization",
+            "Resident"
+          ]
+        },
+        "clientRole": false,
+        "containerId": "contractor",
+        "attributes": {}
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "contractor",
+        "attributes": {}
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "contractor",
+        "attributes": {}
       }
     ]
   },
@@ -42,28 +73,88 @@
   },
   "clients": [
     {
-      "clientId": "contractor-portal",
-      "name": "Единое клиентское приложение",
-      "description": "Публичный клиент единого интерфейса по роли (SPA / desktop). Только authorization code + PKCE: пароль не отправляется на token endpoint.",
+      "clientId": "contractor-gateway",
+      "name": "API Gateway",
+      "description": "Конфиденциальный клиент шлюза: вход по Authorization Code flow, токены хранятся в тикете на шлюзе (Redis) и в браузер не попадают.",
       "enabled": true,
-      "publicClient": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${GATEWAY_CLIENT_SECRET}",
       "protocol": "openid-connect",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:5173/*",
-        "http://localhost:3000/*",
-        "http://localhost:5000/*"
+        "http://localhost:5233/signin-oidc"
       ],
-      "webOrigins": [
-        "+"
-      ],
+      "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "+"
-      }
+        "post.logout.redirect.uris": "http://localhost:5233/*"
+      },
+      "protocolMappers": [
+        {
+          "id": "b9596ace-3732-4d62-a809-10091f2367cb",
+          "name": "audience: contractor-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "contractor-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "id": "7c1f52b4-9a2e-4f7d-8b31-5e0c9d4a1f60",
+          "name": "roles from LDAP title",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "userRole",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "employeeId from LDAP",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "employeeId",
+            "claim.name": "employeeId",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "organizationId from LDAP",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "organizationId",
+            "claim.name": "organizationId",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "contractor-services",
@@ -107,7 +198,263 @@
   "identityProviders": [],
   "userFederationProviders": [],
   "components": {
-    "org.keycloak.storage.UserStorageProvider": [],
+    "org.keycloak.storage.UserStorageProvider": [
+      {
+        "id": "2ac2d191-3974-41a8-a1fc-51d71d2b2ee8",
+        "name": "Corporate-AD",
+        "providerId": "ldap",
+        "subComponents": {
+          "org.keycloak.storage.ldap.mappers.LDAPStorageMapper": [
+            {
+              "id": "86864286-d96a-4048-a6e9-3ffbafd85231",
+              "name": "employeeId",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "entryUUID"
+                ],
+                "user.model.attribute": [
+                  "employeeId"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "id": "1841da58-1671-4b06-bbaf-b578dd74eff3",
+              "name": "organizationId",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "departmentNumber"
+                ],
+                "user.model.attribute": [
+                  "organizationId"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "id": "d70c86e3-c6ae-460d-a139-3e89da769975",
+              "name": "email",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "mail"
+                ],
+                "user.model.attribute": [
+                  "email"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "id": "5e1f978c-be8f-4ebc-88a9-923e7cf56819",
+              "name": "last name",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "sn"
+                ],
+                "user.model.attribute": [
+                  "lastName"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "id": "b83883c3-e881-4654-80dc-9e8f3bd25bca",
+              "name": "first name",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "cn"
+                ],
+                "user.model.attribute": [
+                  "firstName"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "id": "144eb772-da0c-4aa9-b146-191bb7b32461",
+              "name": "userRole",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "title"
+                ],
+                "user.model.attribute": [
+                  "userRole"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            },
+            {
+              "name": "username",
+              "providerId": "user-attribute-ldap-mapper",
+              "subComponents": {},
+              "config": {
+                "ldap.attribute": [
+                  "uid"
+                ],
+                "user.model.attribute": [
+                  "username"
+                ],
+                "is.mandatory.in.ldap": [
+                  "false"
+                ],
+                "always.read.value.from.ldap": [
+                  "true"
+                ],
+                "read.only": [
+                  "true"
+                ]
+              }
+            }
+          ]
+        },
+        "config": {
+          "enabled": [
+            "true"
+          ],
+          "priority": [
+            "0"
+          ],
+          "vendor": [
+            "other"
+          ],
+          "connectionUrl": [
+            "ldap://openldap:389"
+          ],
+          "startTls": [
+            "false"
+          ],
+          "useTruststoreSpi": [
+            "always"
+          ],
+          "connectionPooling": [
+            "false"
+          ],
+          "authType": [
+            "simple"
+          ],
+          "bindDn": [
+            "cn=admin,dc=contractor,dc=local"
+          ],
+          "bindCredential": [
+            "${LDAP_ADMIN_PASSWORD}"
+          ],
+          "usersDn": [
+            "ou=employees,dc=contractor,dc=local"
+          ],
+          "userObjectClasses": [
+            "inetOrgPerson, organizationalPerson"
+          ],
+          "usernameLDAPAttribute": [
+            "uid"
+          ],
+          "rdnLDAPAttribute": [
+            "uid"
+          ],
+          "uuidLDAPAttribute": [
+            "entryUUID"
+          ],
+          "editMode": [
+            "READ_ONLY"
+          ],
+          "batchSizeForSync": [
+            "1000"
+          ],
+          "fullSyncPeriod": [
+            "-1"
+          ],
+          "changedSyncPeriod": [
+            "-1"
+          ],
+          "cachePolicy": [
+            "DEFAULT"
+          ],
+          "importEnabled": [
+            "true"
+          ],
+          "syncRegistrations": [
+            "false"
+          ],
+          "allowKerberosAuthentication": [
+            "false"
+          ],
+          "useKerberosForPasswordAuthentication": [
+            "false"
+          ],
+          "validatePasswordPolicy": [
+            "false"
+          ],
+          "trustEmail": [
+            "false"
+          ],
+          "pagination": [
+            "false"
+          ],
+          "bindType": [
+            "simple"
+          ]
+        }
+      }
+    ],
     "org.keycloak.keys.KeyProvider": [
       {
         "name": "rsa-generated",
@@ -130,88 +477,6 @@
       }
     ]
   },
-  "requiredActions": [
-    {
-      "alias": "UPDATE_PASSWORD",
-      "name": "Update Password",
-      "providerId": "UPDATE_PASSWORD",
-      "enabled": true,
-      "defaultAction": false
-    }
-  ],
-  "authenticationFlows": [
-    {
-      "alias": "browser",
-      "description": "browser flow with user-directory mapper",
-      "providerId": "basic-flow",
-      "authenticationExecutions": [
-        {
-          "authenticator": "auth-cookie",
-          "requirement": "ALTERNATIVE",
-          "priority": 10,
-          "userSetupAllowed": false
-        },
-        {
-          "authenticator": "auth-spnego",
-          "requirement": "DISABLED",
-          "priority": 20,
-          "userSetupAllowed": false
-        },
-        {
-          "authenticator": "identity-provider-redirector",
-          "requirement": "ALTERNATIVE",
-          "priority": 25,
-          "userSetupAllowed": false
-        },
-        {
-          "flowAlias": "browser - forms",
-          "requirement": "ALTERNATIVE",
-          "priority": 30,
-          "userSetupAllowed": false
-        }
-      ]
-    },
-    {
-      "alias": "browser - forms",
-      "description": "Username, password, otp and other auth forms.",
-      "providerId": "basic-flow",
-      "topLevel": false,
-      "authenticationExecutions": [
-        {
-          "authenticator": "auth-username-password-form",
-          "requirement": "REQUIRED",
-          "priority": 10,
-          "userSetupAllowed": false
-        },
-        {
-          "flowAlias": "browser - forms - conditional otp",
-          "requirement": "CONDITIONAL",
-          "priority": 20,
-          "userSetupAllowed": false
-        }
-      ]
-    },
-    {
-      "alias": "browser - forms - conditional otp",
-      "description": "Opt-in flow for otp execution",
-      "providerId": "basic-flow",
-      "topLevel": false,
-      "authenticationExecutions": [
-        {
-          "authenticator": "conditional-user-configured",
-          "requirement": "REQUIRED",
-          "priority": 10,
-          "userSetupAllowed": false
-        },
-        {
-          "authenticator": "auth-otp-form",
-          "requirement": "REQUIRED",
-          "priority": 20,
-          "userSetupAllowed": false
-        }
-      ]
-    }
-  ],
   "browserSecurityHeaders": {
     "contentSecurityPolicy": "",
     "xContentTypeOptions": "nosniff",

@@ -27,8 +27,8 @@ internal static class ReportsApi
     /// <summary>Заголовок идемпотентности.</summary>
     public const string IdempotencyKeyHeader = "Idempotency-Key";
 
-    /// <summary>Заголовок жителя (заглушка аутентификации).</summary>
-    public const string ResidentHeader = "X-User-Id";
+    /// <summary>Заголовок жителя для тестовой схемы аутентификации.</summary>
+    public const string ResidentHeader = TestAuthHandler.UserHeader;
 
     /// <summary>Заголовок корреляции.</summary>
     public const string CorrelationHeader = "X-Correlation-Id";

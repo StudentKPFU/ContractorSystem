@@ -286,6 +286,30 @@ services:
     networks:
       - backend
 
+  # База Keycloak: жители регистрируются сами и живут здесь, а не в LDAP.
+  # Сотрудники остаются в OpenLDAP; Keycloak объединяет оба источника.
+  postgres-keycloak:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    container_name: cs-postgres-keycloak
+    profiles: ["auth"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${KEYCLOAK_DB_NAME:-keycloak}
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:-keycloak}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    ports:
+      - "${KEYCLOAK_DB_PORT:-5440}:5432"
+    volumes:
+      - postgres-keycloak-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${KEYCLOAK_DB_USER:-keycloak} -d ${KEYCLOAK_DB_NAME:-keycloak}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - backend
+
   keycloak:
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4.2}
     container_name: cs-keycloak
@@ -295,6 +319,13 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${KEYCLOAK_DB_NAME:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # Плейсхолдеры в realm-export.json подставляются из окружения при импорте.
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD}
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
     healthcheck:
@@ -305,6 +336,9 @@ services:
       start_period: 40s
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -325,18 +359,19 @@ services:
     networks:
       - backend
 
-  # ── Профиль cache: Redis ─────────────────────────────────────────────────
+  # ── Redis: сессии шлюза ─────────────────────────────────────────────────
+  # Профиля нет: тикеты аутентификации шлюза живут только здесь, без Redis
+  # вход в систему не работает. Пароль задаётся в deploy/.env.
 
   redis:
     image: ${REDIS_IMAGE:-redis:8-alpine}
     container_name: cs-redis
-    profiles: ["cache"]
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    command: ["redis-server", "--appendonly", "no", "--save", "", "--requirepass", "${REDIS_PASSWORD}"]
     ports:
       - "${REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -349,6 +384,7 @@ networks:
 
 volumes:
   postgres-incident-data:
+  postgres-keycloak-data:
   postgres-dispatch-data:
   postgres-nsi-data:
   postgres-billing-data:

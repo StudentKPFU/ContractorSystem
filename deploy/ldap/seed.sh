@@ -45,3 +45,24 @@ if [ "${failed:-0}" -gt 0 ]; then
     grep -E 'ldap_add:' "$LOG" | grep -vE 'Already exists|Attribute or value exists|ldap_add: (20|68)' >&2
     exit 1
 fi
+
+# Фаза 2 (ADR-016): прописываем сотрудникам departmentNumber = entryUUID их организации.
+# entryUUID генерирует slapd при добавлении записи, поэтому узнать его можно только
+# после импорта: читаем организации из каталога и модифицируем записи сотрудников.
+# Keycloak кладёт departmentNumber в токен как organizationId.
+for org in ald water; do
+    uuid=$(ldapsearch -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" \
+        -b "ou=${org},ou=organizations,${BASE_DN}" -s base entryUUID 2>/dev/null \
+        | grep '^entryUUID:' | head -1 | awk '{print $2}')
+    if [ -z "$uuid" ]; then
+        echo "ldap-seed: организация ${org} не найдена, departmentNumber не выставлен" >&2
+        continue
+    fi
+    ldapsearch -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" \
+        -b "ou=employees,${BASE_DN}" "(&(objectClass=inetOrgPerson)(employeeNumber=${org}))" dn 2>/dev/null \
+        | grep '^dn:' | awk '{print $2}' | while read -r dn; do
+        printf 'dn: %s\nchangetype: modify\nreplace: departmentNumber\ndepartmentNumber: %s\n\n' "$dn" "$uuid" |
+            ldapmodify -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" >/dev/null 2>&1
+    done
+    echo "ldap-seed: организация ${org} -> departmentNumber ${uuid}"
+done

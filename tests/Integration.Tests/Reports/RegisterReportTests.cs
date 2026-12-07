@@ -188,7 +188,8 @@ public sealed class RegisterReportTests(PostgresFixture postgres) : IAsyncLifeti
             Guid.CreateVersion7().ToString(),
             ReportsApi.CreateBody());
 
-        await ReportsApi.AssertProblemAsync(response, StatusCodes.Status401Unauthorized);
+        // Отказ выдаёт конвейер аутентификации ([Authorize]), поэтому тела problem+json нет.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

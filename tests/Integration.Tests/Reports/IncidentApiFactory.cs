@@ -1,5 +1,6 @@
 using IncidentService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -52,10 +53,21 @@ internal sealed class IncidentApiFactory(
                 ["Kafka:BootstrapServers"] = kafkaBootstrapServers,
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",
                 ["OutboxPublisher:BatchSize"] = "10",
+
+                // Настоящий JwtBearer в тестах не используется: Keycloak недоступен, а метаданные
+                // он запрашивает при первом же запросе с токеном. Адрес всё равно нужен,
+                // потому что сервис проверяет его наличие при старте.
+                ["Keycloak:Authority"] = "http://localhost:1/realms/test",
+                ["Keycloak:Audience"] = "contractor-api",
             }));
 
         builder.ConfigureTestServices(services =>
         {
+            // Схема, которая собирает пользователя из заголовка теста вместо проверки токена.
+            services
+                .AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
             if (!startBackgroundServices)
             {
                 services.RemoveAll<IHostedService>();

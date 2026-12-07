@@ -6,8 +6,10 @@ using IncidentService.Application.Abstractions;
 using IncidentService.Application.Reports;
 using IncidentService.Infrastructure.Persistence;
 using IncidentService.Infrastructure.Reports;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 namespace IncidentService.Api;
 
@@ -41,7 +43,34 @@ public sealed class Program
         builder.Services.AddOutbox<IncidentDbContext>(builder.Configuration);
 
         builder.Services.AddHttpContextAccessor();
-        builder.Services.AddScoped<ICurrentUser, CurrentUserStub>();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+        // Токен выпускает Keycloak для клиента шлюза; шлюз проверяет сессию и передаёт токен
+        // сервису в Authorization. Сервис проверяет подпись, издателя и audience сам, чтобы
+        // вызов мимо шлюза не проходил как доверенный.
+        var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
+            ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
+
+        builder.Services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = keycloakAuthority;
+                options.Audience = builder.Configuration["Keycloak:Audience"];
+
+                // Локальный Keycloak работает по http; на стенде и в проде — только https.
+                options.RequireHttpsMetadata = false;
+
+                // Клеймы остаются такими, какими их выдал Keycloak (sub, employeeId, roles).
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    NameClaimType = "preferred_username",
+                    RoleClaimType = "roles",
+                };
+            });
+
+        builder.Services.AddAuthorization();
         builder.Services.AddScoped<IRegisterReportHandler, RegisterReportHandler>();
 
         builder.Services.AddControllers();
@@ -86,6 +115,9 @@ public sealed class Program
 
         app.UseMiddleware<CorrelationMiddleware>();
         app.UseExceptionHandler();
+
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         if (app.Environment.IsDevelopment())
         {

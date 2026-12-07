@@ -2,6 +2,7 @@ using Contracts.Events;
 using IncidentService.Api.Contracts;
 using IncidentService.Application.Abstractions;
 using IncidentService.Application.Reports;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IncidentService.Api.Controllers;
@@ -11,7 +12,12 @@ namespace IncidentService.Api.Controllers;
 /// </summary>
 /// <param name="handler">Регистрация обращения и инцидента.</param>
 /// <param name="currentUser">Текущий пользователь запроса.</param>
+/// <remarks>
+/// Только для аутентифицированных: токен выдаёт Keycloak, шлюз передаёт его в
+/// <c>Authorization</c>, житель определяется claim'ом <c>sub</c>.
+/// </remarks>
 [ApiController]
+[Authorize]
 [Route("api/v1/reports")]
 public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUser currentUser) : ControllerBase
 {
@@ -35,12 +41,13 @@ public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUs
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Токен проверен, но в нём может не быть пригодного идентификатора (например, sub не UUID).
         if (currentUser.UserId is not { } residentId)
         {
             return ProblemResult(
                 StatusCodes.Status401Unauthorized,
                 "Пользователь не определён",
-                "Аутентификация ещё не подключена (S-01/S-02). В Development житель передаётся заголовком X-User-Id.");
+                "В токене нет идентификатора пользователя: ожидается claim sub (житель) или employeeId (сотрудник).");
         }
 
         if (!TryReadIdempotencyKey(out var idempotencyKey, out var keyError))
