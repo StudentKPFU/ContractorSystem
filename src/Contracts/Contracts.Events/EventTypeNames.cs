@@ -15,4 +15,7 @@ public static class EventTypeNames
 
     /// <summary>Наряд назначен ответственной организации.</summary>
     public const string WorkOrderAssigned = "WorkOrderAssigned";
+
+    /// <summary>Опубликована новая версия справочника NSI.</summary>
+    public const string CatalogVersionPublished = "CatalogVersionPublished";
 }

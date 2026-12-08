@@ -1,4 +1,9 @@
+using Contracts.Messaging;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using NSIService.Application.Catalog;
+using NSIService.Infrastructure.Catalog;
 using NSIService.Infrastructure.Persistence;
 
 namespace NSIService.Api;
@@ -29,6 +34,40 @@ public sealed class Program
             options.UseNpgsql(connectionString);
         });
 
+        builder.Services.AddOutbox<NsiDbContext>(builder.Configuration);
+
+        builder.Services.AddScoped<ICatalogSnapshotSource, CatalogSnapshotSource>();
+        builder.Services.AddScoped<ICatalogSnapshotService, CatalogSnapshotService>();
+        builder.Services.AddScoped<ICatalogVersionPublisher, CatalogVersionPublisher>();
+
+        // Токен выпускает Keycloak: публикация версии доступна администрации города, снимки —
+        // любому аутентифицированному участнику. Подпись и audience сервис проверяет сам.
+        var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
+            ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
+
+        builder.Services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = keycloakAuthority;
+                options.Audience = builder.Configuration["Keycloak:Audience"];
+
+                // Локальный Keycloak работает по http; на стенде и в проде — только https.
+                options.RequireHttpsMetadata = false;
+
+                // Клеймы остаются такими, какими их выдал Keycloak (sub, employeeId, roles).
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    NameClaimType = "preferred_username",
+                    RoleClaimType = "roles",
+                };
+            });
+
+        builder.Services.AddAuthorization();
+
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
 
@@ -46,12 +85,17 @@ public sealed class Program
             }
         }
 
+        app.UseAuthentication();
+        app.UseAuthorization();
+
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
         }
 
         app.MapHealthChecks("/health");
+        app.MapControllers();
+
         app.Run();
     }
 }

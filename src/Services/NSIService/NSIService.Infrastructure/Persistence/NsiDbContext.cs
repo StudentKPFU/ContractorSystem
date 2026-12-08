@@ -1,3 +1,5 @@
+using Contracts.Messaging;
+using Contracts.Messaging.Outbox;
 using Microsoft.EntityFrameworkCore;
 using NSIService.Domain.Assets;
 using NSIService.Domain.Catalog;
@@ -65,6 +67,9 @@ public sealed class NsiDbContext(DbContextOptions<NsiDbContext> options) : DbCon
     /// <summary>История версий нормативов SLA.</summary>
     public DbSet<SlaRuleVersion> SlaRuleVersions => Set<SlaRuleVersion>();
 
+    /// <summary>События, ожидающие публикации в Kafka.</summary>
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +90,8 @@ public sealed class NsiDbContext(DbContextOptions<NsiDbContext> options) : DbCon
         modelBuilder.ApplyConfiguration(new TeamMemberConfiguration());
         modelBuilder.ApplyConfiguration(new SlaRuleConfiguration());
         modelBuilder.ApplyConfiguration(new SlaRuleVersionConfiguration());
+
+        modelBuilder.ApplyOutboxConfiguration();
 
         base.OnModelCreating(modelBuilder);
     }
