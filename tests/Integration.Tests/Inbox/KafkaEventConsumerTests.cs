@@ -156,7 +156,7 @@ public sealed class KafkaEventConsumerTests(PostgresFixture postgres, KafkaFixtu
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
-        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite()));
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -223,7 +223,7 @@ public sealed class KafkaEventConsumerTests(PostgresFixture postgres, KafkaFixtu
 
     private DispatchDbContext CreateContext()
         => new(new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(postgres.ConnectionString)
+            .UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options);
 
     private async Task<int> CountInboxAsync(Guid eventId)

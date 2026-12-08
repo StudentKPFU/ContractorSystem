@@ -34,7 +34,7 @@ public sealed class NsiProjectionSyncTests(PostgresFixture postgres) : IAsyncLif
             CancellationToken.None);
 
         var options = new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options;
 
         _dbContext = new DispatchDbContext(options);

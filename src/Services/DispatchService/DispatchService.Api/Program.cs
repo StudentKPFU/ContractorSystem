@@ -6,7 +6,7 @@ using Contracts.Messaging.Kafka;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
-using DispatchService.Application.Options;
+using DispatchService.Application.Routing;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
 using DispatchService.Infrastructure.Persistence;
@@ -38,23 +38,14 @@ public sealed class Program
             var connectionString = configuration.GetConnectionString("DispatchDb")
                 ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:DispatchDb.");
 
-            options.UseNpgsql(connectionString);
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
         // Обработчики прикладного слоя видят только DbSet-ы и не могут закоммитить транзакцию.
         builder.Services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
 
-        builder.Services.AddOptions<DispatchOptions>()
-            .Bind(builder.Configuration.GetSection(DispatchOptions.SectionName))
-            .Validate(
-                options => options.StubContractorId is { } contractorId && contractorId != Guid.Empty,
-                "Не задан Dispatch:StubContractorId — организация-заглушка для назначения нарядов.")
-            .Validate(
-                options => options.StubProjectionVersion >= 1,
-                "Dispatch:StubProjectionVersion должен быть не меньше 1: контракт WorkOrderAssigned требует projectionVersion >= 1.")
-            .ValidateOnStart();
-
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
+        builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 

@@ -3,11 +3,10 @@ using Contracts.Events.Incident;
 using Contracts.Events.WorkOrder;
 using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
-using DispatchService.Application.Options;
+using DispatchService.Application.Routing;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace DispatchService.Application.Incidents;
 
@@ -28,33 +27,42 @@ namespace DispatchService.Application.Incidents;
 public sealed class IncidentCreatedHandler(
     IDispatchDbContext dbContext,
     IOutboxWriter outbox,
-    IOptions<DispatchOptions> options,
+    IIncidentRoutingService routing,
     ILogger<IncidentCreatedHandler> logger) : IEventHandler<IncidentCreatedV1>
 {
     /// <inheritdoc />
-    public Task HandleAsync(EventEnvelope<IncidentCreatedV1> envelope, CancellationToken cancellationToken)
+    public async Task HandleAsync(EventEnvelope<IncidentCreatedV1> envelope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(envelope);
 
         var incident = envelope.Payload;
-        var settings = options.Value;
-
-        // STUB-18: маршрутизация не реализована, организация берётся из конфигурации.
-        var contractorId = settings.StubContractorId
-            ?? throw new InvalidOperationException(
-                "Не задан Dispatch:StubContractorId — организация-заглушка для назначения нарядов.");
-
         var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
 
-        var workOrder = WorkOrder.Assign(
-            primaryIncidentId: incident.IncidentId,
-            categoryCode: incident.CategoryCode,
-            assetId: incident.AssetId,
-            latitude: incident.Latitude,
-            longitude: incident.Longitude,
-            contractorId: contractorId,
-            projectionVersion: settings.StubProjectionVersion, // STUB-17
-            now: now);
+        var decision = await routing.RouteAsync(
+            incident.CategoryCode,
+            incident.AssetKindCode,
+            incident.Latitude,
+            incident.Longitude,
+            cancellationToken);
+
+        var workOrder = decision.IsRouted
+            ? WorkOrder.Assign(
+                primaryIncidentId: incident.IncidentId,
+                categoryCode: incident.CategoryCode,
+                assetId: incident.AssetId,
+                latitude: incident.Latitude,
+                longitude: incident.Longitude,
+                contractorId: decision.ContractorId!.Value,
+                projectionVersion: decision.ProjectionVersion,
+                now: now)
+            : WorkOrder.CreateForManualReview(
+                primaryIncidentId: incident.IncidentId,
+                categoryCode: incident.CategoryCode,
+                assetId: incident.AssetId,
+                latitude: incident.Latitude,
+                longitude: incident.Longitude,
+                projectionVersion: decision.ProjectionVersion,
+                now: now);
 
         var link = WorkOrderIncident.LinkPrimary(
             workOrderId: workOrder.Id,
@@ -69,15 +77,23 @@ public sealed class IncidentCreatedHandler(
         dbContext.WorkOrders.Add(workOrder);
         dbContext.WorkOrderIncidents.Add(link);
 
-        EnqueueAssignedEvent(envelope, workOrder, now);
+        if (decision.IsRouted)
+        {
+            EnqueueAssignedEvent(envelope, workOrder, now);
 
-        logger.LogInformation(
-            "Инцидент {IncidentId} назначен наряду {WorkOrderId} организации {ContractorId}.",
-            incident.IncidentId,
-            workOrder.Id,
-            contractorId);
-
-        return Task.CompletedTask;
+            logger.LogInformation(
+                "Инцидент {IncidentId} назначен наряду {WorkOrderId} организации {ContractorId}.",
+                incident.IncidentId,
+                workOrder.Id,
+                decision.ContractorId);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Инцидент {IncidentId} отправлен на ручной разбор: {Reason}.",
+                incident.IncidentId,
+                decision.Reason);
+        }
     }
 
     /// <summary>

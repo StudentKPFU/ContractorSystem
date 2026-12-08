@@ -162,7 +162,7 @@ public sealed class OutboxWriterTests(PostgresFixture postgres) : IAsyncLifetime
     private DispatchDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(postgres.ConnectionString)
+            .UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options;
 
         return new DispatchDbContext(options);

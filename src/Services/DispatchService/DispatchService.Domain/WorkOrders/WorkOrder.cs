@@ -103,4 +103,44 @@ public sealed class WorkOrder
             AssignedAt = now,
         };
     }
+
+    /// <summary>Создаёт наряд без организации: ответственного определить не удалось.</summary>
+    /// <param name="primaryIncidentId">Инцидент, по которому нужен ручной разбор.</param>
+    /// <param name="categoryCode">Код категории.</param>
+    /// <param name="assetId">Объект инфраструктуры, если известен.</param>
+    /// <param name="latitude">Широта.</param>
+    /// <param name="longitude">Долгота.</param>
+    /// <param name="projectionVersion">Версия каталога, по которой принималось решение.</param>
+    /// <param name="now">Момент создания.</param>
+    /// <returns>Наряд в статусе <see cref="WorkOrderStatus.ManualReview"/> без организации.</returns>
+    public static WorkOrder CreateForManualReview(
+        Guid primaryIncidentId,
+        string categoryCode,
+        Guid? assetId,
+        double latitude,
+        double longitude,
+        long projectionVersion,
+        DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
+        ArgumentException.ThrowIfNullOrWhiteSpace(categoryCode);
+        ArgumentOutOfRangeException.ThrowIfLessThan(projectionVersion, 1);
+
+        return new WorkOrder
+        {
+            Id = Guid.CreateVersion7(),
+            PrimaryIncidentId = primaryIncidentId,
+            CategoryCode = categoryCode,
+            AssetId = assetId,
+            Latitude = latitude,
+            Longitude = longitude,
+            ContractorId = Guid.Empty,
+            Status = WorkOrderStatus.ManualReview,
+            ProjectionVersion = projectionVersion,
+            AssignmentVersion = 0,
+            CreatedAt = now,
+            UpdatedAt = now,
+            AssignedAt = now,
+        };
+    }
 }
