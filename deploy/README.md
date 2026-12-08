@@ -68,7 +68,26 @@ PostgreSQL на хосте в контейнеры не входит: для в�
 
 При старте Keycloak импортирует realm `contractor` из `keycloak/realm-export.json`:
 роли `Resident`, `Dispatcher`, `Worker`, `Foreman`, `CityAdmin` и клиенты
-`contractor-portal` (единое приложение по роли) и `contractor-services` (аудитория токенов сервисов).
+`contractor-gateway` (BFF шлюза, Authorization Code), `contractor-api` (audience токенов API)
+и `contractor-services` (служебный клиент).
+
+Роли в токене берутся из **realm-ролей** Keycloak: claim `roles` заполняет realm-role mapper
+клиента `contractor-gateway`, поэтому шлюз и Incident читают одно и то же поле. В claim попадают
+все realm-роли пользователя, включая служебные (`default-roles-contractor`, `offline_access`,
+`uma_authorization`); политики проверяют конкретные имена.
+
+`Resident` не входит в `default-roles-contractor`: иначе роль получали бы все, включая
+сотрудников. Жителю она выдаётся явно, сотруднику — скриптом синхронизации по LDAP-атрибуту
+`title` (маппер `userRole ← title`):
+
+```bash
+./deploy/keycloak/sync-roles.sh                      # сотрудники: role ← userRole (title)
+./deploy/keycloak/create-resident.sh resident-01 'Resident!2026'   # житель + Resident
+```
+
+Оба скрипта идемпотентны и запускаются с хоста после подъёма профиля `auth`.
+Имя и фамилия при создании жителя обязательны: без них Keycloak отвечает
+«Account is not fully set up» на входе.
 
 OpenLDAP наполняется тестовыми сотрудниками из `ldap/init/50-users.ldif` разовым
 контейнером `ldap-seed`: он запускается после открытия каталога, загружает записи
