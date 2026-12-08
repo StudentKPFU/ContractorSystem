@@ -190,6 +190,26 @@ services:
     networks:
       - backend
 
+  # ── Kafka UI (профиль tools): просмотр топиков, партиций и сообщений ──────
+  # Только для разработки: поднимается по требованию и в обычный запуск не входит.
+  #   docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui
+
+  kafka-ui:
+    image: ${KAFKA_UI_IMAGE:-kafbat/kafka-ui:latest}
+    container_name: cs-kafka-ui
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: contractor
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+    ports:
+      - "${KAFKA_UI_PORT:-8090}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - backend
+
   # ── MinIO: объектное хранилище вложений ─────────────────────────────────
 
   # quay.io/minio в Docker Desktop на macOS отвечает 401 на анонимный токен,
