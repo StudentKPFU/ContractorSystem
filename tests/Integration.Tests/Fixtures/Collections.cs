@@ -48,6 +48,16 @@ public sealed class NsiCollection : ICollectionFixture<PostgresFixture>
 }
 
 /// <summary>
+/// Отдельная база для тестов File Storage.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class FileStorageCollection : ICollectionFixture<PostgresFixture>
+{
+    /// <summary>Имя набора.</summary>
+    public const string Name = "filestorage";
+}
+
+/// <summary>
 /// Отдельные PostgreSQL и Kafka для тестов публикации событий Incident.
 /// </summary>
 [CollectionDefinition(Name)]
