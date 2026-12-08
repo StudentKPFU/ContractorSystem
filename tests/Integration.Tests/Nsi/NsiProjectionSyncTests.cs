@@ -155,7 +155,7 @@ public sealed class NsiProjectionSyncTests(PostgresFixture postgres) : IAsyncLif
     {
         var facilities = new List<NsiFacility>
         {
-            new(facilityId, "PERM", "ApartmentBuilding", null, "Дом 1", null, null, true),
+            new(facilityId, "PERM", "ApartmentBuilding", null, "Дом 1", null, null, null, null, true),
         };
 
         var addresses = new List<NsiAddress>
@@ -166,7 +166,7 @@ public sealed class NsiProjectionSyncTests(PostgresFixture postgres) : IAsyncLif
         if (extraFacility)
         {
             var second = Guid.CreateVersion7();
-            facilities.Add(new NsiFacility(second, "PERM", "ApartmentBuilding", null, "Дом 2", null, null, true));
+            facilities.Add(new NsiFacility(second, "PERM", "ApartmentBuilding", null, "Дом 2", null, null, null, null, true));
             addresses.Add(new NsiAddress(second, "Ленина", "3", null, null, null, true));
         }
 

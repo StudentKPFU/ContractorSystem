@@ -184,6 +184,28 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
   -b 'ou=organizations,dc=contractor,dc=local' '(objectClass=organization)' entryUUID o
 ```
 
+## NSI: seed и публикация справочников
+
+`deploy/nsi/seed.py` наполняет NSI демо-данными и проецирует каталог:
+
+- статические справочники: город, типы организаций, категории, виды объектов, улицы, объекты
+  с точкой PostGIS, адреса, ответственность, нормативы SLA;
+- из OpenLDAP по `entryUUID`: организации и сотрудники (сотрудники без `departmentNumber`
+  пропускаются — администрация города не относится к подрядным организациям), плюс бригады;
+- после записи публикует версии всех scope через `POST /api/v1/catalog/{scope}/publish`.
+
+Скрипт идемпотентен: повторный запуск обновляет строки по стабильным ключам и публикует
+новую версию. Публикация идёт от `city-admin-01` через клиент `contractor-cli`
+(direct grants только для локального стенда).
+
+```bash
+./deploy/nsi/seed.py                 # залить данные и опубликовать
+./deploy/nsi/seed.py --no-publish    # только данные
+```
+
+Порядок: `auth`-профиль → `./deploy/keycloak/sync-roles.sh` (нужна роль CityAdmin) →
+запустить NSI → `./deploy/nsi/seed.py`.
+
 ## Kafka
 
 Один брокер в KRaft-режиме без ZooKeeper (ADR-018). Топики создаёт init-контейнер

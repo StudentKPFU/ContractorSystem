@@ -18,6 +18,6 @@ public sealed class NsiDbContextFactory : IDesignTimeDbContextFactory<NsiDbConte
     /// <inheritdoc />
     public NsiDbContext CreateDbContext(string[] args)
         => new(new DbContextOptionsBuilder<NsiDbContext>()
-            .UseNpgsql(Environment.GetEnvironmentVariable("NSI_DB") ?? DefaultConnectionString)
+            .UseNpgsql(Environment.GetEnvironmentVariable("NSI_DB") ?? DefaultConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options);
 }

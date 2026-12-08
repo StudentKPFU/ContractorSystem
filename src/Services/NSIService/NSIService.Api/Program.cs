@@ -33,7 +33,7 @@ public sealed class Program
             var connectionString = configuration.GetConnectionString("NsiDb")
                 ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:NsiDb.");
 
-            options.UseNpgsql(connectionString);
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
         builder.Services.AddOutbox<NsiDbContext>(builder.Configuration);

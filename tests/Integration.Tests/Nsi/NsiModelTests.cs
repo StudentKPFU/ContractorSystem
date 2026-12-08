@@ -91,6 +91,6 @@ public sealed class NsiModelTests
 
     private static NsiDbContext CreateContext()
         => new(new DbContextOptionsBuilder<NsiDbContext>()
-            .UseNpgsql("Host=localhost;Database=nsi_model_only")
+            .UseNpgsql("Host=localhost;Database=nsi_model_only", npgsql => npgsql.UseNetTopologySuite())
             .Options);
 }

@@ -33,3 +33,7 @@ tmp/
 
 # Ключи Data Protection при локальном запуске шлюза
 .dataprotection/
+
+# Python
+__pycache__/
+*.pyc

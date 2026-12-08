@@ -4,4 +4,7 @@
     <RootNamespace>NSIService.Domain</RootNamespace>
     <AssemblyName>NSIService.Domain</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" />
+  </ItemGroup>
 </Project>

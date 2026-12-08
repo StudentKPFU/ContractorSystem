@@ -45,6 +45,7 @@ public sealed class GrpcNsiSnapshotClient(
 
         var cities = new List<NsiCity>();
         var organizations = new List<NsiOrganization>();
+        var organizationTypes = new List<NsiOrganizationType>();
         var categories = new List<NsiCategory>();
         var assetKinds = new List<NsiAssetKind>();
         var streets = new List<NsiStreet>();
@@ -75,6 +76,9 @@ public sealed class GrpcNsiSnapshotClient(
                     break;
                 case SnapshotBatch.ItemsOneofCase.Organizations:
                     organizations.AddRange(batch.Organizations.Items.Select(Map));
+                    break;
+                case SnapshotBatch.ItemsOneofCase.OrganizationTypes:
+                    organizationTypes.AddRange(batch.OrganizationTypes.Items.Select(Map));
                     break;
                 case SnapshotBatch.ItemsOneofCase.Categories:
                     categories.AddRange(batch.Categories.Items.Select(Map));
@@ -111,7 +115,7 @@ public sealed class GrpcNsiSnapshotClient(
             }
         }
 
-        var received = cities.Count + organizations.Count + categories.Count + assetKinds.Count
+        var received = cities.Count + organizations.Count + organizationTypes.Count + categories.Count + assetKinds.Count
                        + streets.Count + facilities.Count + addresses.Count + responsibilities.Count
                        + employees.Count + teams.Count + teamMembers.Count + slaRules.Count;
 
@@ -143,7 +147,10 @@ public sealed class GrpcNsiSnapshotClient(
             employees,
             teams,
             teamMembers,
-            slaRules);
+            slaRules)
+        {
+            OrganizationTypes = organizationTypes,
+        };
     }
 
     private CallOptions CreateCallOptions(CancellationToken cancellationToken)
@@ -160,6 +167,13 @@ public sealed class GrpcNsiSnapshotClient(
         item.LegalName,
         item.Status,
         item.IsIndependentCrew);
+
+    private static NsiOrganizationType Map(OrganizationType item) => new(
+        item.Code,
+        item.Name,
+        item.CanOwnCoverage,
+        item.CanReceiveFromDispatch,
+        item.IsActive);
 
     private static NsiCategory Map(Category item) => new(
         item.Code,
@@ -194,6 +208,8 @@ public sealed class GrpcNsiSnapshotClient(
         item.Name,
         ParseOptionalGuid(item.StreetId),
         string.IsNullOrEmpty(item.LocationText) ? null : item.LocationText,
+        item.HasLatitude ? item.Latitude : null,
+        item.HasLongitude ? item.Longitude : null,
         item.IsActive);
 
     private static NsiAddress Map(Address item) => new(

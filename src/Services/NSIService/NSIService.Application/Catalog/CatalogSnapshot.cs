@@ -38,6 +38,11 @@ public sealed record CatalogSnapshot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<OrganizationItem>? Organizations { get; init; }
 
+    /// <summary>Типы организаций.</summary>
+    [JsonPropertyName("organizationTypes")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<OrganizationTypeItem>? OrganizationTypes { get; init; }
+
     /// <summary>Категории инцидентов.</summary>
     [JsonPropertyName("categories")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

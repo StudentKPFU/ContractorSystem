@@ -15,6 +15,9 @@ public sealed record CatalogSnapshotItems
     /// <summary>Организации.</summary>
     public IReadOnlyList<OrganizationItem> Organizations { get; init; } = [];
 
+    /// <summary>Типы организаций.</summary>
+    public IReadOnlyList<OrganizationTypeItem> OrganizationTypes { get; init; } = [];
+
     /// <summary>Категории инцидентов.</summary>
     public IReadOnlyList<CategoryItem> Categories { get; init; } = [];
 
@@ -69,6 +72,19 @@ public sealed record OrganizationItem(
     string LegalName,
     string Status,
     bool IsIndependentCrew);
+
+/// <summary>Тип организации в снимке справочника.</summary>
+/// <param name="Code">Код типа.</param>
+/// <param name="Name">Наименование.</param>
+/// <param name="CanOwnCoverage">Может ли тип владеть зоной обслуживания.</param>
+/// <param name="CanReceiveFromDispatch">Может ли тип получать наряд напрямую.</param>
+/// <param name="IsActive">Признак использования.</param>
+public sealed record OrganizationTypeItem(
+    string Code,
+    string Name,
+    bool CanOwnCoverage,
+    bool CanReceiveFromDispatch,
+    bool IsActive);
 
 /// <summary>Категория инцидента в снимке справочника.</summary>
 /// <param name="Code">Код категории.</param>
@@ -129,6 +145,8 @@ public sealed record FacilityItem(
     string Name,
     Guid? StreetId,
     string? LocationText,
+    double? Latitude,
+    double? Longitude,
     bool IsActive);
 
 /// <summary>Адрес объекта в снимке справочника.</summary>
