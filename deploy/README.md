@@ -75,6 +75,39 @@ OpenLDAP наполняется тестовыми сотрудниками из
 идемпотентно и завершается. Seed нельзя монтировать в bootstrap-копию образа — он делает
 `chown` на этот каталог, а это ломает инициализацию; `ldap/seed.sh` содержит причину подробно.
 
+### Вход в админ-консоль по http
+
+Keycloak создаёт реалм `master` с `sslRequired=EXTERNAL`, поэтому на http-стенде консоль
+и token endpoint отвечают «HTTPS required» — независимо от `--http-enabled=true`.
+Наш реалм `contractor` импортируется с `sslRequired=none`, а `master` импортом не управляется.
+
+После первого подъёма и после каждого `down -v` (пересоздание тома `postgres-keycloak-data`)
+выполните:
+
+```bash
+./deploy/keycloak/allow-http-master.sh
+```
+
+Скрипт переводит `master` в `sslRequired=none` и перезапускает Keycloak, после чего
+http://localhost:8080/admin/ открывается по `admin` / `KEYCLOAK_ADMIN_PASSWORD` из `deploy/.env`.
+
+Сервер запускается с `--hostname=http://localhost:8080`, чтобы issuer в токенах был
+предсказуемым и совпадал с настройкой шлюза; HTTPS на локальном стенде не терминируется.
+
+### Веб-интерфейсы для разработки (профиль `tools`)
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
+```
+
+| Интерфейс | Адрес | Что смотреть |
+|---|---|---|
+| Kafka UI | http://localhost:8090 | топики, партиции, сообщения, consumer groups |
+| phpLDAPadmin | http://localhost:8091 | сотрудники и организации; логин `cn=admin,dc=contractor,dc=local` |
+
+Оба сервиса скрыты профилем `tools` и в обычный запуск не входят.
+
+
 Проверить сотрудников:
 
 ```bash

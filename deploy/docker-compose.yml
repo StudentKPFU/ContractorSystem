@@ -354,7 +354,10 @@ services:
     container_name: cs-keycloak
     profiles: ["auth"]
     restart: unless-stopped
-    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname-strict=false"]
+    # hostname со схемой http:// — единственный способ отключить требование HTTPS в Keycloak 26:
+    # без него админ-консоль и token endpoint реалма master отвечают «HTTPS required»,
+    # хотя http-enabled=true и реалм contractor помечен sslRequired=none.
+    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname=http://localhost:8080", "--hostname-strict=false"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
