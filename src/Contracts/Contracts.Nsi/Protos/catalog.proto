@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package nsi.v1;
+
+option csharp_namespace = "Contracts.Nsi.Grpc";
+
+import "google/protobuf/timestamp.proto";
+
+// Контракт справочников NSI для сервисов-потребителей (ADR-003).
+// Сигнал об изменении идёт событием CatalogVersionPublished в Kafka,
+// а снимок забирается здесь: версия — отдельным вызовом, данные — стримом.
+service CatalogService {
+  // Версия справочника без выгрузки данных: нужна для bootstrap и reconcile.
+  rpc GetVersion (VersionRequest) returns (VersionReply);
+
+  // Снимок справочника: сервер отдаёт данные партиями.
+  rpc GetSnapshot (SnapshotRequest) returns (stream SnapshotBatch);
+}
+
+message VersionRequest {
+  string scope = 1;
+}
+
+message VersionReply {
+  string scope = 1;
+  int64 catalog_version = 2;
+  string checksum = 3;
+  google.protobuf.Timestamp published_at = 4;
+}
+
+message SnapshotRequest {
+  string scope = 1;
+  // 0 — последняя опубликованная версия.
+  int64 catalog_version = 2;
+}
+
+message SnapshotBatch {
+  string scope = 1;
+  int64 catalog_version = 2;
+  string checksum = 3;
+  google.protobuf.Timestamp published_at = 4;
+  // Сколько всего строк в снимке и сколько в этой партии: клиент сверяет целостность.
+  int32 total_rows = 5;
+  int32 batch_rows = 6;
+  // Признак последней партии.
+  bool last = 7;
+
+  // В одной партии заполнен ровно один вариант.
+  oneof items {
+    CityBatch cities = 10;
+    OrganizationBatch organizations = 11;
+    CategoryBatch categories = 12;
+    AssetKindBatch asset_kinds = 13;
+    StreetBatch streets = 14;
+    FacilityBatch facilities = 15;
+    AddressBatch addresses = 16;
+    ResponsibilityBatch responsibilities = 17;
+    EmployeeBatch employees = 18;
+    TeamBatch teams = 19;
+    TeamMemberBatch team_members = 20;
+    SlaRuleBatch sla_rules = 21;
+  }
+}
+
+message CityBatch { repeated City items = 1; }
+
+message City {
+  string code = 1;
+  string name = 2;
+  string timezone = 3;
+  bool is_active = 4;
+}
+
+message OrganizationBatch { repeated Organization items = 1; }
+
+message Organization {
+  string id = 1;
+  string code = 2;
+  string city_code = 3;
+  string organization_type_code = 4;
+  string legal_name = 5;
+  string status = 6;
+  bool is_independent_crew = 7;
+}
+
+message CategoryBatch { repeated Category items = 1; }
+
+message Category {
+  string code = 1;
+  string name = 2;
+  string parent_code = 3;
+  string default_priority = 4;
+  int32 duplicate_window_hours = 5;
+  int32 duplicate_radius_meters = 6;
+  bool is_active = 7;
+}
+
+message AssetKindBatch { repeated AssetKind items = 1; }
+
+message AssetKind {
+  string code = 1;
+  string name = 2;
+  string geometry_kind = 3;
+  string category_group = 4;
+  bool has_floors = 5;
+  bool has_length = 6;
+  bool is_active = 7;
+}
+
+message StreetBatch { repeated Street items = 1; }
+
+message Street {
+  string id = 1;
+  string city_code = 2;
+  string name = 3;
+  string name_full = 4;
+  bool is_active = 5;
+}
+
+message FacilityBatch { repeated Facility items = 1; }
+
+message Facility {
+  string id = 1;
+  string city_code = 2;
+  string asset_kind_code = 3;
+  string parent_ref_id = 4;
+  string name = 5;
+  string street_id = 6;
+  string location_text = 7;
+  bool is_active = 8;
+}
+
+message AddressBatch { repeated Address items = 1; }
+
+message Address {
+  string facility_id = 1;
+  string street = 2;
+  string house = 3;
+  string building = 4;
+  string entrance_info = 5;
+  string postal_code = 6;
+  bool is_primary = 7;
+}
+
+message ResponsibilityBatch { repeated Responsibility items = 1; }
+
+message Responsibility {
+  string facility_id = 1;
+  string category_code = 2;
+  string organization_id = 3;
+  int32 priority = 4;
+  google.protobuf.Timestamp valid_from = 5;
+  google.protobuf.Timestamp valid_to = 6;
+}
+
+message EmployeeBatch { repeated Employee items = 1; }
+
+message Employee {
+  string id = 1;
+  string organization_id = 2;
+  string display_name = 3;
+  string role = 4;
+  bool can_be_lead = 5;
+  string status = 6;
+}
+
+message TeamBatch { repeated Team items = 1; }
+
+message Team {
+  string id = 1;
+  string organization_id = 2;
+  string name = 3;
+  string kind = 4;
+  string foreman_user_id = 5;
+  int32 member_count = 6;
+  bool is_active = 7;
+}
+
+message TeamMemberBatch { repeated TeamMember items = 1; }
+
+message TeamMember {
+  string team_id = 1;
+  string employee_id = 2;
+  string role_in_team = 3;
+  bool is_active = 4;
+  google.protobuf.Timestamp joined_at = 5;
+  google.protobuf.Timestamp left_at = 6;
+}
+
+message SlaRuleBatch { repeated SlaRule items = 1; }
+
+message SlaRule {
+  string id = 1;
+  string category_code = 2;
+  string city_code = 3;
+  string priority = 4;
+  int32 reaction_minutes = 5;
+  int32 resolution_minutes = 6;
+  bool is_active = 7;
+}

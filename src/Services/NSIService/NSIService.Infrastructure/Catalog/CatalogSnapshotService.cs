@@ -21,6 +21,14 @@ public sealed class CatalogSnapshotService(
     ICatalogSnapshotSource snapshotSource) : ICatalogSnapshotService
 {
     /// <inheritdoc />
+    public async Task<CatalogVersionInfo> GetVersionAsync(string scope, CancellationToken cancellationToken)
+    {
+        var published = await FindPublishedVersionAsync(scope, cancellationToken);
+
+        return new CatalogVersionInfo(scope, published.VersionNumber, published.Checksum, published.PublishedAt);
+    }
+
+    /// <inheritdoc />
     public async Task<CatalogSnapshot> GetAsync(string scope, long? version, CancellationToken cancellationToken)
     {
         if (!CatalogScopes.IsSupported(scope))
@@ -28,12 +36,7 @@ public sealed class CatalogSnapshotService(
             throw new CatalogScopeNotSupportedException(scope);
         }
 
-        var published = await dbContext.CatalogVersions
-            .AsNoTracking()
-            .Where(catalogVersion => catalogVersion.Scope == scope)
-            .OrderByDescending(catalogVersion => catalogVersion.VersionNumber)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new CatalogNotPublishedException(scope);
+        var published = await FindPublishedVersionAsync(scope, cancellationToken);
 
         if (version is { } requested && requested != published.VersionNumber)
         {
@@ -72,5 +75,20 @@ public sealed class CatalogSnapshotService(
             TeamMembers = scope == CatalogScopes.Teams ? items.TeamMembers : null,
             SlaRules = scope == CatalogScopes.SlaRules ? items.SlaRules : null,
         };
+    }
+
+    private async Task<CatalogVersion> FindPublishedVersionAsync(string scope, CancellationToken cancellationToken)
+    {
+        if (!CatalogScopes.IsSupported(scope))
+        {
+            throw new CatalogScopeNotSupportedException(scope);
+        }
+
+        return await dbContext.CatalogVersions
+            .AsNoTracking()
+            .Where(catalogVersion => catalogVersion.Scope == scope)
+            .OrderByDescending(catalogVersion => catalogVersion.VersionNumber)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new CatalogNotPublishedException(scope);
     }
 }

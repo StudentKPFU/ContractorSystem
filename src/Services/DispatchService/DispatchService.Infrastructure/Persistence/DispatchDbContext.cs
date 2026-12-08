@@ -4,6 +4,7 @@ using Contracts.Messaging.Outbox;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence.Configurations;
+using DispatchService.Infrastructure.Projections;
 using Microsoft.EntityFrameworkCore;
 
 namespace DispatchService.Infrastructure.Persistence;
@@ -32,6 +33,46 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     /// <summary>Обработанные входящие события: защита от повторного эффекта.</summary>
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
 
+
+    /// <summary>Состояние синхронизации справочников NSI.</summary>
+    public DbSet<ProjectionState> ProjectionStates => Set<ProjectionState>();
+
+    /// <summary>Проекция городов.</summary>
+    public DbSet<CityProjection> CityProjections => Set<CityProjection>();
+
+    /// <summary>Проекция организаций.</summary>
+    public DbSet<OrganizationProjection> OrganizationProjections => Set<OrganizationProjection>();
+
+    /// <summary>Проекция категорий инцидентов.</summary>
+    public DbSet<CategoryProjection> CategoryProjections => Set<CategoryProjection>();
+
+    /// <summary>Проекция видов объектов.</summary>
+    public DbSet<AssetKindProjection> AssetKindProjections => Set<AssetKindProjection>();
+
+    /// <summary>Проекция улиц.</summary>
+    public DbSet<StreetProjection> StreetProjections => Set<StreetProjection>();
+
+    /// <summary>Проекция объектов инфраструктуры.</summary>
+    public DbSet<FacilityProjection> FacilityProjections => Set<FacilityProjection>();
+
+    /// <summary>Проекция адресов объектов.</summary>
+    public DbSet<FacilityAddressProjection> FacilityAddressProjections => Set<FacilityAddressProjection>();
+
+    /// <summary>Проекция ответственности за объекты.</summary>
+    public DbSet<FacilityResponsibilityProjection> FacilityResponsibilityProjections => Set<FacilityResponsibilityProjection>();
+
+    /// <summary>Проекция нормативов SLA.</summary>
+    public DbSet<SlaRuleProjection> SlaRuleProjections => Set<SlaRuleProjection>();
+
+    /// <summary>Проекция сотрудников.</summary>
+    public DbSet<WorkerProjection> WorkerProjections => Set<WorkerProjection>();
+
+    /// <summary>Проекция бригад.</summary>
+    public DbSet<TeamProjection> TeamProjections => Set<TeamProjection>();
+
+    /// <summary>Проекция состава бригад.</summary>
+    public DbSet<TeamMemberProjection> TeamMemberProjections => Set<TeamMemberProjection>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +83,7 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();
+        modelBuilder.ApplyNsiProjections();
 
         base.OnModelCreating(modelBuilder);
     }
