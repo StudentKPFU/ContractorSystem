@@ -16,4 +16,12 @@ public interface ICatalogSnapshotService
     /// Запрошена не последняя версия или данные изменились после публикации.
     /// </exception>
     Task<CatalogSnapshot> GetAsync(string scope, long? version, CancellationToken cancellationToken);
+
+    /// <summary>Возвращает параметры последней опубликованной версии, не выгружая данные.</summary>
+    /// <param name="scope">Имя справочника.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Параметры версии.</returns>
+    /// <exception cref="CatalogScopeNotSupportedException">Справочник не поддерживается.</exception>
+    /// <exception cref="CatalogNotPublishedException">Справочник ещё не публиковался.</exception>
+    Task<CatalogVersionInfo> GetVersionAsync(string scope, CancellationToken cancellationToken);
 }

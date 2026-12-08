@@ -8,6 +8,7 @@
   <Folder Name="/Contracts/">
     <Project Path="src/Contracts/Contracts.Events/Contracts.Events.csproj" />
     <Project Path="src/Contracts/Contracts.Messaging/Contracts.Messaging.csproj" />
+    <Project Path="src/Contracts/Contracts.Nsi/Contracts.Nsi.csproj" />
   </Folder>
   <Folder Name="/IncidentService/">
     <Project Path="src/Services/IncidentService/IncidentService.Api/IncidentService.Api.csproj" />

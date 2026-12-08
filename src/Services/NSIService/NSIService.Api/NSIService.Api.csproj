@@ -7,8 +7,10 @@
   <ItemGroup>
     <ProjectReference Include="..\NSIService.Application\NSIService.Application.csproj" />
     <ProjectReference Include="..\NSIService.Infrastructure\NSIService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Nsi\Contracts.Nsi.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Serilog.AspNetCore" />

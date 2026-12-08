@@ -2,6 +2,8 @@ using Contracts.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using NSIService.Api.Catalog;
+using NSIService.Api.Grpc;
 using NSIService.Application.Catalog;
 using NSIService.Infrastructure.Catalog;
 using NSIService.Infrastructure.Persistence;
@@ -39,6 +41,12 @@ public sealed class Program
         builder.Services.AddScoped<ICatalogSnapshotSource, CatalogSnapshotSource>();
         builder.Services.AddScoped<ICatalogSnapshotService, CatalogSnapshotService>();
         builder.Services.AddScoped<ICatalogVersionPublisher, CatalogVersionPublisher>();
+
+        // Размер партии стрима: единица транспорта, а не транзакции. Клиент копит партии
+        // и применяет снимок одним коммитом.
+        builder.Services.AddSingleton(new CatalogSnapshotStreamer(
+            builder.Configuration.GetValue("Nsi:SnapshotBatchSize", 500)));
+        builder.Services.AddGrpc();
 
         // Токен выпускает Keycloak: публикация версии доступна администрации города, снимки —
         // любому аутентифицированному участнику. Подпись и audience сервис проверяет сам.
@@ -95,6 +103,7 @@ public sealed class Program
 
         app.MapHealthChecks("/health");
         app.MapControllers();
+        app.MapGrpcService<CatalogGrpcService>();
 
         app.Run();
     }
