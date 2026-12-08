@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NSIService.Application\NSIService.Application.csproj" />
     <ProjectReference Include="..\NSIService.Domain\NSIService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

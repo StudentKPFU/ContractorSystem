@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/nsi/catalog-version-published.schema.json",
+  "title": "CatalogVersionPublished v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "CatalogVersionPublished"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "scope",
+            "catalogVersion",
+            "checksum",
+            "publishedBy",
+            "publishedAt"
+          ],
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "Cities",
+                "CoverageAreas",
+                "Organizations",
+                "Categories",
+                "Facilities",
+                "Employees",
+                "Teams",
+                "SLARules"
+              ]
+            },
+            "catalogVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "checksum": {
+              "type": "string",
+              "minLength": 1
+            },
+            "publishedBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "publishedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

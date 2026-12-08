@@ -804,7 +804,7 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 
 | Поле | Тип |
 |---|---|
-| `scope` | string: Cities | CoverageAreas | SLARules | Facilities | Employees | Teams |
+| `scope` | string: Cities | CoverageAreas | Organizations | Categories | Facilities | Employees | Teams | SLARules |
 | `catalogVersion` | bigint |
 | `checksum` | string |
 | `publishedBy` | uuid |

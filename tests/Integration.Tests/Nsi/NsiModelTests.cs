@@ -39,6 +39,7 @@ public sealed class NsiModelTests
                 "nsi_catalog_version",
                 "organization",
                 "organization_type",
+                "outbox",
                 "sla_rule",
                 "sla_rule_version",
                 "street",
