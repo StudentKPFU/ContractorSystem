@@ -12,5 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Services\IncidentService\IncidentService.Domain\IncidentService.Domain.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Domain\DispatchService.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Services\NSIService\NSIService.Domain\NSIService.Domain.csproj" />
   </ItemGroup>
 </Project>
