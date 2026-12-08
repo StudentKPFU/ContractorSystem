@@ -190,6 +190,45 @@ services:
     networks:
       - backend
 
+  # ── Kafka UI (профиль tools): просмотр топиков, партиций и сообщений ──────
+  # Только для разработки: поднимается по требованию и в обычный запуск не входит.
+  #   docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui
+
+  kafka-ui:
+    image: ${KAFKA_UI_IMAGE:-kafbat/kafka-ui:latest}
+    container_name: cs-kafka-ui
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: contractor
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+    ports:
+      - "${KAFKA_UI_PORT:-8090}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # ── phpLDAPadmin (профиль tools): просмотр сотрудников и организаций ─────
+  # Только для разработки. Логин: cn=admin,dc=contractor,dc=local + LDAP_ADMIN_PASSWORD.
+
+  phpldapadmin:
+    image: ${PHPLDAPADMIN_IMAGE:-osixia/phpldapadmin:0.9.0}
+    container_name: cs-phpldapadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: openldap
+      PHPLDAPADMIN_HTTPS: "false"
+    ports:
+      - "${PHPLDAPADMIN_PORT:-8091}:80"
+    # depends_on намеренно нет: openldap живёт в профиле auth, а зависимость между
+    # профилями не даёт собрать конфигурацию с одним tools. UI подключается к каталогу
+    # при открытии страницы, поэтому порядок запуска не важен.
+    networks:
+      - backend
+
   # ── MinIO: объектное хранилище вложений ─────────────────────────────────
 
   # quay.io/minio в Docker Desktop на macOS отвечает 401 на анонимный токен,
@@ -315,7 +354,10 @@ services:
     container_name: cs-keycloak
     profiles: ["auth"]
     restart: unless-stopped
-    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname-strict=false"]
+    # hostname со схемой http:// — единственный способ отключить требование HTTPS в Keycloak 26:
+    # без него админ-консоль и token endpoint реалма master отвечают «HTTPS required»,
+    # хотя http-enabled=true и реалм contractor помечен sslRequired=none.
+    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname=http://localhost:8080", "--hostname-strict=false"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
@@ -345,6 +387,25 @@ services:
           memory: ${KEYCLOAK_MEMORY_LIMIT:-1g}
     networks:
       - backend
+
+  # ── Keycloak: разрешение http для реалма master ───────────────────────────
+  # Делит сетевой namespace с Keycloak, чтобы kcadm ходил по loopback: EXTERNAL
+  # требует HTTPS только для внешних запросов. Идемпотентен, повторяется при подъёме.
+
+  keycloak-init:
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4.2}
+    container_name: cs-keycloak-init
+    profiles: ["auth"]
+    restart: "no"
+    network_mode: "service:keycloak"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes:
+      - ./keycloak/init-master-http.sh:/opt/keycloak-init/init-master-http.sh:ro
+    entrypoint: ["/bin/bash", "/opt/keycloak-init/init-master-http.sh"]
+    depends_on:
+      - keycloak
 
   # ── Профиль mail: Mailpit ────────────────────────────────────────────────
 

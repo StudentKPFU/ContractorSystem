@@ -75,6 +75,51 @@ OpenLDAP наполняется тестовыми сотрудниками из
 идемпотентно и завершается. Seed нельзя монтировать в bootstrap-копию образа — он делает
 `chown` на этот каталог, а это ломает инициализацию; `ldap/seed.sh` содержит причину подробно.
 
+### Вход в админ-консоль по http
+
+Keycloak создаёт реалм `master` с `sslRequired=EXTERNAL`, поэтому на http-стенде консоль
+и token endpoint отвечают «HTTPS required» — независимо от `--http-enabled=true`.
+Наш реалм `contractor` импортируется с `sslRequired=none`, а `master` импортом не управляется.
+
+Это исправляется автоматически: init-контейнер `keycloak-init` (профиль `auth`) поднимается
+после Keycloak, ждёт Admin API и переводит `master` в `sslRequired=none` через `kcadm`.
+Руками ничего запускать не нужно — правило применяется при каждом `up -d` профиля `auth`,
+включая первый подъём и любой `down -v`.
+
+Почему так, а не флагом сервера: опции «выключить HTTPS для реалма» в Keycloak нет,
+`sslRequired` — настройка реалма. При этом `EXTERNAL` требует HTTPS только для внешних
+запросов: запросы с loopback проходят. `keycloak-init` делит сетевой namespace с Keycloak
+(`network_mode: service:keycloak`), поэтому `kcadm` ходит на `127.0.0.1` и логинится даже
+до изменения настройки. Дальше это обычный Admin API — кеш реалма инвалидируется сразу,
+перезапуск сервера не нужен.
+
+Проверить состояние:
+
+```bash
+docker logs cs-keycloak-init          # «реалм master переведён в sslRequired=NONE»
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+  http://localhost:8080/realms/master/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=admin-cli -d username=admin -d password=<пароль>   # 200
+```
+
+Сервер запускается с `--hostname=http://localhost:8080`, чтобы issuer в токенах был
+предсказуемым и совпадал с настройкой шлюза; HTTPS на локальном стенде не терминируется.
+В проде TLS терминируется на входе, и `master` остаётся `EXTERNAL`.
+
+### Веб-интерфейсы для разработки (профиль `tools`)
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
+```
+
+| Интерфейс | Адрес | Что смотреть |
+|---|---|---|
+| Kafka UI | http://localhost:8090 | топики, партиции, сообщения, consumer groups |
+| phpLDAPadmin | http://localhost:8091 | сотрудники и организации; логин `cn=admin,dc=contractor,dc=local` |
+
+Оба сервиса скрыты профилем `tools` и в обычный запуск не входят.
+
+
 Проверить сотрудников:
 
 ```bash
@@ -83,26 +128,36 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
   -b 'ou=employees,dc=contractor,dc=local' '(uid=*)' entryUUID uid title employeeNumber
 ```
 
-**Федерация LDAP ещё не настроена.** Для MVP нужно подключить OpenLDAP в Keycloak
-через User Federation по ADR-016. Идентификаторы берутся из `entryUUID`, а не из читаемых
-атрибутов — они не меняются при переименовании записи:
+Федерация OpenLDAP настраивается импортом: провайдер `Corporate-AD` и его мапперы лежат
+в `keycloak/realm-export.json` вложенными в `subComponents` провайдера, поэтому свежий том
+`postgres-keycloak-data` сразу получает рабочую федерацию — руками в консоли ничего добавлять
+не нужно.
+
+Идентификаторы берутся из `entryUUID`, а не из читаемых атрибутов — они не меняются
+при переименовании записи:
 
 - `employeeId` ← `entryUUID` сотрудника (не `uid`);
 - `organizationId` ← `entryUUID` записи организации, к которой относится сотрудник
   (`ou=ald,ou=organizations,…`, `ou=water,ou=organizations,…`);
 - роль ← `title`.
 
-Читаемые `uid` и `employeeNumber` остаются справочными: `uid` — для входа, `employeeNumber` — код организации для отладки.
+Мапперы в экспорте:
 
-Это часть задачи S-02, а не окружения:
+| LDAP-атрибут | Атрибут пользователя |
+|---|---|
+| `entryUUID` | `employeeId` |
+| `departmentNumber` | `organizationId` |
+| `title` | `userRole` |
+| `uid` | `username` |
+| `mail` | `email` |
+| `cn`, `sn` | `firstName`, `lastName` |
 
-1. Keycloak Console → User Federation → Add provider → LDAP.
-2. Connection URL: `ldap://openldap:389`, bind DN: `cn=admin,dc=contractor,dc=local`,
-   пароль — `LDAP_ADMIN_PASSWORD` из `.env`.
-3. Users DN: `ou=employees,dc=contractor,dc=local`.
-4. Мапперы атрибутов и ролей — по ADR-016: `entryUUID` → `employeeId`, `entryUUID` организации → `organizationId`, `title` → роль.
+Роли попадают в токен claim-маппером `roles` (протокол-мапперы клиентов `contractor-gateway`
+и `contractor-portal`); читаемые `uid` и `employeeNumber` остаются справочными.
 
-Проверить `entryUUID` организации:
+Проверить, что федерация поднялась:
+
+Проверить `entryUUID` организации в каталоге:
 
 ```bash
 docker exec cs-openldap ldapsearch -x -H ldap://localhost \
