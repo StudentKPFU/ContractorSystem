@@ -15,4 +15,7 @@ public interface ICurrentUser
 
     /// <summary>Организация сотрудника. Для жителя не заполняется.</summary>
     Guid? OrganizationId { get; }
+
+    /// <summary>Роли пользователя из claim <c>roles</c> (realm-роли Keycloak).</summary>
+    IReadOnlyCollection<string> Roles { get; }
 }

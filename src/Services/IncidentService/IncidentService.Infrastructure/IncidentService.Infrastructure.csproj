@@ -8,6 +8,7 @@
     <ProjectReference Include="..\IncidentService.Application\IncidentService.Application.csproj" />
     <ProjectReference Include="..\IncidentService.Domain\IncidentService.Domain.csproj" />
     <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Nsi\Contracts.Nsi.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
@@ -16,5 +17,7 @@
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Confluent.Kafka" />
+    <PackageReference Include="Grpc.Net.Client" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
 </Project>

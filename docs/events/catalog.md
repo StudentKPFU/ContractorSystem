@@ -93,12 +93,15 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 | `reportId` | uuid |
 | `residentId` | uuid |
 | `categoryCode` | string |
+| `assetKindCode` | string|null — вид объекта, выбранный жителем (подсказка маршрутизатору) |
 | `assetId` | uuid|null |
+| `addressText` | string|null — адрес текстом, справочно |
 | `latitude` | numeric |
 | `longitude` | numeric |
 | `registeredAt` | timestamp |
 | `tenantId` | uuid (город) |
 | `correlationId` | uuid |
+| `attachmentIds` | uuid[] |
 
 **Потребители:**
 - Dispatch Service — маршрутизация: объект → зона → назначение

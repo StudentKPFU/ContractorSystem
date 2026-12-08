@@ -1,6 +1,7 @@
 using Contracts.Events;
 using Contracts.Events.Incident;
 using Contracts.Messaging.Outbox;
+using IncidentService.Application.Catalog;
 using IncidentService.Application.Reports;
 using IncidentService.Domain.Incidents;
 using IncidentService.Domain.Reports;
@@ -21,7 +22,10 @@ namespace IncidentService.Infrastructure.Reports;
 /// </remarks>
 /// <param name="dbContext">Контекст базы Incident.</param>
 /// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
-public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWriter outbox) : IRegisterReportHandler
+public sealed class RegisterReportHandler(
+    IncidentDbContext dbContext,
+    IOutboxWriter outbox,
+    ICategoryCatalog categoryCatalog) : IRegisterReportHandler
 {
     /// <summary>Имя уникального индекса идемпотентности: по нему распознаём гонку.</summary>
     private const string IdempotencyIndex = "uq_report_idempotency";
@@ -40,6 +44,11 @@ public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWr
             return existing;
         }
 
+        if (!await categoryCatalog.IsActiveAsync(command.CategoryCode, cancellationToken))
+        {
+            throw new InvalidCategoryException(command.CategoryCode);
+        }
+
         var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
 
         var report = Report.Create(
@@ -52,6 +61,7 @@ public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWr
             latitude: command.Latitude,
             longitude: command.Longitude,
             attachmentIds: command.AttachmentIds,
+            assetKindCode: command.AssetKindCode,
             now: now);
 
         var incident = Incident.Register(report, now);
@@ -69,6 +79,8 @@ public sealed class RegisterReportHandler(IncidentDbContext dbContext, IOutboxWr
             Latitude = report.Latitude,
             Longitude = report.Longitude,
             AttachmentIds = command.AttachmentIds,
+            AssetKindCode = incident.AssetKindCode,
+            AddressText = incident.AddressText,
             RegisteredAt = incident.RegisteredAt,
         };
 

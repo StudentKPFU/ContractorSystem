@@ -68,6 +68,9 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
 
         _incidentFactory = new IncidentApiFactory(_incidentDb, kafka.BootstrapServers, startBackgroundServices: true);
         _incidentClient = _incidentFactory.CreateClient();
+
+        // Категория проверяется по локальной проекции NSI — в тестах её заполняем вручную.
+        await _incidentFactory.SeedCategoriesAsync();
     }
 
     /// <inheritdoc />

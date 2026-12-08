@@ -37,7 +37,11 @@ internal sealed class TestAuthHandler(
         }
 
         var identity = new ClaimsIdentity(
-            [new Claim("sub", userId.ToString()), new Claim("preferred_username", value)],
+            [
+                new Claim("sub", userId.ToString()),
+                new Claim("preferred_username", value),
+                new Claim("roles", "Resident"),
+            ],
             SchemeName);
 
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);

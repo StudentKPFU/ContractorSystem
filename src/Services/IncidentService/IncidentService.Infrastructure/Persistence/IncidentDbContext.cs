@@ -3,6 +3,7 @@ using Contracts.Messaging.Inbox;
 using Contracts.Messaging.Outbox;
 using IncidentService.Domain.Incidents;
 using IncidentService.Domain.Reports;
+using IncidentService.Infrastructure.Catalog;
 using IncidentService.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +29,12 @@ public sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> option
     /// <summary>Инциденты.</summary>
     public DbSet<Incident> Incidents => Set<Incident>();
 
+    /// <summary>Локальная проекция категорий NSI.</summary>
+    public DbSet<CategoryProjection> CategoryProjections => Set<CategoryProjection>();
+
+    /// <summary>Состояние синхронизации справочника категорий.</summary>
+    public DbSet<CategoryProjectionState> CategoryProjectionStates => Set<CategoryProjectionState>();
+
     /// <summary>События, ожидающие публикации в Kafka.</summary>
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -42,6 +49,8 @@ public sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> option
         modelBuilder.ApplyConfiguration(new ReportConfiguration());
         modelBuilder.ApplyConfiguration(new ReportAttachmentConfiguration());
         modelBuilder.ApplyConfiguration(new IncidentConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoryProjectionConfiguration());
+        modelBuilder.ApplyConfiguration(new CategoryProjectionStateConfiguration());
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();
