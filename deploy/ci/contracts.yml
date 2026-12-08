@@ -299,8 +299,9 @@ events:
       - audit
   - event: CatalogVersionPublished
     topic: nsi.catalog.events
-    implemented: false
+    implemented: true
     schemas:
+      - nsi/catalog-version-published.schema.json
     consumers:
       - audit
       - dispatch

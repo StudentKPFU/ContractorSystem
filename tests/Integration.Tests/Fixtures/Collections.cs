@@ -38,6 +38,16 @@ public sealed class IncidentCollection : ICollectionFixture<PostgresFixture>
 }
 
 /// <summary>
+/// Отдельная база для тестов справочников NSI.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class NsiCollection : ICollectionFixture<PostgresFixture>
+{
+    /// <summary>Имя набора.</summary>
+    public const string Name = "nsi";
+}
+
+/// <summary>
 /// Отдельные PostgreSQL и Kafka для тестов публикации событий Incident.
 /// </summary>
 [CollectionDefinition(Name)]
