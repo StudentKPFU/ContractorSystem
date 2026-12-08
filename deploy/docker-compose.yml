@@ -210,6 +210,25 @@ services:
     networks:
       - backend
 
+  # ── phpLDAPadmin (профиль tools): просмотр сотрудников и организаций ─────
+  # Только для разработки. Логин: cn=admin,dc=contractor,dc=local + LDAP_ADMIN_PASSWORD.
+
+  phpldapadmin:
+    image: ${PHPLDAPADMIN_IMAGE:-osixia/phpldapadmin:0.9.0}
+    container_name: cs-phpldapadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: openldap
+      PHPLDAPADMIN_HTTPS: "false"
+    ports:
+      - "${PHPLDAPADMIN_PORT:-8091}:80"
+    # depends_on намеренно нет: openldap живёт в профиле auth, а зависимость между
+    # профилями не даёт собрать конфигурацию с одним tools. UI подключается к каталогу
+    # при открытии страницы, поэтому порядок запуска не важен.
+    networks:
+      - backend
+
   # ── MinIO: объектное хранилище вложений ─────────────────────────────────
 
   # quay.io/minio в Docker Desktop на macOS отвечает 401 на анонимный токен,
