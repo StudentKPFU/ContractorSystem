@@ -58,20 +58,11 @@ public sealed class Program
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
-        // Проекции справочников NSI: gRPC-клиент, сервисный токен и синхронизация.
+        // Проекции справочников NSI: gRPC-клиент и синхронизация. Канал — доверенная
+        // внутренняя сеть: NSI слушает gRPC на localhost, сервисный токен не нужен.
         builder.Services.AddOptions<NsiOptions>()
             .Bind(builder.Configuration.GetSection(NsiOptions.SectionName))
             .ValidateOnStart();
-
-        builder.Services.AddOptions<ServiceTokenOptions>()
-            .Bind(builder.Configuration.GetSection(ServiceTokenOptions.SectionName));
-
-        builder.Services.AddHttpClient();
-        builder.Services.AddSingleton<IClientCredentialsTokenProvider>(provider =>
-            new ClientCredentialsTokenProvider(
-                provider.GetRequiredService<IHttpClientFactory>().CreateClient(),
-                provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServiceTokenOptions>>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientCredentialsTokenProvider>>()));
 
         builder.Services.AddSingleton(provider => Grpc.Net.Client.GrpcChannel.ForAddress(
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<NsiOptions>>().Value.GrpcAddress));

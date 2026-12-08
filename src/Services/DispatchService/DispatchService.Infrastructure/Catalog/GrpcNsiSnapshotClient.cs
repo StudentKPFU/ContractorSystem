@@ -12,13 +12,12 @@ namespace DispatchService.Infrastructure.Catalog;
 /// Снимок накапливается в памяти перед возвратом: синхронизатор применяет его одним коммитом,
 /// поэтому частичное применение по партиям недопустимо. Партии нужны только для транспорта.
 /// Проверяем, что сервер отдал столько строк, сколько объявил, и что версия в партиях не менялась.
+/// Транспорт — доверенная внутренняя сеть: NSI слушает gRPC только на localhost, токен не передаётся.
 /// </remarks>
 /// <param name="client">Сгенерированный gRPC-клиент.</param>
-/// <param name="tokens">Поставщик сервисного токена.</param>
 /// <param name="options">Настройки связи с NSI.</param>
 public sealed class GrpcNsiSnapshotClient(
     CatalogService.CatalogServiceClient client,
-    IClientCredentialsTokenProvider tokens,
     IOptions<NsiOptions> options) : INsiSnapshotClient
 {
     private readonly NsiOptions _options = options.Value;
@@ -28,7 +27,7 @@ public sealed class GrpcNsiSnapshotClient(
     {
         var reply = await client.GetVersionAsync(
             new VersionRequest { Scope = scope },
-            await CreateCallOptionsAsync(cancellationToken));
+            CreateCallOptions(cancellationToken));
 
         return new NsiCatalogVersion(
             reply.Scope,
@@ -42,7 +41,7 @@ public sealed class GrpcNsiSnapshotClient(
     {
         using var call = client.GetSnapshot(
             new SnapshotRequest { Scope = scope, CatalogVersion = version },
-            await CreateCallOptionsAsync(cancellationToken));
+            CreateCallOptions(cancellationToken));
 
         var cities = new List<NsiCity>();
         var organizations = new List<NsiOrganization>();
@@ -147,15 +146,9 @@ public sealed class GrpcNsiSnapshotClient(
             slaRules);
     }
 
-    private async Task<CallOptions> CreateCallOptionsAsync(CancellationToken cancellationToken)
-    {
-        var authorization = await tokens.GetAuthorizationHeaderAsync(cancellationToken);
-
-        var headers = new Metadata { { "authorization", authorization } };
-
-        return new CallOptions(headers, deadline: DateTime.UtcNow.Add(_options.RequestTimeout))
+    private CallOptions CreateCallOptions(CancellationToken cancellationToken)
+        => new CallOptions(deadline: DateTime.UtcNow.Add(_options.RequestTimeout))
             .WithCancellationToken(cancellationToken);
-    }
 
     private static NsiCity Map(City item) => new(item.Code, item.Name, item.Timezone, item.IsActive);
 
