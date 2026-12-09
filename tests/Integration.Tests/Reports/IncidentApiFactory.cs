@@ -37,6 +37,21 @@ internal sealed class IncidentApiFactory(
 
         await dbContext.Database.ExecuteSqlRawAsync(
             "truncate table report_attachment, incident, report, outbox restart identity");
+
+        await SeedCategoriesAsync();
+    }
+
+    /// <summary>
+    /// Заводит категории в локальной проекции: в тестах синхронизировать её нечем,
+    /// а регистрация обращения проверяет категорию по этой таблице.
+    /// </summary>
+    public async Task SeedCategoriesAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IncidentDbContext>();
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "insert into category_projection (code, name, is_active) values ('WATER', 'Вода', true), ('HEATING', 'Отопление', true) on conflict (code) do update set is_active = true");
     }
 
     /// <inheritdoc />
@@ -52,6 +67,10 @@ internal sealed class IncidentApiFactory(
                 ["ConnectionStrings:IncidentDb"] = connectionString,
                 ["Database:AutoMigrate"] = "true",
                 ["Kafka:BootstrapServers"] = kafkaBootstrapServers,
+
+                // Потребитель статусов наряда стартует вместе с сервисом: без группы он падает.
+                ["KafkaConsumer:GroupId"] = "incident-tests",
+                ["KafkaConsumer:AutoOffsetReset"] = "Earliest",
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",
                 ["OutboxPublisher:BatchSize"] = "10",
 

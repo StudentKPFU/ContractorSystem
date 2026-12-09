@@ -36,6 +36,9 @@ public sealed class Report
     /// <summary>Адрес текстом, как его указал житель.</summary>
     public string? AddressText { get; private set; }
 
+    /// <summary>Вид объекта, который выбрал житель (подсказка маршрутизатору).</summary>
+    public string? AssetKindCode { get; private set; }
+
     /// <summary>Широта.</summary>
     public double Latitude { get; private set; }
 
@@ -70,6 +73,7 @@ public sealed class Report
     /// <param name="longitude">Долгота.</param>
     /// <param name="attachmentIds">Идентификаторы файлов из File Storage.</param>
     /// <param name="now">Момент регистрации; обрезан до микросекунд вызывающей стороной.</param>
+    /// <param name="assetKindCode">Вид объекта, выбранный жителем; необязателен.</param>
     /// <returns>Новое обращение вместе с вложениями.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант обращения.</exception>
     public static Report Create(
@@ -82,7 +86,8 @@ public sealed class Report
         double latitude,
         double longitude,
         IReadOnlyList<Guid> attachmentIds,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? assetKindCode = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(residentId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(idempotencyKey, Guid.Empty);
@@ -102,6 +107,7 @@ public sealed class Report
             CategoryCode = categoryCode,
             Description = description,
             AddressText = addressText,
+            AssetKindCode = assetKindCode,
             Latitude = latitude,
             Longitude = longitude,
             Status = ReportStatus.Validated,

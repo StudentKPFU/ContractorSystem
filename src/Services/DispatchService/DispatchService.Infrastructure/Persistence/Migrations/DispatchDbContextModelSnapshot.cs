@@ -4,6 +4,7 @@ using DispatchService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using NetTopologySuite.Geometries;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
@@ -20,6 +21,7 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Contracts.Messaging.Inbox.InboxMessage", b =>
@@ -424,10 +426,22 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<Point>("Location")
+                        .HasColumnType("geometry (point)")
+                        .HasColumnName("location");
+
                     b.Property<string>("LocationText")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("location_text");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -444,6 +458,11 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnName("street_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Location")
+                        .HasDatabaseName("ix_facility_projection_location");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gist");
 
                     b.HasIndex("StreetId")
                         .HasDatabaseName("ix_facility_projection_street");
@@ -536,6 +555,36 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("organization_projection", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Infrastructure.Projections.OrganizationTypeProjection", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("CanOwnCoverage")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_own_coverage");
+
+                    b.Property<bool>("CanReceiveFromDispatch")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_receive_from_dispatch");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("organization_type_projection", (string)null);
                 });
 
             modelBuilder.Entity("DispatchService.Infrastructure.Projections.ProjectionState", b =>

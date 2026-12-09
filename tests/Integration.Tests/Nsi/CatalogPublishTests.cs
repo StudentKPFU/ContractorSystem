@@ -36,7 +36,7 @@ public sealed class CatalogPublishTests(PostgresFixture postgres) : IAsyncLifeti
             CancellationToken.None);
 
         var options = new DbContextOptionsBuilder<NsiDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options;
 
         _dbContext = new NsiDbContext(options);

@@ -30,6 +30,10 @@ public sealed class RegisterReportRequest
     [Range(-180.0, 180.0, ErrorMessage = "Долгота вне диапазона -180…180.")]
     public double Longitude { get; init; }
 
+    /// <summary>Вид объекта из справочника NSI. Необязателен: житель может ошибиться или не выбрать.</summary>
+    [MaxLength(64, ErrorMessage = "Код вида объекта длиннее 64 символов.")]
+    public string? AssetKindCode { get; init; }
+
     /// <summary>Идентификаторы файлов из File Storage.</summary>
     public IReadOnlyList<Guid> AttachmentIds { get; init; } = [];
 }

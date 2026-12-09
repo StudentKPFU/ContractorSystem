@@ -22,6 +22,7 @@ namespace IncidentService.Api.Controllers;
 public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUser currentUser) : ControllerBase
 {
     private const string IdempotencyKeyHeader = "Idempotency-Key";
+    private const string ResidentRole = "Resident";
     private const int MaxAttachments = 20;
 
     /// <summary>
@@ -50,6 +51,14 @@ public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUs
                 "В токене нет идентификатора пользователя: ожидается claim sub (житель) или employeeId (сотрудник).");
         }
 
+        if (!currentUser.Roles.Contains(ResidentRole, StringComparer.Ordinal))
+        {
+            return ProblemResult(
+                StatusCodes.Status403Forbidden,
+                "Недостаточно прав",
+                "Создавать обращения может только житель (роль Resident).");
+        }
+
         if (!TryReadIdempotencyKey(out var idempotencyKey, out var keyError))
         {
             return ProblemResult(StatusCodes.Status400BadRequest, "Некорректный Idempotency-Key", keyError);
@@ -72,9 +81,19 @@ public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUs
             AddressText: string.IsNullOrWhiteSpace(request.AddressText) ? null : request.AddressText.Trim(),
             Latitude: request.Latitude,
             Longitude: request.Longitude,
-            AttachmentIds: request.AttachmentIds);
+            AttachmentIds: request.AttachmentIds,
+            AssetKindCode: string.IsNullOrWhiteSpace(request.AssetKindCode) ? null : request.AssetKindCode.Trim());
 
-        var result = await handler.HandleAsync(command, cancellationToken);
+        RegisterReportResult result;
+
+        try
+        {
+            result = await handler.HandleAsync(command, cancellationToken);
+        }
+        catch (InvalidCategoryException exception)
+        {
+            return ProblemResult(StatusCodes.Status400BadRequest, "Неизвестная категория", exception.Message);
+        }
 
         var body = new RegisterReportResponse(
             result.ReportId,

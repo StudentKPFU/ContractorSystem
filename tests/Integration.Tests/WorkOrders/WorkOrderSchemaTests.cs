@@ -96,6 +96,6 @@ public sealed class WorkOrderSchemaTests(PostgresFixture postgres) : IAsyncLifet
 
     private DispatchDbContext CreateContext()
         => new(new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(postgres.ConnectionString)
+            .UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options);
 }

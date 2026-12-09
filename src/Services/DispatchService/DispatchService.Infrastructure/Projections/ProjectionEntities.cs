@@ -1,3 +1,5 @@
+using NetTopologySuite.Geometries;
+
 namespace DispatchService.Infrastructure.Projections;
 
 /// <summary>
@@ -158,6 +160,34 @@ public sealed class FacilityProjection
 
     /// <summary>Текстовое описание расположения.</summary>
     public string? LocationText { get; set; }
+
+    /// <summary>Широта объекта (WGS84).</summary>
+    public double? Latitude { get; set; }
+
+    /// <summary>Долгота объекта (WGS84).</summary>
+    public double? Longitude { get; set; }
+
+    /// <summary>Точка объекта в PostGIS: по ней маршрутизатор ищет ближайший объект.</summary>
+    public Point? Location { get; set; }
+
+    /// <summary>Признак использования.</summary>
+    public bool IsActive { get; set; }
+}
+
+/// <summary>Проекция типа организации: флаг «может получать наряд».</summary>
+public sealed class OrganizationTypeProjection
+{
+    /// <summary>Код типа.</summary>
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>Наименование.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Может ли тип владеть зоной обслуживания.</summary>
+    public bool CanOwnCoverage { get; set; }
+
+    /// <summary>Может ли тип получать наряд напрямую.</summary>
+    public bool CanReceiveFromDispatch { get; set; }
 
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }

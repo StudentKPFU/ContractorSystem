@@ -26,6 +26,7 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.Property(report => report.CategoryCode).HasColumnName("category_code").HasMaxLength(64).IsRequired();
         builder.Property(report => report.Description).HasColumnName("description").IsRequired();
         builder.Property(report => report.AddressText).HasColumnName("address_text");
+        builder.Property(report => report.AssetKindCode).HasColumnName("asset_kind_code").HasMaxLength(64);
         builder.Property(report => report.Latitude).HasColumnName("latitude").IsRequired();
         builder.Property(report => report.Longitude).HasColumnName("longitude").IsRequired();
         builder.Property(report => report.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32).IsRequired();

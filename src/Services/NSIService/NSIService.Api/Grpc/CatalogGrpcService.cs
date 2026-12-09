@@ -1,6 +1,5 @@
 using Contracts.Nsi.Grpc;
 using Grpc.Core;
-using Microsoft.AspNetCore.Authorization;
 using NSIService.Api.Catalog;
 using NSIService.Application.Catalog;
 
@@ -12,12 +11,13 @@ namespace NSIService.Api.Grpc;
 /// <remarks>
 /// REST-снимок остаётся для отладки и ручных проверок; потребители (Dispatch) ходят сюда:
 /// снимок крупного справочника выгоднее получать типизированным потоком партий, чем одним JSON.
+/// Сервис не требует токена: он слушает только localhost и доступен лишь из доверенной
+/// внутренней сети (ADR-003), в отличие от REST-снимка, который идёт через шлюз с JWT.
 /// Ошибки предметной области отдаются кодами gRPC: <c>InvalidArgument</c> — неизвестный справочник,
 /// <c>NotFound</c> — нет публикации, <c>FailedPrecondition</c> — версия недоступна.
 /// </remarks>
 /// <param name="snapshotService">Выдача снимка и версии.</param>
 /// <param name="streamer">Отправка снимка партиями.</param>
-[Authorize]
 public sealed class CatalogGrpcService(
     ICatalogSnapshotService snapshotService,
     CatalogSnapshotStreamer streamer) : CatalogService.CatalogServiceBase

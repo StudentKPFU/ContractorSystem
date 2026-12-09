@@ -1,3 +1,5 @@
+using NetTopologySuite.Geometries;
+
 namespace NSIService.Domain.Assets;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace NSIService.Domain.Assets;
 /// Модель плоская (ADR-005): иерархии нет, связь с объектом-контейнером задаётся мягкой ссылкой
 /// <see cref="ParentRefId"/> без внешнего ключа. Ответственность организации задаётся отдельно
 /// (<see cref="FacilityResponsibility"/>) и приоритетнее зоны обслуживания (ADR-004).
-/// Геометрия объекта появится вместе с PostGIS (N-03).
+/// Координаты хранятся в PostGIS: по ним маршрутизатор ищет объект рядом с обращением.
 /// </remarks>
 public sealed class Facility
 {
@@ -29,6 +31,7 @@ public sealed class Facility
         Guid? streetId,
         string? locationText,
         Guid? catalogVersionId,
+        Point? location,
         bool isActive,
         DateTimeOffset updatedAt)
     {
@@ -45,6 +48,7 @@ public sealed class Facility
         StreetId = streetId;
         LocationText = locationText;
         CatalogVersionId = catalogVersionId;
+        Location = location;
         IsActive = isActive;
         UpdatedAt = updatedAt;
     }
@@ -88,6 +92,9 @@ public sealed class Facility
     /// <summary>Версия каталога, в которой объект опубликован.</summary>
     public Guid? CatalogVersionId { get; private set; }
 
+    /// <summary>Координаты объекта (PostGIS, WGS84).</summary>
+    public Point? Location { get; private set; }
+
     /// <summary>Признак использования объекта в справочниках.</summary>
     public bool IsActive { get; private set; }
 
@@ -124,7 +131,8 @@ public sealed class Facility
         int? yearBuilt = null,
         Guid? streetId = null,
         string? locationText = null,
-        Guid? catalogVersionId = null)
+        Guid? catalogVersionId = null,
+        Point? location = null)
     {
         if (lengthMeters is <= 0)
         {
@@ -160,6 +168,7 @@ public sealed class Facility
             streetId,
             Guard.Optional(locationText, nameof(locationText), 500),
             catalogVersionId,
+            location,
             isActive: true,
             updatedAt);
     }

@@ -31,7 +31,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
     public async Task InitializeAsync()
     {
         var services = new ServiceCollection();
-        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite()));
         _provider = services.BuildServiceProvider();
 
         await using var scope = _provider.CreateAsyncScope();
@@ -156,7 +156,7 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
         // Регрессия: писатель зависит от конкретного контекста сервиса, а не от базового DbContext.
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite()));
         services.AddOutbox<DispatchDbContext>(BuildConfiguration(kafka.BootstrapServers));
 
         using var provider = services.BuildServiceProvider();

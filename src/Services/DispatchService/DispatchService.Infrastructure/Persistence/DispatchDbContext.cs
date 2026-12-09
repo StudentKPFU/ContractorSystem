@@ -52,6 +52,9 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     /// <summary>Проекция улиц.</summary>
     public DbSet<StreetProjection> StreetProjections => Set<StreetProjection>();
 
+    /// <summary>Проекция типов организаций.</summary>
+    public DbSet<OrganizationTypeProjection> OrganizationTypeProjections => Set<OrganizationTypeProjection>();
+
     /// <summary>Проекция объектов инфраструктуры.</summary>
     public DbSet<FacilityProjection> FacilityProjections => Set<FacilityProjection>();
 

@@ -97,7 +97,17 @@ public sealed class NsiProjectionSynchronizer(
 
             case NsiCatalogScopes.Organizations:
                 DetachReplaced<OrganizationProjection>();
+                DetachReplaced<OrganizationTypeProjection>();
                 await dbContext.OrganizationProjections.ExecuteDeleteAsync(cancellationToken);
+                await dbContext.OrganizationTypeProjections.ExecuteDeleteAsync(cancellationToken);
+                dbContext.OrganizationTypeProjections.AddRange(snapshot.OrganizationTypes.Select(type => new OrganizationTypeProjection
+                {
+                    Code = type.Code,
+                    Name = type.Name,
+                    CanOwnCoverage = type.CanOwnCoverage,
+                    CanReceiveFromDispatch = type.CanReceiveFromDispatch,
+                    IsActive = type.IsActive,
+                }));
                 dbContext.OrganizationProjections.AddRange(snapshot.Organizations.Select(organization => new OrganizationProjection
                 {
                     Id = organization.Id,
@@ -166,6 +176,11 @@ public sealed class NsiProjectionSynchronizer(
                     Name = facility.Name,
                     StreetId = facility.StreetId,
                     LocationText = facility.LocationText,
+                    Latitude = facility.Latitude,
+                    Longitude = facility.Longitude,
+                    Location = facility.Latitude is { } latitude && facility.Longitude is { } longitude
+                        ? new NetTopologySuite.Geometries.Point(longitude, latitude) { SRID = 4326 }
+                        : null,
                     IsActive = facility.IsActive,
                 }));
 

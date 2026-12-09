@@ -69,6 +69,20 @@
             "registeredAt": {
               "type": "string",
               "format": "date-time"
+            },
+            "assetKindCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "addressText": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 500
             }
           },
           "additionalProperties": false

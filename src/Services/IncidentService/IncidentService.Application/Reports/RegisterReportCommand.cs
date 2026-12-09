@@ -21,4 +21,5 @@ public sealed record RegisterReportCommand(
     string? AddressText,
     double Latitude,
     double Longitude,
-    IReadOnlyList<Guid> AttachmentIds);
+    IReadOnlyList<Guid> AttachmentIds,
+    string? AssetKindCode = null);

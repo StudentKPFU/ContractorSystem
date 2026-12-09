@@ -97,6 +97,17 @@ internal static class ProjectionModelConfiguration
             entity.Property(street => street.IsActive).HasColumnName("is_active").IsRequired();
         });
 
+        modelBuilder.Entity<OrganizationTypeProjection>(entity =>
+        {
+            entity.ToTable("organization_type_projection");
+            entity.HasKey(type => type.Code);
+            entity.Property(type => type.Code).HasColumnName("code").HasMaxLength(64);
+            entity.Property(type => type.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
+            entity.Property(type => type.CanOwnCoverage).HasColumnName("can_own_coverage").IsRequired();
+            entity.Property(type => type.CanReceiveFromDispatch).HasColumnName("can_receive_from_dispatch").IsRequired();
+            entity.Property(type => type.IsActive).HasColumnName("is_active").IsRequired();
+        });
+
         modelBuilder.Entity<FacilityProjection>(entity =>
         {
             entity.ToTable("facility_projection");
@@ -108,11 +119,15 @@ internal static class ProjectionModelConfiguration
             entity.Property(facility => facility.Name).HasColumnName("name").HasMaxLength(300).IsRequired();
             entity.Property(facility => facility.StreetId).HasColumnName("street_id");
             entity.Property(facility => facility.LocationText).HasColumnName("location_text").HasMaxLength(500);
+            entity.Property(facility => facility.Latitude).HasColumnName("latitude");
+            entity.Property(facility => facility.Longitude).HasColumnName("longitude");
+            entity.Property(facility => facility.Location).HasColumnName("location").HasColumnType("geometry (point)");
             entity.Property(facility => facility.IsActive).HasColumnName("is_active").IsRequired();
 
             entity.HasIndex(facility => new { facility.CityCode, facility.IsActive })
                 .HasDatabaseName("ix_facility_projection_city_active");
             entity.HasIndex(facility => facility.StreetId).HasDatabaseName("ix_facility_projection_street");
+            entity.HasIndex(facility => facility.Location).HasDatabaseName("ix_facility_projection_location").HasMethod("gist");
         });
 
         modelBuilder.Entity<FacilityAddressProjection>(entity =>
