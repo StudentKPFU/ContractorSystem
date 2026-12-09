@@ -48,10 +48,12 @@ public sealed class NsiCollection : ICollectionFixture<PostgresFixture>
 }
 
 /// <summary>
-/// Отдельная база для тестов File Storage.
+/// Отдельная база и MinIO для тестов File Storage.
 /// </summary>
 [CollectionDefinition(Name)]
-public sealed class FileStorageCollection : ICollectionFixture<PostgresFixture>
+public sealed class FileStorageCollection :
+    ICollectionFixture<PostgresFixture>,
+    ICollectionFixture<MinioFixture>
 {
     /// <summary>Имя набора.</summary>
     public const string Name = "filestorage";

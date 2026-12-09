@@ -1,9 +1,12 @@
 using Contracts.Messaging;
 using FileStorageService.Api.Security;
 using FileStorageService.Application.Abstractions;
+using FileStorageService.Application.Options;
 using FileStorageService.Application.Storage;
+using FileStorageService.Application.Uploads;
 using FileStorageService.Infrastructure.Persistence;
 using FileStorageService.Infrastructure.Storage;
+using FileStorageService.Infrastructure.Uploads;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -62,6 +65,14 @@ public sealed class Program
         });
 
         builder.Services.AddSingleton<IObjectStorage, MinioObjectStorage>();
+
+        builder.Services.AddOptions<FileStorageOptions>()
+            .Bind(builder.Configuration.GetSection(FileStorageOptions.SectionName))
+            .Validate(options => options.MaxSizeBytes > 0, "FileStorage:MaxSizeBytes должен быть положительным.")
+            .Validate(options => options.AllowedContentTypes.Length > 0, "FileStorage:AllowedContentTypes не должен быть пустым.")
+            .ValidateOnStart();
+
+        builder.Services.AddScoped<ICreateUploadHandler, CreateUploadHandler>();
 
         var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
             ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
