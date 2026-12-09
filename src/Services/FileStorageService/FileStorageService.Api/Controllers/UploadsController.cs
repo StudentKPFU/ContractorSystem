@@ -14,12 +14,14 @@ namespace FileStorageService.Api.Controllers;
 /// в MinIO и затем подтверждает загрузку отдельным запросом.
 /// </remarks>
 /// <param name="handler">Выдача сессии загрузки.</param>
+/// <param name="confirmHandler">Подтверждение загрузки.</param>
 /// <param name="currentUser">Текущий пользователь из JWT.</param>
 [ApiController]
 [Authorize]
 [Route("api/v1/uploads")]
 public sealed class UploadsController(
     ICreateUploadHandler handler,
+    IConfirmUploadHandler confirmHandler,
     ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>
@@ -58,6 +60,67 @@ public sealed class UploadsController(
                 title: "Некорректный запрос загрузки",
                 detail: exception.Message,
                 statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    /// <summary>
+    /// Подтверждает загрузку: проверяет объект в хранилище и переводит сессию во вложение.
+    /// </summary>
+    /// <param name="uploadSessionId">Идентификатор сессии загрузки.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Параметры доступного вложения.</returns>
+    [HttpPost("{uploadSessionId:guid}/confirm")]
+    [ProducesResponseType(typeof(ConfirmUploadResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status410Gone)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Confirm(
+        Guid uploadSessionId,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId == Guid.Empty)
+        {
+            return Problem(
+                title: "Пользователь не определён",
+                detail: "В токене нет идентификатора пользователя: ожидается claim sub или employeeId.",
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            var result = await confirmHandler.HandleAsync(uploadSessionId, cancellationToken);
+
+            return Ok(result);
+        }
+        catch (UploadSessionNotFoundException exception)
+        {
+            return Problem(
+                title: "Сессия загрузки не найдена",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status404NotFound);
+        }
+        catch (UploadSessionExpiredException exception)
+        {
+            return Problem(
+                title: "Срок действия ссылки истёк",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status410Gone);
+        }
+        catch (UploadNotCompletedException exception)
+        {
+            return Problem(
+                title: "Файл не загружен",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (UploadMismatchException exception)
+        {
+            return Problem(
+                title: "Файл не прошёл проверку",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status422UnprocessableEntity);
         }
     }
 }

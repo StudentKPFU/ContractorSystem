@@ -263,8 +263,9 @@ events:
       - notify
   - event: AttachmentUploaded
     topic: attachment.events
-    implemented: false
+    implemented: true
     schemas:
+      - attachment/attachment-uploaded.schema.json
     consumers:
       - audit
       - filestorage

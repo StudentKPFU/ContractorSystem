@@ -18,4 +18,7 @@ public static class EventTypeNames
 
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
+
+    /// <summary>Файл загружен и подтверждён.</summary>
+    public const string AttachmentUploaded = "AttachmentUploaded";
 }

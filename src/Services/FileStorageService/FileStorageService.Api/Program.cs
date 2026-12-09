@@ -73,6 +73,7 @@ public sealed class Program
             .ValidateOnStart();
 
         builder.Services.AddScoped<ICreateUploadHandler, CreateUploadHandler>();
+        builder.Services.AddScoped<IConfirmUploadHandler, ConfirmUploadHandler>();
 
         var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
             ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");

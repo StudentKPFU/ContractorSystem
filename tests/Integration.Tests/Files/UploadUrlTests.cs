@@ -178,13 +178,4 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
                 new CreateUploadCommand("ReportPhoto", "image/jpeg", 1024),
                 CancellationToken.None));
     }
-
-    private sealed class FakeCurrentUser(Guid userId) : ICurrentUser
-    {
-        public Guid UserId { get; } = userId;
-
-        public Guid? OrganizationId => null;
-
-        public IReadOnlyCollection<string> Roles => [];
-    }
 }

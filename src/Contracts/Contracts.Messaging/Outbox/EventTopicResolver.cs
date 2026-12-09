@@ -16,6 +16,7 @@ public sealed class EventTopicResolver : IEventTopicResolver
         [EventTypeNames.IncidentCreated] = Topics.IncidentEvents,
         [EventTypeNames.WorkOrderAssigned] = Topics.WorkOrderEvents,
         [EventTypeNames.CatalogVersionPublished] = Topics.NsiCatalogEvents,
+        [EventTypeNames.AttachmentUploaded] = Topics.AttachmentEvents,
     };
 
     /// <inheritdoc />
