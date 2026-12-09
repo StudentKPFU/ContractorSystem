@@ -21,7 +21,7 @@ namespace Integration.Tests.Files;
 /// </remarks>
 /// <param name="connectionString">Строка подключения к базе File Storage.</param>
 /// <param name="minioEndpoint">Адрес тестового MinIO на хосте.</param>
-internal sealed class UploadsApiFactory(string connectionString, string minioEndpoint)
+internal sealed class FileStorageApiFactory(string connectionString, string minioEndpoint)
     : WebApplicationFactory<FileStorageService.Api.Program>
 {
     /// <inheritdoc />

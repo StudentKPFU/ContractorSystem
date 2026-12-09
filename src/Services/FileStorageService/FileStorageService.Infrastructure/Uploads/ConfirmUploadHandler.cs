@@ -160,7 +160,10 @@ public sealed class ConfirmUploadHandler(
             UploadedAt = attachment.CreatedAt,
         };
 
-        var envelope = EventEnvelope<AttachmentUploadedV1>.Create(payload, Guid.CreateVersion7(), now) with
+        var envelope = EventEnvelope<AttachmentUploadedV1>.Create(
+            payload,
+            CorrelationContext.Current ?? Guid.CreateVersion7(),
+            now) with
         {
             ActorId = attachment.OwnerId,
             ActorRole = currentUser.Roles.FirstOrDefault(),

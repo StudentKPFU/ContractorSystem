@@ -1,8 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Contracts.Events;
+using Contracts.Events.Attachment;
+using FileStorageService.Api.Middleware;
+using FileStorageService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
 using Integration.Tests.Reports;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Integration.Tests.Files;
@@ -13,7 +19,7 @@ namespace Integration.Tests.Files;
 [Collection(FileStorageCollection.Name)]
 public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio) : IAsyncLifetime
 {
-    private UploadsApiFactory _factory = default!;
+    private FileStorageApiFactory _factory = default!;
     private HttpClient _client = default!;
 
     /// <inheritdoc />
@@ -24,7 +30,7 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
             $"filestorage_api_{Guid.NewGuid():N}",
             CancellationToken.None);
 
-        _factory = new UploadsApiFactory(connectionString, minio.Endpoint);
+        _factory = new FileStorageApiFactory(connectionString, minio.Endpoint);
         _client = _factory.CreateClient();
     }
 
@@ -116,6 +122,39 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task ConfirmUpload_CorrelationIdFlowsToEventAndResponse()
+    {
+        var userId = Guid.CreateVersion7();
+        var correlationId = Guid.CreateVersion7();
+        var bytes = SampleBytes(256);
+        var upload = await CreateUploadAsync(userId, "ReportPhoto", "image/jpeg", bytes.Length);
+
+        await PutAsync(upload.UploadUrl, bytes, "image/jpeg");
+
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/uploads/{upload.UploadSessionId}/confirm");
+
+        request.Headers.Add(TestAuthHandler.UserHeader, userId.ToString());
+        request.Headers.Add(CorrelationMiddleware.HeaderName, correlationId.ToString());
+
+        using var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            correlationId.ToString(),
+            response.Headers.GetValues(CorrelationMiddleware.HeaderName).Single());
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<FileStorageDbContext>();
+        var outbox = await dbContext.Outbox.AsNoTracking().SingleAsync();
+
+        var envelope = EventSerializer.Deserialize<EventEnvelope<AttachmentUploadedV1>>(outbox.Payload);
+
+        Assert.Equal(correlationId, envelope.CorrelationId);
     }
 
     private async Task<CreateUploadResponse> CreateUploadAsync(

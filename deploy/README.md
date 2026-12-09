@@ -64,6 +64,10 @@ PostgreSQL на хосте в контейнеры не входит: для в�
 Отдельный init-контейнер создаёт приватный bucket `attachments` (имя задаётся `MINIO_BUCKET`).
 Консоль администратора и API доступны из браузера; учётные данные — `MINIO_ROOT_USER` и `MINIO_ROOT_PASSWORD`.
 
+Браузер загружает и скачивает вложения напрямую из MinIO, поэтому для него настроен CORS:
+`MINIO_API_CORS_ALLOW_ORIGIN` (по умолчанию `*` только для локальной разработки; на стенде задайте
+конкретный origin). Подробнее — [File Storage Service](../src/Services/FileStorageService/README.md).
+
 ## Keycloak и OpenLDAP
 
 При старте Keycloak импортирует realm `contractor` из `keycloak/realm-export.json`:

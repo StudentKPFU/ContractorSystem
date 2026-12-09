@@ -1,9 +1,12 @@
 using Contracts.Messaging;
+using FileStorageService.Api.Middleware;
 using FileStorageService.Api.Security;
 using FileStorageService.Application.Abstractions;
+using FileStorageService.Application.Attachments;
 using FileStorageService.Application.Options;
 using FileStorageService.Application.Storage;
 using FileStorageService.Application.Uploads;
+using FileStorageService.Infrastructure.Attachments;
 using FileStorageService.Infrastructure.Persistence;
 using FileStorageService.Infrastructure.Storage;
 using FileStorageService.Infrastructure.Uploads;
@@ -74,6 +77,7 @@ public sealed class Program
 
         builder.Services.AddScoped<ICreateUploadHandler, CreateUploadHandler>();
         builder.Services.AddScoped<IConfirmUploadHandler, ConfirmUploadHandler>();
+        builder.Services.AddScoped<IAttachmentUrlHandler, GetAttachmentUrlHandler>();
 
         var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
             ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
@@ -120,6 +124,7 @@ public sealed class Program
             }
         }
 
+        app.UseMiddleware<CorrelationMiddleware>();
         app.UseAuthentication();
         app.UseAuthorization();
 
