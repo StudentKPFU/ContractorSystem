@@ -24,6 +24,7 @@ flowchart TB
 
     subgraph DATA[Хранилища]
         PG[(PostgreSQL + PostGIS)]
+        CH[(ClickHouse)]
         MINIO[(MinIO)]
         KFK[(Kafka)]
         RD[(Redis)]
@@ -52,7 +53,7 @@ flowchart TB
     DIS --> PG
     NSI --> PG
     BIL --> PG
-    AUD --> PG
+    AUD --> CH
 
     DIS -->|снимки справочников| NSI
     INC -->|временные ссылки| FS

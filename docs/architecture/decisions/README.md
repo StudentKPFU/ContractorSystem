@@ -42,3 +42,4 @@
 | [017](017-notifications-signalr-email.md) | Уведомления: SignalR и email | Принято |
 | [018](018-single-kafka-broker-mvp.md) | Один брокер Kafka в MVP | Принято |
 | [019](019-unified-outbox-aggregate-contract.md) | Единый контракт Outbox: aggregateType и aggregateId | Принято |
+| [020](020-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |

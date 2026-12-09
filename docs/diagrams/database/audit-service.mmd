@@ -1,130 +1,33 @@
+%% ClickHouse DDL: ../../../deploy/clickhouse/init/001-audit.sql
+%% Engine: MergeTree; PARTITION BY toYYYYMM(ingested_at)
+%% ORDER BY (aggregate_type, aggregate_id, occurred_at, event_id, topic, kafka_partition, kafka_offset)
+%% ClickHouse keys are sorting keys, not unique constraints. Read paths deduplicate logically by event_id.
 erDiagram
-    EVENT_STORE ||--o{ EVENT_INDEX_BY_AGGREGATE : "индекс по сущности"
-    EVENT_STORE ||--o{ EVENT_INDEX_BY_ACTOR : "индекс по актору"
-    EVENT_STORE ||--o{ EVENT_TOMBSTONE : "запросы на удаление"
-    EVENT_STORE ||--o{ CONSUMER_OFFSET : "позиции подтверждения"
-    EVENT_STORE ||--o{ PROJECTION_WORK_ORDER : "источник проекции"
-    AUDIT_EXPORT_JOB ||--o{ AUDIT_EXPORT_PART : "части экспорта"
-
     EVENT_STORE {
-        bigint id PK
-        uuid eventId "идемпотентность публикатора"
+        uuid event_id "логический ключ, без ограничения уникальности"
         string topic
-        int partition
-        bigint kafkaOffset
-        string aggregateType "тип агрегата из AggregateTypes, см. ADR-019"
-        string aggregateId
-        bigint aggregateVersion
-        string eventType "IncidentCreated | WorkOrderAssigned ..."
-        int eventVersion
-        jsonb payload
-        uuid actorId
-        string actorRole
-        uuid tenantId
-        uuid correlationId
-        uuid causationId
-        timestamp occurredAt "бизнес-время события"
-        timestamp ingestedAt "время записи в аудит"
-        string checksum "hash по payload"
+        int kafka_partition
+        bigint kafka_offset
+        string aggregate_type "из таблицы соответствий eventType"
+        string aggregate_id "Kafka key"
+        string event_type
+        int event_version
+        timestamp occurred_at "бизнес-время события"
+        timestamp ingested_at "время записи в ClickHouse"
+        uuid correlation_id
+        uuid causation_id
+        uuid actor_id
+        string actor_role
+        uuid tenant_id
+        string raw_envelope "исходный JSON конверт"
+        string raw_sha256 "SHA-256 исходного конверта"
     }
 
-    EVENT_INDEX_BY_AGGREGATE {
-        string aggregateType
-        string aggregateId
-        bigint eventStoreId FK
-        timestamp occurredAt
-    }
-
-    EVENT_INDEX_BY_ACTOR {
-        uuid actorId
-        uuid tenantId
-        bigint eventStoreId FK
-        timestamp occurredAt
-    }
-
-    EVENT_TOMBSTONE {
-        bigint eventStoreId FK
-        uuid requestedBy
-        string reason
-        string status "Requested | Rejected"
-        timestamp requestedAt
-    }
-
-    CONSUMER_OFFSET {
-        string consumerName PK
+    EVENT_INGEST_FAILURE {
         string topic
-        int partition
-        bigint committedOffset
-        timestamp updatedAt
-    }
-
-    PROJECTION_WORK_ORDER {
-        uuid workOrderId PK
-        uuid contractorId
-        string status
-        uuid primaryIncidentId
-        int incidentCount
-        int slaViolationCount
-        numeric penaltyTotal
-        timestamp assignedAt
-        timestamp resolvedAt
-        timestamp projectedAt
-        bigint lastEventStoreId FK
-    }
-
-    PROJECTION_CONTRACTOR_KPI {
-        uuid contractorId PK
-        string period "YYYY-MM"
-        int assignedCount
-        int acceptedCount
-        int rejectedCount
-        int resolvedOnTime
-        int resolvedLate
-        numeric penaltyTotal
-        timestamp projectedAt
-        bigint lastEventStoreId FK
-    }
-
-    PROJECTION_CITY_DASHBOARD {
-        uuid cityId PK
-        string period "YYYY-MM-DD or YYYY-MM"
-        int newIncidents
-        int openIncidents
-        int closedIncidents
-        int duplicateLinks
-        numeric avgResolutionMinutes
-        numeric p90ResolutionMinutes
-        timestamp projectedAt
-    }
-
-    AUDIT_EXPORT_JOB {
-        uuid id PK
-        string requestedBy
-        string scope "All | Aggregate | Period"
-        timestamp periodFrom
-        timestamp periodTo
-        string format "CSV | JSON"
-        string status "Queued | Running | Done | Failed"
-        uuid objectKey "файл в MinIO"
-        string checksum
-        timestamp createdAt
-        timestamp finishedAt
-    }
-
-    AUDIT_EXPORT_PART {
-        uuid exportJobId FK
-        int partNumber
-        bigint fromEventStoreId
-        bigint toEventStoreId
-        string objectKey
-        string checksum
-        timestamp createdAt
-    }
-
-    AUDIT_RETENTION_POLICY {
-        uuid id PK
-        string topic
-        int retentionDays
-        boolean isWorm "write once read many"
-        timestamp validFrom
+        int kafka_partition
+        bigint kafka_offset
+        string raw_value "исходные байты сообщения"
+        string error_message
+        timestamp ingested_at
     }

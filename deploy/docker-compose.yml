@@ -1,11 +1,11 @@
 # Локальная инфраструктура ContractorSystem (F-03).
 #
-# Поднимает только сервисы-зависимости: базы, Kafka, MinIO и по профилям —
+# Поднимает только сервисы-зависимости: базы, ClickHouse, Kafka, MinIO и по профилям —
 # Keycloak + OpenLDAP, Mailpit, Redis. Сами .NET-сервисы запускаются вручную
 # из IDE и подключаются к контейнерам через localhost.
 #
 # Профили:
-#   core (по умолчанию) — PostgreSQL ×7, Kafka, MinIO. Сквозной скелет и всё основное.
+#   core (по умолчанию) — PostgreSQL ×6, ClickHouse, Kafka, MinIO. Сквозной скелет и всё основное.
 #   auth                — Keycloak + OpenLDAP. Нужен для входа и ролей (S-02, UI-01).
 #   mail                — Mailpit. Нужен для email (U-03).
 #   cache               — Redis. В MVP не используется, зарезервирован.
@@ -111,18 +111,6 @@ services:
       - postgres-filestorage-data:/var/lib/postgresql/data
       - ./postgres/init-filestorage.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
 
-  postgres-audit:
-    <<: *postgres-plain
-    container_name: cs-postgres-audit
-    environment:
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
-      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD}
-    ports:
-      - "${PG_AUDIT_PORT:-5438}:5432"
-    volumes:
-      - postgres-audit-data:/var/lib/postgresql/data
-      - ./postgres/init-audit.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-
   postgres-notify:
     <<: *postgres-plain
     container_name: cs-postgres-notify
@@ -187,6 +175,36 @@ services:
       - ../docs/events/catalog.md:/catalog/catalog.md:ro
       - ./kafka/init/create-topics.sh:/create-topics.sh:ro
     entrypoint: ["/bin/sh", "/create-topics.sh"]
+    networks:
+      - backend
+
+  # ── ClickHouse: журнал событий Audit Service ─────────────────────────────
+
+  clickhouse:
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.8}
+    container_name: cs-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: audit
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-audit_service}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+      - "${CLICKHOUSE_NATIVE_PORT:-9002}:9000"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/init/001-audit.sql:/docker-entrypoint-initdb.d/001-audit.sql:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "${CLICKHOUSE_USER:-audit_service}", "--password", "${CLICKHOUSE_PASSWORD}", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${CLICKHOUSE_MEMORY_LIMIT:-1g}
     networks:
       - backend
 
@@ -450,9 +468,9 @@ volumes:
   postgres-nsi-data:
   postgres-billing-data:
   postgres-filestorage-data:
-  postgres-audit-data:
   postgres-notify-data:
   kafka-data:
   minio-data:
+  clickhouse-data:
   openldap-data:
   openldap-config:
