@@ -14,12 +14,15 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Minio" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Contracts\Contracts.Events\Contracts.Events.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Application\DispatchService.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Infrastructure\DispatchService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\FileStorageService\FileStorageService.Api\FileStorageService.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\FileStorageService\FileStorageService.Infrastructure\FileStorageService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\IncidentService\IncidentService.Api\IncidentService.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\NSIService\NSIService.Infrastructure\NSIService.Infrastructure.csproj" />
   </ItemGroup>
