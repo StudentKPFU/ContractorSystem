@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Contracts.Messaging.Outbox;
 using FileStorageService.Application.Attachments;
@@ -63,7 +62,7 @@ public sealed class AttachmentUrlTests(PostgresFixture postgres, MinioFixture mi
             AccessKey = MinioFixture.AccessKey,
             SecretKey = MinioFixture.SecretKey,
             Bucket = MinioFixture.Bucket,
-            UploadUrlLifetime = UploadLifetime,
+            UploadPolicyLifetime = UploadLifetime,
             ViewUrlLifetime = ViewLifetime,
         };
 
@@ -195,15 +194,11 @@ public sealed class AttachmentUrlTests(PostgresFixture postgres, MinioFixture mi
             new CreateUploadCommand("ReportPhoto", contentType, bytes.Length),
             CancellationToken.None);
 
-        using var httpClient = new HttpClient();
-        using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-
-        using var response = await httpClient.PutAsync(upload.UploadUrl, content);
+        using var response = await UploadFormClient.PostAsync(upload.Upload, bytes, contentType);
 
         Assert.True(
             response.IsSuccessStatusCode,
-            $"PUT по подписанной ссылке вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            $"POST по политике вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
 
         var confirmed = await _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None);
 

@@ -31,5 +31,7 @@ public sealed class UploadSessionConfiguration : IEntityTypeConfiguration<Upload
         builder.HasIndex(session => session.OwnerId).HasDatabaseName("ix_upload_session_owner");
         builder.HasIndex(session => session.Status).HasDatabaseName("ix_upload_session_status");
         builder.HasIndex(session => session.ExpiresAt).HasDatabaseName("ix_upload_session_expires_at");
+        builder.HasIndex(session => new { session.Status, session.ExpiresAt })
+            .HasDatabaseName("ix_upload_session_status_expires_at");
     }
 }

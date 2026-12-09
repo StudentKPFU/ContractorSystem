@@ -246,6 +246,9 @@ namespace FileStorageService.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_upload_session_status");
 
+                    b.HasIndex("Status", "ExpiresAt")
+                        .HasDatabaseName("ix_upload_session_status_expires_at");
+
                     b.ToTable("upload_session", (string)null);
                 });
 #pragma warning restore 612, 618

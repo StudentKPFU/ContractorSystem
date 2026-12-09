@@ -1,4 +1,5 @@
 using FileStorageService.Application.Abstractions;
+using FileStorageService.Application.Attachments;
 using FileStorageService.Application.Options;
 using FileStorageService.Application.Storage;
 using FileStorageService.Application.Uploads;
@@ -6,23 +7,25 @@ using FileStorageService.Domain.Attachments;
 using FileStorageService.Domain.Uploads;
 using FileStorageService.Infrastructure.Persistence;
 using FileStorageService.Infrastructure.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FileStorageService.Infrastructure.Uploads;
 
 /// <summary>
-/// Выдаёт временную ссылку на загрузку: проверяет заявленные параметры, создаёт сессию и
-/// подписывает PUT-запрос к хранилищу.
+/// Выдаёт разрешение на загрузку: проверяет параметры и квоту, создаёт сессию и presigned POST-политику.
 /// </summary>
 /// <remarks>
-/// Байты через сервис не проходят: после выдачи ссылки клиент загружает файл напрямую в MinIO.
-/// Заявленный размер и тип проверяются здесь, фактический — при подтверждении загрузки.
+/// Байты через сервис не проходят: клиент отправляет multipart-форму напрямую в MinIO.
+/// Политика фиксирует ключ, MIME-тип, срок и точный размер — превысить лимит или подменить файл
+/// большего размера нельзя. Квоты применяются только к жителям: сотрудники загружают фото и акты
+/// к отчётам и не ограничены.
 /// </remarks>
 /// <param name="dbContext">Контекст базы File Storage.</param>
 /// <param name="objectStorage">Объектное хранилище.</param>
 /// <param name="currentUser">Текущий пользователь из JWT.</param>
-/// <param name="fileStorageOptions">Правила приёма файлов.</param>
+/// <param name="fileStorageOptions">Правила приёма файлов и квоты.</param>
 /// <param name="minioOptions">Сроки действия ссылок.</param>
 /// <param name="logger">Логгер.</param>
 public sealed class CreateUploadHandler(
@@ -52,10 +55,15 @@ public sealed class CreateUploadHandler(
         var contentType = NormalizeContentType(command.ContentType, options);
         ValidateSize(command.SizeBytes, options.MaxSizeBytes);
 
+        if (!AttachmentAccessPolicy.IsStaff(currentUser))
+        {
+            await EnsureQuotaAsync(ownerId, command.SizeBytes, options, cancellationToken).ConfigureAwait(false);
+        }
+
         var sessionId = Guid.CreateVersion7();
         var objectKey = AttachmentObjectKeys.Create(ownerId, sessionId, contentType);
         var issuedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
-        var lifetime = minioOptions.Value.UploadUrlLifetime;
+        var lifetime = minioOptions.Value.UploadPolicyLifetime;
 
         var session = UploadSession.Create(
             id: sessionId,
@@ -68,9 +76,14 @@ public sealed class CreateUploadHandler(
             issuedAt: issuedAt,
             lifetime: lifetime);
 
-        // Ссылка подписывается до сохранения: если хранилище недоступно, сессия не остаётся
-        // в базе висящей. Сама ссылка без записи в базе бесполезна - подтвердить её нельзя.
-        var uploadUrl = await objectStorage.CreateUploadUrlAsync(objectKey, lifetime, cancellationToken)
+        // Политика подписывается до сохранения: если хранилище недоступно, сессия не остаётся
+        // в базе висящей. Сама форма без записи в базе бесполезна — подтвердить её нельзя.
+        var upload = await objectStorage.CreateUploadTargetAsync(
+                objectKey,
+                contentType,
+                command.SizeBytes,
+                lifetime,
+                cancellationToken)
             .ConfigureAwait(false);
 
         dbContext.UploadSessions.Add(session);
@@ -81,7 +94,37 @@ public sealed class CreateUploadHandler(
             sessionId,
             ownerId);
 
-        return new CreateUploadResult(sessionId, uploadUrl, session.ExpiresAt, options.MaxSizeBytes);
+        return new CreateUploadResult(sessionId, upload, session.ExpiresAt, options.MaxSizeBytes);
+    }
+
+    private async Task EnsureQuotaAsync(
+        Guid ownerId,
+        long requestedBytes,
+        FileStorageOptions options,
+        CancellationToken cancellationToken)
+    {
+        var activeSessions = await dbContext.UploadSessions
+            .CountAsync(
+                session => session.OwnerId == ownerId && session.Status == UploadSessionStatus.Issued,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (activeSessions >= options.MaxActiveUploadSessionsPerUser)
+        {
+            throw new UploadQuotaExceededException(
+                $"У пользователя уже {activeSessions} активных загрузок, максимум {options.MaxActiveUploadSessionsPerUser}.");
+        }
+
+        var storedBytes = await dbContext.Attachments
+            .Where(attachment => attachment.OwnerId == ownerId && attachment.Status == AttachmentStatus.Available)
+            .SumAsync(attachment => (long?)attachment.SizeBytes, cancellationToken)
+            .ConfigureAwait(false) ?? 0;
+
+        if (storedBytes + requestedBytes > options.MaxStoredBytesPerUser)
+        {
+            throw new UploadQuotaExceededException(
+                $"Подтверждённые вложения занимают {storedBytes} байт, лимит {options.MaxStoredBytesPerUser} байт.");
+        }
     }
 
     private static AttachmentKind ParseKind(string kind)

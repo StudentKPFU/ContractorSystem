@@ -25,6 +25,11 @@ public static class AttachmentAccessPolicy
     /// <param name="user">Текущий пользователь.</param>
     /// <returns><c>true</c>, если пользователь владелец или сотрудник.</returns>
     public static bool CanView(Attachment attachment, ICurrentUser user)
-        => attachment.OwnerId == user.UserId
-           || user.Roles.Any(role => StaffRoles.Contains(role, StringComparer.OrdinalIgnoreCase));
+        => attachment.OwnerId == user.UserId || IsStaff(user);
+
+    /// <summary>Является ли пользователь сотрудником подрядной организации или мэрии.</summary>
+    /// <param name="user">Текущий пользователь.</param>
+    /// <returns><c>true</c>, если у пользователя есть staff-роль.</returns>
+    public static bool IsStaff(ICurrentUser user)
+        => user.Roles.Any(role => StaffRoles.Contains(role, StringComparer.OrdinalIgnoreCase));
 }

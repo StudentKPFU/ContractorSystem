@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using FileStorageService.Application.Storage;
 using Microsoft.Extensions.Options;
 using Minio;
+using Minio.DataModel;
 using Minio.DataModel.Args;
 using Minio.Exceptions;
 
@@ -23,19 +24,46 @@ public sealed class MinioObjectStorage(IMinioClient client, IOptions<MinioOption
     private readonly MinioOptions _options = options.Value;
 
     /// <inheritdoc />
-    public async Task<string> CreateUploadUrlAsync(
+    public async Task<UploadTarget> CreateUploadTargetAsync(
         string objectKey,
+        string contentType,
+        long sizeBytes,
         TimeSpan lifetime,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var args = new PresignedPutObjectArgs()
-            .WithBucket(_options.Bucket)
-            .WithObject(CheckObjectKey(objectKey))
-            .WithExpiry(ToExpirySeconds(lifetime));
+        if (string.IsNullOrWhiteSpace(contentType))
+        {
+            throw new ArgumentException("MIME-тип обязателен.", nameof(contentType));
+        }
 
-        return await client.PresignedPutObjectAsync(args).ConfigureAwait(false);
+        if (sizeBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sizeBytes), sizeBytes, "Размер файла должен быть положительным.");
+        }
+
+        if (lifetime <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lifetime), lifetime, "Срок действия политики должен быть положительным.");
+        }
+
+        var policy = new PostPolicy();
+        policy.SetBucket(_options.Bucket);
+        policy.SetKey(CheckObjectKey(objectKey));
+        policy.SetContentType(contentType);
+        policy.SetContentRange(sizeBytes, sizeBytes);
+        policy.SetExpires(DateTime.UtcNow.Add(lifetime));
+
+        var (url, fields) = await client.PresignedPostPolicyAsync(policy).ConfigureAwait(false);
+
+        var formFields = new Dictionary<string, string>(fields, StringComparer.Ordinal)
+        {
+            // Политика содержит условие на Content-Type, но SDK не добавляет его в поля формы.
+            ["Content-Type"] = contentType,
+        };
+
+        return new UploadTarget(url, formFields);
     }
 
     /// <inheritdoc />

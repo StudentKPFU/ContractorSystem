@@ -9,12 +9,21 @@ namespace FileStorageService.Application.Storage;
 /// </remarks>
 public interface IObjectStorage
 {
-    /// <summary>Создаёт временную ссылку на загрузку объекта методом PUT.</summary>
+    /// <summary>
+    /// Создаёт presigned POST-политику на загрузку объекта.
+    /// </summary>
     /// <param name="objectKey">Ключ объекта.</param>
-    /// <param name="lifetime">Срок действия ссылки.</param>
+    /// <param name="contentType">MIME-тип, который должна подтвердить политика.</param>
+    /// <param name="sizeBytes">Точный размер файла; политика разрешит только его.</param>
+    /// <param name="lifetime">Срок действия политики.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Подписанный URL.</returns>
-    Task<string> CreateUploadUrlAsync(string objectKey, TimeSpan lifetime, CancellationToken cancellationToken);
+    /// <returns>Адрес формы и поля с подписью.</returns>
+    Task<UploadTarget> CreateUploadTargetAsync(
+        string objectKey,
+        string contentType,
+        long sizeBytes,
+        TimeSpan lifetime,
+        CancellationToken cancellationToken);
 
     /// <summary>Создаёт временную ссылку на чтение объекта методом GET.</summary>
     /// <param name="objectKey">Ключ объекта.</param>

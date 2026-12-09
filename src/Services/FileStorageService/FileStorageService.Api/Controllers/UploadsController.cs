@@ -34,6 +34,7 @@ public sealed class UploadsController(
     [ProducesResponseType(typeof(CreateUploadResult), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
         [FromBody] CreateUploadRequest request,
         CancellationToken cancellationToken)
@@ -60,6 +61,13 @@ public sealed class UploadsController(
                 title: "Некорректный запрос загрузки",
                 detail: exception.Message,
                 statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (UploadQuotaExceededException exception)
+        {
+            return Problem(
+                title: "Превышена квота загрузок",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status409Conflict);
         }
     }
 

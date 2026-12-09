@@ -24,7 +24,7 @@ public sealed class MinioOptions
     public bool UseSsl { get; set; }
 
     /// <summary>Срок действия ссылки на загрузку.</summary>
-    public TimeSpan UploadUrlLifetime { get; set; } = TimeSpan.FromMinutes(15);
+    public TimeSpan UploadPolicyLifetime { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>Срок действия ссылки на просмотр.</summary>
     public TimeSpan ViewUrlLifetime { get; set; } = TimeSpan.FromMinutes(5);

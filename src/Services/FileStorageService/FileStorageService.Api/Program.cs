@@ -52,7 +52,7 @@ public sealed class Program
             .Validate(options => !string.IsNullOrWhiteSpace(options.AccessKey), "Не задан Minio:AccessKey.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.SecretKey), "Не задан Minio:SecretKey.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.Bucket), "Не задан Minio:Bucket.")
-            .Validate(options => options.UploadUrlLifetime > TimeSpan.Zero, "Minio:UploadUrlLifetime должен быть положительным.")
+            .Validate(options => options.UploadPolicyLifetime > TimeSpan.Zero, "Minio:UploadPolicyLifetime должен быть положительным.")
             .Validate(options => options.ViewUrlLifetime > TimeSpan.Zero, "Minio:ViewUrlLifetime должен быть положительным.")
             .ValidateOnStart();
 
@@ -73,11 +73,18 @@ public sealed class Program
             .Bind(builder.Configuration.GetSection(FileStorageOptions.SectionName))
             .Validate(options => options.MaxSizeBytes > 0, "FileStorage:MaxSizeBytes должен быть положительным.")
             .Validate(options => options.AllowedContentTypes.Length > 0, "FileStorage:AllowedContentTypes не должен быть пустым.")
+            .Validate(options => options.MaxActiveUploadSessionsPerUser > 0, "FileStorage:MaxActiveUploadSessionsPerUser должен быть положительным.")
+            .Validate(options => options.MaxStoredBytesPerUser > 0, "FileStorage:MaxStoredBytesPerUser должен быть положительным.")
+            .Validate(options => options.CleanupInterval > TimeSpan.Zero, "FileStorage:CleanupInterval должен быть положительным.")
+            .Validate(options => options.CleanupGracePeriod >= TimeSpan.Zero, "FileStorage:CleanupGracePeriod не может быть отрицательным.")
+            .Validate(options => options.CleanupBatchSize > 0, "FileStorage:CleanupBatchSize должен быть положительным.")
             .ValidateOnStart();
 
         builder.Services.AddScoped<ICreateUploadHandler, CreateUploadHandler>();
         builder.Services.AddScoped<IConfirmUploadHandler, ConfirmUploadHandler>();
         builder.Services.AddScoped<IAttachmentUrlHandler, GetAttachmentUrlHandler>();
+        builder.Services.AddScoped<CleanupExpiredUploadsHandler>();
+        builder.Services.AddHostedService<ExpiredUploadCleanupService>();
 
         var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
             ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");

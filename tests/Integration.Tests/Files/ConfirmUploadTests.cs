@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Contracts.Events;
 using Contracts.Events.Attachment;
@@ -15,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Minio;
+using Minio.DataModel.Args;
 using Xunit;
 
 namespace Integration.Tests.Files;
@@ -31,6 +31,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
 
     private FileStorageDbContext _dbContext = default!;
     private MinioObjectStorage _objectStorage = default!;
+    private IMinioClient _minioClient = default!;
     private CreateUploadHandler _createHandler = default!;
     private ConfirmUploadHandler _confirmHandler = default!;
     private MinioOptions _minioOptions = default!;
@@ -50,7 +51,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
 
         await _dbContext.Database.MigrateAsync();
 
-        var minioClient = new MinioClient()
+        _minioClient = new MinioClient()
             .WithEndpoint(minio.Endpoint)
             .WithCredentials(MinioFixture.AccessKey, MinioFixture.SecretKey)
             .WithSSL(false)
@@ -62,7 +63,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
             AccessKey = MinioFixture.AccessKey,
             SecretKey = MinioFixture.SecretKey,
             Bucket = MinioFixture.Bucket,
-            UploadUrlLifetime = UploadLifetime,
+            UploadPolicyLifetime = UploadLifetime,
             ViewUrlLifetime = TimeSpan.FromMinutes(5),
         };
 
@@ -70,7 +71,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
         var fileStorageOptions = Options.Create(new FileStorageOptions());
         var user = new FakeCurrentUser(_ownerId);
 
-        _objectStorage = new MinioObjectStorage(minioClient, minioOptions);
+        _objectStorage = new MinioObjectStorage(_minioClient, minioOptions);
 
         _createHandler = new CreateUploadHandler(
             _dbContext,
@@ -99,7 +100,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
         var bytes = SampleBytes(1024);
         var upload = await CreateUploadAsync(bytes.Length, "image/jpeg");
 
-        await PutAsync(upload.UploadUrl, bytes, "image/jpeg");
+        await PostFormAsync(upload.Upload, bytes, "image/jpeg");
 
         var result = await _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None);
 
@@ -149,7 +150,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
     {
         var bytes = SampleBytes(512);
         var upload = await CreateUploadAsync(bytes.Length, "image/png");
-        await PutAsync(upload.UploadUrl, bytes, "image/png");
+        await PostFormAsync(upload.Upload, bytes, "image/png");
 
         var first = await _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None);
         var second = await _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None);
@@ -181,16 +182,22 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
     {
         var bytes = SampleBytes(1024);
         var upload = await CreateUploadAsync(2048, "image/jpeg");
-        await PutAsync(upload.UploadUrl, bytes, "image/jpeg");
-
-        await Assert.ThrowsAsync<UploadMismatchException>(
-            () => _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None));
 
         var session = await _dbContext.UploadSessions
             .AsNoTracking()
             .SingleAsync(item => item.Id == upload.UploadSessionId);
 
-        Assert.Null(await _objectStorage.StatAsync(session.ObjectKey, CancellationToken.None));
+        // Обходим политику напрямую через хранилище: проверяем вторую линию защиты confirm.
+        await PutDirectAsync(session.ObjectKey, bytes, "image/jpeg");
+
+        await Assert.ThrowsAsync<UploadMismatchException>(
+            () => _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None));
+
+        var storedSession = await _dbContext.UploadSessions
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == upload.UploadSessionId);
+
+        Assert.Null(await _objectStorage.StatAsync(storedSession.ObjectKey, CancellationToken.None));
         Assert.Equal(0, await _dbContext.Attachments.CountAsync());
     }
 
@@ -199,16 +206,22 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
     {
         var bytes = SampleBytes(1024);
         var upload = await CreateUploadAsync(bytes.Length, "image/png");
-        await PutAsync(upload.UploadUrl, bytes, "text/plain");
-
-        await Assert.ThrowsAsync<UploadMismatchException>(
-            () => _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None));
 
         var session = await _dbContext.UploadSessions
             .AsNoTracking()
             .SingleAsync(item => item.Id == upload.UploadSessionId);
 
-        Assert.Null(await _objectStorage.StatAsync(session.ObjectKey, CancellationToken.None));
+        // Прямая запись в обход политики: confirm должен отклонить неверный MIME-тип.
+        await PutDirectAsync(session.ObjectKey, bytes, "text/plain");
+
+        await Assert.ThrowsAsync<UploadMismatchException>(
+            () => _confirmHandler.HandleAsync(upload.UploadSessionId, CancellationToken.None));
+
+        var storedSession = await _dbContext.UploadSessions
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == upload.UploadSessionId);
+
+        Assert.Null(await _objectStorage.StatAsync(storedSession.ObjectKey, CancellationToken.None));
         Assert.Equal(0, await _dbContext.Attachments.CountAsync());
     }
 
@@ -266,7 +279,7 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
             AccessKey = _minioOptions.AccessKey,
             SecretKey = _minioOptions.SecretKey,
             Bucket = _minioOptions.Bucket,
-            UploadUrlLifetime = lifetime,
+            UploadPolicyLifetime = lifetime,
             ViewUrlLifetime = _minioOptions.ViewUrlLifetime,
         });
 
@@ -283,17 +296,28 @@ public sealed class ConfirmUploadTests(PostgresFixture postgres, MinioFixture mi
             CancellationToken.None);
     }
 
-    private static async Task PutAsync(string url, byte[] bytes, string contentType)
+    private static async Task PostFormAsync(
+        FileStorageService.Application.Storage.UploadTarget target,
+        byte[] bytes,
+        string contentType)
     {
-        using var httpClient = new HttpClient();
-        using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-
-        using var response = await httpClient.PutAsync(url, content);
+        using var response = await UploadFormClient.PostAsync(target, bytes, contentType);
 
         Assert.True(
             response.IsSuccessStatusCode,
-            $"PUT по подписанной ссылке вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            $"POST по политике вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    private async Task PutDirectAsync(string objectKey, byte[] bytes, string contentType)
+    {
+        using var stream = new MemoryStream(bytes);
+
+        await _minioClient.PutObjectAsync(new PutObjectArgs()
+            .WithBucket(MinioFixture.Bucket)
+            .WithObject(objectKey)
+            .WithStreamData(stream)
+            .WithObjectSize(bytes.Length)
+            .WithContentType(contentType));
     }
 
     private static byte[] SampleBytes(int sizeBytes)

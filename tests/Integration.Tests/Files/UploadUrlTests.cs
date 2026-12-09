@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using FileStorageService.Application.Abstractions;
 using FileStorageService.Application.Options;
 using FileStorageService.Application.Uploads;
@@ -16,12 +15,8 @@ using Xunit;
 namespace Integration.Tests.Files;
 
 /// <summary>
-/// A-01: выдача временной ссылки на загрузку и реальная загрузка в MinIO.
+/// A-01: выдача presigned POST-политики с точным размером и реальная загрузка в MinIO.
 /// </summary>
-/// <remarks>
-/// Проверяется весь путь: сессия сохраняется, подписанный URL принимает PUT, объект появляется
-/// в бакете с заявленным размером и типом.
-/// </remarks>
 [Collection(FileStorageCollection.Name)]
 public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio) : IAsyncLifetime
 {
@@ -60,7 +55,7 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
             AccessKey = MinioFixture.AccessKey,
             SecretKey = MinioFixture.SecretKey,
             Bucket = MinioFixture.Bucket,
-            UploadUrlLifetime = UploadLifetime,
+            UploadPolicyLifetime = UploadLifetime,
             ViewUrlLifetime = TimeSpan.FromMinutes(5),
         });
 
@@ -79,7 +74,7 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
     public async Task DisposeAsync() => await _dbContext.DisposeAsync();
 
     [Fact]
-    public async Task CreateUpload_ReturnsUrlAndPersistsSession()
+    public async Task CreateUpload_ReturnsPostPolicyAndPersistsSession()
     {
         var result = await _handler.HandleAsync(
             new CreateUploadCommand("ReportPhoto", "image/jpeg", 1024),
@@ -88,6 +83,14 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
         Assert.NotEqual(Guid.Empty, result.UploadSessionId);
         Assert.Equal(10 * 1024 * 1024, result.MaxSizeBytes);
         Assert.True(result.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(14));
+
+        Assert.NotNull(result.Upload.Url);
+        Assert.True(
+            result.Upload.Fields.Keys.Any(name => name.Equals("policy", StringComparison.OrdinalIgnoreCase)),
+            "В форме нет поля policy.");
+        Assert.True(
+            result.Upload.Fields.Keys.Any(name => name.Equals("x-amz-signature", StringComparison.OrdinalIgnoreCase)),
+            "В форме нет подписи x-amz-signature.");
 
         var session = await _dbContext.UploadSessions
             .AsNoTracking()
@@ -104,31 +107,69 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
     }
 
     [Fact]
-    public async Task PresignedUrl_AcceptsPutAndObjectAppearsInBucket()
+    public async Task PostPolicy_AcceptsExactSizeAndObjectAppearsInBucket()
     {
+        var bytes = SampleBytes(2048);
         var result = await _handler.HandleAsync(
-            new CreateUploadCommand("ReportPhoto", "image/png", 2048),
+            new CreateUploadCommand("ReportPhoto", "image/png", bytes.Length),
             CancellationToken.None);
 
         var session = await _dbContext.UploadSessions
             .AsNoTracking()
             .SingleAsync(item => item.Id == result.UploadSessionId);
 
-        using var httpClient = new HttpClient();
-        using var content = new ByteArrayContent(new byte[2048]);
-        content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-
-        using var response = await httpClient.PutAsync(result.UploadUrl, content);
+        using var response = await UploadFormClient.PostAsync(result.Upload, bytes, "image/png");
 
         Assert.True(
             response.IsSuccessStatusCode,
-            $"PUT по подписанной ссылке вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+            $"POST по политике вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
 
         var stored = await _objectStorage.StatAsync(session.ObjectKey, CancellationToken.None);
 
         Assert.NotNull(stored);
         Assert.Equal(2048, stored.SizeBytes);
         Assert.Equal("image/png", stored.ContentType);
+    }
+
+    [Fact]
+    public async Task PostPolicy_WithOversizedFile_IsRejected()
+    {
+        var result = await _handler.HandleAsync(
+            new CreateUploadCommand("ReportPhoto", "image/jpeg", 1024),
+            CancellationToken.None);
+
+        var session = await _dbContext.UploadSessions
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == result.UploadSessionId);
+
+        using var response = await UploadFormClient.PostAsync(result.Upload, SampleBytes(2048), "image/jpeg");
+
+        Assert.False(response.IsSuccessStatusCode, "Политика не должна принимать файл больше заявленного.");
+        Assert.Null(await _objectStorage.StatAsync(session.ObjectKey, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PostPolicy_WithWrongContentType_IsRejected()
+    {
+        var result = await _handler.HandleAsync(
+            new CreateUploadCommand("ReportPhoto", "image/png", 1024),
+            CancellationToken.None);
+
+        var session = await _dbContext.UploadSessions
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == result.UploadSessionId);
+
+        using var response = await UploadFormClient.PostAsync(
+            result.Upload,
+            SampleBytes(1024),
+            "text/plain",
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Type"] = "text/plain",
+            });
+
+        Assert.False(response.IsSuccessStatusCode, "Политика не должна принимать другой Content-Type.");
+        Assert.Null(await _objectStorage.StatAsync(session.ObjectKey, CancellationToken.None));
     }
 
     [Theory]
@@ -170,7 +211,7 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
             _objectStorage,
             new FakeCurrentUser(Guid.Empty),
             Options.Create(new FileStorageOptions()),
-            Options.Create(new MinioOptions { UploadUrlLifetime = UploadLifetime }),
+            Options.Create(new MinioOptions { UploadPolicyLifetime = UploadLifetime }),
             NullLogger<CreateUploadHandler>.Instance);
 
         await Assert.ThrowsAsync<InvalidUploadRequestException>(
@@ -178,4 +219,7 @@ public sealed class UploadUrlTests(PostgresFixture postgres, MinioFixture minio)
                 new CreateUploadCommand("ReportPhoto", "image/jpeg", 1024),
                 CancellationToken.None));
     }
+
+    private static byte[] SampleBytes(int sizeBytes)
+        => [.. Enumerable.Range(0, sizeBytes).Select(index => (byte)(index % 251))];
 }

@@ -21,7 +21,11 @@ namespace Integration.Tests.Files;
 /// </remarks>
 /// <param name="connectionString">Строка подключения к базе File Storage.</param>
 /// <param name="minioEndpoint">Адрес тестового MinIO на хосте.</param>
-internal sealed class FileStorageApiFactory(string connectionString, string minioEndpoint)
+/// <param name="overrides">Дополнительные настройки для конкретного теста.</param>
+internal sealed class FileStorageApiFactory(
+    string connectionString,
+    string minioEndpoint,
+    IReadOnlyDictionary<string, string?>? overrides = null)
     : WebApplicationFactory<FileStorageService.Api.Program>
 {
     /// <inheritdoc />
@@ -31,25 +35,37 @@ internal sealed class FileStorageApiFactory(string connectionString, string mini
 
         builder.UseEnvironment("Testing");
 
-        builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:FilestorageDb"] = connectionString,
-                ["Database:AutoMigrate"] = "true",
-                ["Minio:Endpoint"] = minioEndpoint,
-                ["Minio:AccessKey"] = MinioFixture.AccessKey,
-                ["Minio:SecretKey"] = MinioFixture.SecretKey,
-                ["Minio:Bucket"] = MinioFixture.Bucket,
-                ["Minio:UseSsl"] = "false",
-                ["Minio:UploadUrlLifetime"] = "00:15:00",
-                ["Minio:ViewUrlLifetime"] = "00:05:00",
-                ["FileStorage:MaxSizeBytes"] = "10485760",
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:FilestorageDb"] = connectionString,
+            ["Database:AutoMigrate"] = "true",
+            ["Minio:Endpoint"] = minioEndpoint,
+            ["Minio:AccessKey"] = MinioFixture.AccessKey,
+            ["Minio:SecretKey"] = MinioFixture.SecretKey,
+            ["Minio:Bucket"] = MinioFixture.Bucket,
+            ["Minio:UseSsl"] = "false",
+            ["Minio:UploadPolicyLifetime"] = "00:15:00",
+            ["Minio:ViewUrlLifetime"] = "00:05:00",
+            ["FileStorage:MaxSizeBytes"] = "10485760",
+            ["FileStorage:MaxActiveUploadSessionsPerUser"] = "10",
+            ["FileStorage:MaxStoredBytesPerUser"] = "104857600",
 
-                // Настоящий JwtBearer в тестах не используется, но адрес нужен на старте.
-                ["Keycloak:Authority"] = "http://localhost:1/realms/test",
-                ["Keycloak:Audience"] = "contractor-api",
-                ["Kafka:BootstrapServers"] = "localhost:1",
-            }));
+            // Настоящий JwtBearer в тестах не используется, но адрес нужен на старте.
+            ["Keycloak:Authority"] = "http://localhost:1/realms/test",
+            ["Keycloak:Audience"] = "contractor-api",
+            ["Kafka:BootstrapServers"] = "localhost:1",
+        };
+
+        if (overrides is not null)
+        {
+            foreach (var (key, value) in overrides)
+            {
+                settings[key] = value;
+            }
+        }
+
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(settings));
 
         builder.ConfigureTestServices(services =>
         {
@@ -57,7 +73,7 @@ internal sealed class FileStorageApiFactory(string connectionString, string mini
                 .AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
-            // Публикатор Outbox в A-01 не участвует: Kafka в тесте не поднята.
+            // Публикатор Outbox и очистка в тестах не участвуют: Kafka и фоновая чистка не нужны.
             services.RemoveAll<IHostedService>();
         });
     }

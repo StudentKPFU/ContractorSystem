@@ -1,6 +1,6 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using FileStorageService.Application.Storage;
 using Integration.Tests.Fixtures;
 using Integration.Tests.Reports;
 using Xunit;
@@ -138,15 +138,12 @@ public sealed class AttachmentsApiTests(PostgresFixture postgres, MinioFixture m
 
         Assert.NotNull(upload);
 
-        using var putClient = new HttpClient();
-        using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-
-        using var putResponse = await putClient.PutAsync(upload.UploadUrl, content);
+        var target = new UploadTarget(new Uri(upload.Upload.Url), upload.Upload.Fields);
+        using var postResponse = await UploadFormClient.PostAsync(target, bytes, contentType);
 
         Assert.True(
-            putResponse.IsSuccessStatusCode,
-            $"PUT по подписанной ссылке вернул {(int)putResponse.StatusCode}: {await putResponse.Content.ReadAsStringAsync()}");
+            postResponse.IsSuccessStatusCode,
+            $"POST по политике вернул {(int)postResponse.StatusCode}: {await postResponse.Content.ReadAsStringAsync()}");
 
         var confirmRequest = new HttpRequestMessage(
             HttpMethod.Post,
@@ -168,9 +165,11 @@ public sealed class AttachmentsApiTests(PostgresFixture postgres, MinioFixture m
     private static byte[] SampleBytes(int sizeBytes)
         => [.. Enumerable.Range(0, sizeBytes).Select(index => (byte)(index % 251))];
 
+    private sealed record UploadTargetResponse(string Url, Dictionary<string, string> Fields);
+
     private sealed record CreateUploadResponse(
         Guid UploadSessionId,
-        string UploadUrl,
+        UploadTargetResponse Upload,
         DateTimeOffset ExpiresAt,
         long MaxSizeBytes);
 

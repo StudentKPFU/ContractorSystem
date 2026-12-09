@@ -1,9 +1,9 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Contracts.Events;
 using Contracts.Events.Attachment;
 using FileStorageService.Api.Middleware;
+using FileStorageService.Application.Storage;
 using FileStorageService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
 using Integration.Tests.Reports;
@@ -14,7 +14,7 @@ using Xunit;
 namespace Integration.Tests.Files;
 
 /// <summary>
-/// HTTP-сценарии File Storage: выдача ссылки (A-01) и подтверждение загрузки (A-02).
+/// HTTP-сценарии File Storage: выдача POST-политики (A-01), подтверждение (A-02), квоты.
 /// </summary>
 [Collection(FileStorageCollection.Name)]
 public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio) : IAsyncLifetime
@@ -42,7 +42,7 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
     }
 
     [Fact]
-    public async Task CreateUpload_ReturnsCreatedWithPresignedUrl()
+    public async Task CreateUpload_ReturnsPostPolicy()
     {
         using var request = CreateRequest("ReportPhoto", "image/jpeg", 1024, authenticated: true);
 
@@ -54,7 +54,13 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
 
         Assert.NotNull(body);
         Assert.NotEqual(Guid.Empty, body.UploadSessionId);
-        Assert.False(string.IsNullOrWhiteSpace(body.UploadUrl));
+        Assert.False(string.IsNullOrWhiteSpace(body.Upload.Url));
+        Assert.True(
+            body.Upload.Fields.Keys.Any(name => name.Equals("policy", StringComparison.OrdinalIgnoreCase)),
+            "В ответе нет поля policy.");
+        Assert.True(
+            body.Upload.Fields.Keys.Any(name => name.Equals("x-amz-signature", StringComparison.OrdinalIgnoreCase)),
+            "В ответе нет подписи x-amz-signature.");
         Assert.Equal(10 * 1024 * 1024, body.MaxSizeBytes);
         Assert.True(body.ExpiresAt > DateTimeOffset.UtcNow);
     }
@@ -81,15 +87,15 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
     }
 
     [Fact]
-    public async Task ConfirmUpload_AfterPut_ReturnsAvailableAndIsIdempotent()
+    public async Task ConfirmUpload_AfterPost_ReturnsAvailableAndIsIdempotent()
     {
         var userId = Guid.CreateVersion7();
         var bytes = SampleBytes(1024);
-        var upload = await CreateUploadAsync(userId, "ReportPhoto", "image/jpeg", bytes.Length);
+        var upload = await CreateUploadAsync(_client, userId, "ReportPhoto", "image/jpeg", bytes.Length);
 
-        await PutAsync(upload.UploadUrl, bytes, "image/jpeg");
+        await PostFormAsync(upload.Upload, bytes, "image/jpeg");
 
-        using var first = await ConfirmAsync(userId, upload.UploadSessionId);
+        using var first = await ConfirmAsync(_client, userId, upload.UploadSessionId);
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
 
@@ -102,7 +108,7 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
         Assert.Equal(1024, body.SizeBytes);
         Assert.False(string.IsNullOrWhiteSpace(body.ChecksumSha256));
 
-        using var second = await ConfirmAsync(userId, upload.UploadSessionId);
+        using var second = await ConfirmAsync(_client, userId, upload.UploadSessionId);
 
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
 
@@ -116,9 +122,9 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
     public async Task ConfirmUpload_WithoutObject_ReturnsConflict()
     {
         var userId = Guid.CreateVersion7();
-        var upload = await CreateUploadAsync(userId, "ReportPhoto", "image/jpeg", 1024);
+        var upload = await CreateUploadAsync(_client, userId, "ReportPhoto", "image/jpeg", 1024);
 
-        using var response = await ConfirmAsync(userId, upload.UploadSessionId);
+        using var response = await ConfirmAsync(_client, userId, upload.UploadSessionId);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -130,9 +136,9 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
         var userId = Guid.CreateVersion7();
         var correlationId = Guid.CreateVersion7();
         var bytes = SampleBytes(256);
-        var upload = await CreateUploadAsync(userId, "ReportPhoto", "image/jpeg", bytes.Length);
+        var upload = await CreateUploadAsync(_client, userId, "ReportPhoto", "image/jpeg", bytes.Length);
 
-        await PutAsync(upload.UploadUrl, bytes, "image/jpeg");
+        await PostFormAsync(upload.Upload, bytes, "image/jpeg");
 
         var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -157,15 +163,63 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
         Assert.Equal(correlationId, envelope.CorrelationId);
     }
 
-    private async Task<CreateUploadResponse> CreateUploadAsync(
+    [Fact]
+    public async Task CreateUpload_WhenActiveSessionQuotaExceeded_ReturnsConflict()
+    {
+        var userId = Guid.CreateVersion7();
+        using var factory = await CreateFactoryAsync(new Dictionary<string, string?>
+        {
+            ["FileStorage:MaxActiveUploadSessionsPerUser"] = "1",
+        });
+        using var client = factory.CreateClient();
+
+        var first = await CreateUploadAsync(client, userId, "ReportPhoto", "image/jpeg", 1024);
+        Assert.NotEqual(Guid.Empty, first.UploadSessionId);
+
+        using var second = CreateRequest("ReportPhoto", "image/jpeg", 1024, authenticated: true, userId);
+        using var response = await client.SendAsync(second);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task CreateUpload_StaffIsExemptFromQuota()
+    {
+        var userId = Guid.CreateVersion7();
+        using var factory = await CreateFactoryAsync(new Dictionary<string, string?>
+        {
+            ["FileStorage:MaxActiveUploadSessionsPerUser"] = "1",
+        });
+        using var client = factory.CreateClient();
+
+        var first = await CreateUploadAsync(client, userId, "ReportPhoto", "image/jpeg", 1024, roles: "Dispatcher");
+        var second = await CreateUploadAsync(client, userId, "ReportPhoto", "image/jpeg", 1024, roles: "Dispatcher");
+
+        Assert.NotEqual(first.UploadSessionId, second.UploadSessionId);
+    }
+
+    private async Task<FileStorageApiFactory> CreateFactoryAsync(IReadOnlyDictionary<string, string?> overrides)
+    {
+        var connectionString = await PostgresDatabase.CreateAsync(
+            postgres.ConnectionString,
+            $"filestorage_quota_{Guid.NewGuid():N}",
+            CancellationToken.None);
+
+        return new FileStorageApiFactory(connectionString, minio.Endpoint, overrides);
+    }
+
+    private static async Task<CreateUploadResponse> CreateUploadAsync(
+        HttpClient client,
         Guid userId,
         string kind,
         string contentType,
-        long sizeBytes)
+        long sizeBytes,
+        string? roles = null)
     {
-        using var request = CreateRequest(kind, contentType, sizeBytes, authenticated: true, userId);
+        using var request = CreateRequest(kind, contentType, sizeBytes, authenticated: true, userId, roles);
 
-        using var response = await _client.SendAsync(request);
+        using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -176,7 +230,24 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
         return body;
     }
 
-    private async Task<HttpResponseMessage> ConfirmAsync(Guid userId, Guid uploadSessionId)
+    private static async Task PostFormAsync(
+        UploadTargetResponse target,
+        byte[] bytes,
+        string contentType)
+    {
+        var uploadTarget = new UploadTarget(new Uri(target.Url), target.Fields);
+
+        using var response = await UploadFormClient.PostAsync(uploadTarget, bytes, contentType);
+
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"POST по политике вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    private static async Task<HttpResponseMessage> ConfirmAsync(
+        HttpClient client,
+        Guid userId,
+        Guid uploadSessionId)
     {
         var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -184,22 +255,7 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
 
         request.Headers.Add(TestAuthHandler.UserHeader, userId.ToString());
 
-        return await _client.SendAsync(request);
-    }
-
-    private static async Task PutAsync(string url, byte[] bytes, string contentType)
-    {
-        // Подписанный URL ведёт в MinIO, а не в тестовый сервер: клиент WebApplicationFactory
-        // перехватывает все запросы, поэтому для прямой загрузки нужен обычный HttpClient.
-        using var httpClient = new HttpClient();
-        using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-
-        using var response = await httpClient.PutAsync(url, content);
-
-        Assert.True(
-            response.IsSuccessStatusCode,
-            $"PUT по подписанной ссылке вернул {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        return await client.SendAsync(request);
     }
 
     private static HttpRequestMessage CreateRequest(
@@ -207,7 +263,8 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
         string contentType,
         long sizeBytes,
         bool authenticated,
-        Guid? userId = null)
+        Guid? userId = null,
+        string? roles = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/uploads")
         {
@@ -221,15 +278,22 @@ public sealed class UploadsApiTests(PostgresFixture postgres, MinioFixture minio
                 (userId ?? Guid.CreateVersion7()).ToString());
         }
 
+        if (roles is not null)
+        {
+            request.Headers.Add(TestAuthHandler.RolesHeader, roles);
+        }
+
         return request;
     }
 
     private static byte[] SampleBytes(int sizeBytes)
         => [.. Enumerable.Range(0, sizeBytes).Select(index => (byte)(index % 251))];
 
+    private sealed record UploadTargetResponse(string Url, Dictionary<string, string> Fields);
+
     private sealed record CreateUploadResponse(
         Guid UploadSessionId,
-        string UploadUrl,
+        UploadTargetResponse Upload,
         DateTimeOffset ExpiresAt,
         long MaxSizeBytes);
 
