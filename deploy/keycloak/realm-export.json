@@ -531,5 +531,20 @@
     "contentSecurityPolicy": "",
     "xContentTypeOptions": "nosniff",
     "xFrameOptions": "SAMEORIGIN"
-  }
+  },
+  "groups": [
+    {
+      "name": "residents",
+      "path": "/residents",
+      "attributes": {},
+      "realmRoles": [
+        "Resident"
+      ],
+      "clientRoles": {},
+      "subGroups": []
+    }
+  ],
+  "defaultGroups": [
+    "/residents"
+  ]
 }

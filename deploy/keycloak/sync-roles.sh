@@ -36,6 +36,8 @@ if [ -z "${TOKEN}" ]; then
 fi
 
 ROLE_JSON=$(curl -s "http://localhost:8080/admin/realms/${REALM}/roles" -H "Authorization: Bearer ${TOKEN}")
+GROUPS_JSON=$(curl -s "http://localhost:8080/admin/realms/${REALM}/groups" -H "Authorization: Bearer ${TOKEN}")
+RESIDENTS_GROUP_ID=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(next((g['id'] for g in d if g.get('name')==sys.argv[2]), ''))" "${GROUPS_JSON}" "residents")
 USERS_JSON=$(curl -s "http://localhost:8080/admin/realms/${REALM}/users?briefRepresentation=false&max=500" \
     -H "Authorization: Bearer ${TOKEN}")
 
@@ -100,6 +102,18 @@ while IFS=$'\t' read -r action user_id username role; do
             -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' \
             -d "[{\"id\":\"${resident_id}\",\"name\":\"Resident\"}]"
         echo "sync-roles: ${username} — роль Resident снята"
+    fi
+
+    # Житель определяется членством в группе residents (она выдаётся по умолчанию при регистрации).
+    # Сотрудник в этой группе оставаться не должен.
+    if [ -n "${RESIDENTS_GROUP_ID}" ] && [ "${role}" != "Resident" ]; then
+        user_groups=$(curl -s "http://localhost:8080/admin/realms/${REALM}/users/${user_id}/groups"             -H "Authorization: Bearer ${TOKEN}")
+        in_group=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print('yes' if any(g.get('id')==sys.argv[2] for g in d) else 'no')" "${user_groups}" "${RESIDENTS_GROUP_ID}")
+
+        if [ "${in_group}" = "yes" ]; then
+            curl -s -o /dev/null -X DELETE "http://localhost:8080/admin/realms/${REALM}/users/${user_id}/groups/${RESIDENTS_GROUP_ID}"                 -H "Authorization: Bearer ${TOKEN}"
+            echo "sync-roles: ${username} — членство в группе residents снято"
+        fi
     fi
 done <<< "${plan}"
 

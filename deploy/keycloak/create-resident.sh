@@ -1,9 +1,10 @@
 #!/bin/bash
 # Создаёт жителя с ролью Resident.
 #
-# Жители не приходят из LDAP: после того как Resident убран из default-roles-contractor,
-# роль выдаётся явно — при регистрации или этим скриптом. Атрибут userRole=Resident
-# нужен, чтобы sync-roles.sh не снимал роль при следующей синхронизации.
+# Жители не приходят из LDAP. Роль Resident даёт группа residents: она входит
+# в defaultGroups, поэтому самозарегистрировавшийся пользователь получает роль сам.
+# Скрипт нужен, чтобы создать жителя заранее (до первого входа) и гарантировать
+# членство в группе и прямую роль — на случай, если группа ещё не создана.
 #
 # Использование: ./deploy/keycloak/create-resident.sh <username> <password> [email]
 
@@ -71,6 +72,18 @@ ROLE_ID=$(curl -s "http://localhost:8080/admin/realms/${REALM}/roles/Resident" \
 HAS_ROLE=$(curl -s "http://localhost:8080/admin/realms/${REALM}/users/${USER_ID}/role-mappings/realm" \
     -H "Authorization: Bearer ${TOKEN}" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin); print("yes" if any(r["name"]=="Resident" for r in d) else "no")')
+
+GROUPS_JSON=$(curl -s "http://localhost:8080/admin/realms/${REALM}/groups"     -H "Authorization: Bearer ${TOKEN}")
+RESIDENTS_GROUP_ID=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(next((g['id'] for g in d if g.get('name')==sys.argv[2]), ''))" "${GROUPS_JSON}" "residents")
+
+if [ -n "${RESIDENTS_GROUP_ID}" ]; then
+    IN_GROUP=$(curl -s "http://localhost:8080/admin/realms/${REALM}/users/${USER_ID}/groups"         -H "Authorization: Bearer ${TOKEN}"         | python3 -c "import json,sys; d=json.load(sys.stdin); print('yes' if any(g.get('id')==sys.argv[1] for g in d) else 'no')" "${RESIDENTS_GROUP_ID}")
+
+    if [ "${IN_GROUP}" = "no" ]; then
+        curl -s -o /dev/null -X PUT "http://localhost:8080/admin/realms/${REALM}/users/${USER_ID}/groups/${RESIDENTS_GROUP_ID}"             -H "Authorization: Bearer ${TOKEN}"
+        echo "create-resident: ${USERNAME} добавлен в группу residents"
+    fi
+fi
 
 if [ "${HAS_ROLE}" = "no" ]; then
     curl -s -o /dev/null -X POST "http://localhost:8080/admin/realms/${REALM}/users/${USER_ID}/role-mappings/realm" \

@@ -76,16 +76,22 @@ PostgreSQL на хосте в контейнеры не входит: для в�
 все realm-роли пользователя, включая служебные (`default-roles-contractor`, `offline_access`,
 `uma_authorization`); политики проверяют конкретные имена.
 
-`Resident` не входит в `default-roles-contractor`: иначе роль получали бы все, включая
-сотрудников. Жителю она выдаётся явно, сотруднику — скриптом синхронизации по LDAP-атрибуту
-`title` (маппер `userRole ← title`):
+`Resident` не входит в `default-roles-contractor` (иначе роль получали бы все), но житель
+определяется **членством в группе `residents`**: она перечислена в `defaultGroups`, поэтому
+самозарегистрировавшийся пользователь сразу получает роль через группу.
+
+Сотрудники из LDAP при импорте тоже попадают в группу — `sync-roles.sh` снимает у них
+членство в `residents` и прямую роль `Resident`, а роль выдаёт по LDAP-атрибуту `title`
+(маппер `userRole ← title`):
 
 ```bash
-./deploy/keycloak/sync-roles.sh                      # сотрудники: role ← userRole (title)
-./deploy/keycloak/create-resident.sh resident-01 'Resident!2026'   # житель + Resident
+./deploy/keycloak/sync-roles.sh                      # сотрудники: role ← userRole (title), группа снимается
+./deploy/keycloak/create-resident.sh resident-01 'Resident!2026'   # житель + группа residents
 ```
 
 Оба скрипта идемпотентны и запускаются с хоста после подъёма профиля `auth`.
+Запускайте `sync-roles.sh` после добавления сотрудников в LDAP: до него новый сотрудник
+формально остаётся в группе жителей.
 Имя и фамилия при создании жителя обязательны: без них Keycloak отвечает
 «Account is not fully set up» на входе.
 
