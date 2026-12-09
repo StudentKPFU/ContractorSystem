@@ -23,7 +23,7 @@ public sealed class DispatchDbContextFactory : IDesignTimeDbContextFactory<Dispa
             ?? "Host=localhost;Port=5434;Database=dispatch_db;Username=dispatch_service;Password=dispatch_service_password";
 
         var options = new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options;
 
         return new DispatchDbContext(options);

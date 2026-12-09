@@ -30,12 +30,14 @@ public sealed class FacilityConfiguration : IEntityTypeConfiguration<Facility>
         builder.Property(facility => facility.StreetId).HasColumnName("street_id");
         builder.Property(facility => facility.LocationText).HasColumnName("location_text").HasMaxLength(500);
         builder.Property(facility => facility.CatalogVersionId).HasColumnName("catalog_version_id");
+        builder.Property(facility => facility.Location).HasColumnName("location").HasColumnType("geometry (point)");
         builder.Property(facility => facility.IsActive).HasColumnName("is_active").IsRequired();
         builder.Property(facility => facility.UpdatedAt).HasColumnName("updated_at").IsRequired();
 
         builder.HasIndex(facility => new { facility.CityId, facility.IsActive }).HasDatabaseName("ix_facility_city_active");
         builder.HasIndex(facility => facility.AssetKindCode).HasDatabaseName("ix_facility_asset_kind");
         builder.HasIndex(facility => facility.StreetId).HasDatabaseName("ix_facility_street");
+        builder.HasIndex(facility => facility.Location).HasDatabaseName("ix_facility_location").HasMethod("gist");
 
         builder
             .HasOne<City>()

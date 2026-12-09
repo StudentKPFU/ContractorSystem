@@ -74,6 +74,10 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
                 {
                     Organizations = new OrganizationBatch { Items = { chunk.Select(Map) } },
                 });
+                await WriteAsync(snapshot.OrganizationTypes, chunk => new SnapshotBatch
+                {
+                    OrganizationTypes = new OrganizationTypeBatch { Items = { chunk.Select(Map) } },
+                });
                 break;
 
             case "Categories":
@@ -152,6 +156,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
     private static int CountRows(CatalogSnapshot snapshot)
         => (snapshot.Cities?.Count ?? 0)
            + (snapshot.Organizations?.Count ?? 0)
+           + (snapshot.OrganizationTypes?.Count ?? 0)
            + (snapshot.Categories?.Count ?? 0)
            + (snapshot.AssetKinds?.Count ?? 0)
            + (snapshot.Streets?.Count ?? 0)
@@ -169,6 +174,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
 
         return Batches(snapshot.Cities?.Count ?? 0, batchSize)
                + Batches(snapshot.Organizations?.Count ?? 0, batchSize)
+               + Batches(snapshot.OrganizationTypes?.Count ?? 0, batchSize)
                + Batches(snapshot.Categories?.Count ?? 0, batchSize)
                + Batches(snapshot.AssetKinds?.Count ?? 0, batchSize)
                + Batches(snapshot.Streets?.Count ?? 0, batchSize)
@@ -198,6 +204,15 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         LegalName = item.LegalName,
         Status = item.Status,
         IsIndependentCrew = item.IsIndependentCrew,
+    };
+
+    private static OrganizationType Map(OrganizationTypeItem item) => new()
+    {
+        Code = item.Code,
+        Name = item.Name,
+        CanOwnCoverage = item.CanOwnCoverage,
+        CanReceiveFromDispatch = item.CanReceiveFromDispatch,
+        IsActive = item.IsActive,
     };
 
     private static Category Map(CategoryItem item) => new()
@@ -231,17 +246,33 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         IsActive = item.IsActive,
     };
 
-    private static Facility Map(FacilityItem item) => new()
+    private static Facility Map(FacilityItem item)
     {
-        Id = item.Id.ToString(),
-        CityCode = item.CityCode,
-        AssetKindCode = item.AssetKindCode,
-        ParentRefId = item.ParentRefId?.ToString() ?? string.Empty,
-        Name = item.Name,
-        StreetId = item.StreetId?.ToString() ?? string.Empty,
-        LocationText = item.LocationText ?? string.Empty,
-        IsActive = item.IsActive,
-    };
+        var facility = new Facility
+        {
+            Id = item.Id.ToString(),
+            CityCode = item.CityCode,
+            AssetKindCode = item.AssetKindCode,
+            ParentRefId = item.ParentRefId?.ToString() ?? string.Empty,
+            Name = item.Name,
+            StreetId = item.StreetId?.ToString() ?? string.Empty,
+            LocationText = item.LocationText ?? string.Empty,
+            IsActive = item.IsActive,
+        };
+
+        // optional-поля proto выставляются присваиванием: так взводится признак наличия.
+        if (item.Latitude is { } latitude)
+        {
+            facility.Latitude = latitude;
+        }
+
+        if (item.Longitude is { } longitude)
+        {
+            facility.Longitude = longitude;
+        }
+
+        return facility;
+    }
 
     private static Address Map(FacilityAddressItem item) => new()
     {

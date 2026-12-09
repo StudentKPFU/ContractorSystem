@@ -72,7 +72,32 @@ PostgreSQL на хосте в контейнеры не входит: для в�
 
 При старте Keycloak импортирует realm `contractor` из `keycloak/realm-export.json`:
 роли `Resident`, `Dispatcher`, `Worker`, `Foreman`, `CityAdmin` и клиенты
-`contractor-portal` (единое приложение по роли) и `contractor-services` (аудитория токенов сервисов).
+`contractor-gateway` (BFF шлюза, Authorization Code), `contractor-api` (audience токенов API)
+и `contractor-services` (служебный клиент).
+
+Роли в токене берутся из **realm-ролей** Keycloak: claim `roles` заполняет realm-role mapper
+клиента `contractor-gateway`, поэтому шлюз и Incident читают одно и то же поле. В claim попадают
+все realm-роли пользователя, включая служебные (`default-roles-contractor`, `offline_access`,
+`uma_authorization`); политики проверяют конкретные имена.
+
+`Resident` не входит в `default-roles-contractor` (иначе роль получали бы все), но житель
+определяется **членством в группе `residents`**: она перечислена в `defaultGroups`, поэтому
+самозарегистрировавшийся пользователь сразу получает роль через группу.
+
+Сотрудники из LDAP при импорте тоже попадают в группу — `sync-roles.sh` снимает у них
+членство в `residents` и прямую роль `Resident`, а роль выдаёт по LDAP-атрибуту `title`
+(маппер `userRole ← title`):
+
+```bash
+./deploy/keycloak/sync-roles.sh                      # сотрудники: role ← userRole (title), группа снимается
+./deploy/keycloak/create-resident.sh resident-01 'Resident!2026'   # житель + группа residents
+```
+
+Оба скрипта идемпотентны и запускаются с хоста после подъёма профиля `auth`.
+Запускайте `sync-roles.sh` после добавления сотрудников в LDAP: до него новый сотрудник
+формально остаётся в группе жителей.
+Имя и фамилия при создании жителя обязательны: без них Keycloak отвечает
+«Account is not fully set up» на входе.
 
 OpenLDAP наполняется тестовыми сотрудниками из `ldap/init/50-users.ldif` разовым
 контейнером `ldap-seed`: он запускается после открытия каталога, загружает записи
@@ -168,6 +193,28 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
   -D 'cn=admin,dc=contractor,dc=local' -w "$LDAP_ADMIN_PASSWORD" \
   -b 'ou=organizations,dc=contractor,dc=local' '(objectClass=organization)' entryUUID o
 ```
+
+## NSI: seed и публикация справочников
+
+`deploy/nsi/seed.py` наполняет NSI демо-данными и проецирует каталог:
+
+- статические справочники: город, типы организаций, категории, виды объектов, улицы, объекты
+  с точкой PostGIS, адреса, ответственность, нормативы SLA;
+- из OpenLDAP по `entryUUID`: организации и сотрудники (сотрудники без `departmentNumber`
+  пропускаются — администрация города не относится к подрядным организациям), плюс бригады;
+- после записи публикует версии всех scope через `POST /api/v1/catalog/{scope}/publish`.
+
+Скрипт идемпотентен: повторный запуск обновляет строки по стабильным ключам и публикует
+новую версию. Публикация идёт от `city-admin-01` через клиент `contractor-cli`
+(direct grants только для локального стенда).
+
+```bash
+./deploy/nsi/seed.py                 # залить данные и опубликовать
+./deploy/nsi/seed.py --no-publish    # только данные
+```
+
+Порядок: `auth`-профиль → `./deploy/keycloak/sync-roles.sh` (нужна роль CityAdmin) →
+запустить NSI → `./deploy/nsi/seed.py`.
 
 ## Kafka
 

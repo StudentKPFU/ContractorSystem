@@ -42,9 +42,13 @@ public sealed record NsiSnapshot(
     IReadOnlyList<NsiTeamMember> TeamMembers,
     IReadOnlyList<NsiSlaRule> SlaRules)
 {
+    /// <summary>Типы организаций.</summary>
+    public IReadOnlyList<NsiOrganizationType> OrganizationTypes { get; init; } = [];
+
     /// <summary>Сколько всего строк в снимке.</summary>
     public int RowCount => Cities.Count
                            + Organizations.Count
+                           + OrganizationTypes.Count
                            + Categories.Count
                            + AssetKinds.Count
                            + Streets.Count
@@ -80,6 +84,19 @@ public sealed record NsiOrganization(
     string LegalName,
     string Status,
     bool IsIndependentCrew);
+
+/// <summary>Тип организации из снимка NSI.</summary>
+/// <param name="Code">Код типа.</param>
+/// <param name="Name">Наименование.</param>
+/// <param name="CanOwnCoverage">Может ли тип владеть зоной обслуживания.</param>
+/// <param name="CanReceiveFromDispatch">Может ли тип получать наряд напрямую.</param>
+/// <param name="IsActive">Признак использования.</param>
+public sealed record NsiOrganizationType(
+    string Code,
+    string Name,
+    bool CanOwnCoverage,
+    bool CanReceiveFromDispatch,
+    bool IsActive);
 
 /// <summary>Категория инцидента из снимка NSI.</summary>
 /// <param name="Code">Код категории.</param>
@@ -140,6 +157,8 @@ public sealed record NsiFacility(
     string Name,
     Guid? StreetId,
     string? LocationText,
+    double? Latitude,
+    double? Longitude,
     bool IsActive);
 
 /// <summary>Адрес объекта из снимка NSI.</summary>

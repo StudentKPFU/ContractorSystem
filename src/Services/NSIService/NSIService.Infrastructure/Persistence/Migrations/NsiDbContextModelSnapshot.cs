@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using NSIService.Infrastructure.Persistence;
+using NetTopologySuite.Geometries;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
@@ -20,6 +21,7 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Contracts.Messaging.Outbox.OutboxMessage", b =>
@@ -177,6 +179,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("length_meters");
 
+                    b.Property<Point>("Location")
+                        .HasColumnType("geometry (point)")
+                        .HasColumnName("location");
+
                     b.Property<string>("LocationText")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -210,6 +216,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_facility_asset_kind");
 
                     b.HasIndex("CatalogVersionId");
+
+                    b.HasIndex("Location")
+                        .HasDatabaseName("ix_facility_location");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gist");
 
                     b.HasIndex("StreetId")
                         .HasDatabaseName("ix_facility_street");

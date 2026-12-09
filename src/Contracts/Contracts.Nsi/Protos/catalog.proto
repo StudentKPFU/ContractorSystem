@@ -59,6 +59,7 @@ message SnapshotBatch {
     TeamBatch teams = 19;
     TeamMemberBatch team_members = 20;
     SlaRuleBatch sla_rules = 21;
+    OrganizationTypeBatch organization_types = 22;
   }
 }
 
@@ -72,6 +73,16 @@ message City {
 }
 
 message OrganizationBatch { repeated Organization items = 1; }
+
+message OrganizationTypeBatch { repeated OrganizationType items = 1; }
+
+message OrganizationType {
+  string code = 1;
+  string name = 2;
+  bool can_own_coverage = 3;
+  bool can_receive_from_dispatch = 4;
+  bool is_active = 5;
+}
 
 message Organization {
   string id = 1;
@@ -128,6 +139,8 @@ message Facility {
   string street_id = 6;
   string location_text = 7;
   bool is_active = 8;
+  optional double latitude = 9;
+  optional double longitude = 10;
 }
 
 message AddressBatch { repeated Address items = 1; }

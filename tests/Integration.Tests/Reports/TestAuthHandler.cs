@@ -13,6 +13,8 @@ namespace Integration.Tests.Reports;
 /// Настоящий JwtBearer требует доступного Keycloak с реалмом, которого в тестах нет.
 /// Обработчик собирает того же пользователя, что пришёл бы из токена: идентификатор
 /// передаётся заголовком <c>X-Test-UserId</c> и попадает в claim <c>sub</c>.
+/// По умолчанию пользователь получает роль <c>Resident</c>; заголовок <c>X-Test-Roles</c>
+/// позволяет явно задать роли (например, сотрудника для проверки прав File Storage).
 /// Проверка подписи токена покрывается отдельно, ручным сценарием на живом стенде.
 /// </remarks>
 internal sealed class TestAuthHandler(
@@ -47,7 +49,11 @@ internal sealed class TestAuthHandler(
 
         var roles = Request.Headers[RolesHeader].ToString();
 
-        if (!string.IsNullOrWhiteSpace(roles))
+        if (string.IsNullOrWhiteSpace(roles))
+        {
+            claims.Add(new Claim("roles", "Resident"));
+        }
+        else
         {
             claims.AddRange(
                 roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

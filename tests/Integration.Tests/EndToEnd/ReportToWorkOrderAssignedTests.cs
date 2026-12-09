@@ -5,7 +5,8 @@ using Contracts.Events.WorkOrder;
 using Contracts.Messaging;
 using Contracts.Messaging.Kafka;
 using DispatchService.Application.Incidents;
-using DispatchService.Application.Options;
+using DispatchService.Application.Routing;
+using DispatchService.Infrastructure.Routing;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -59,15 +60,19 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
             CancellationToken.None);
 
         await using (var dbContext = new DispatchDbContext(
-                         new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb).Options))
+                         new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb, npgsql => npgsql.UseNetTopologySuite()).Options))
         {
             await dbContext.Database.MigrateAsync();
+            await SeedRoutingAsync(dbContext);
         }
 
         await StartDispatchAsync();
 
         _incidentFactory = new IncidentApiFactory(_incidentDb, kafka.BootstrapServers, startBackgroundServices: true);
         _incidentClient = _incidentFactory.CreateClient();
+
+        // Категория проверяется по локальной проекции NSI — в тестах её заполняем вручную.
+        await _incidentFactory.SeedCategoriesAsync();
     }
 
     /// <inheritdoc />
@@ -136,7 +141,7 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
-        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(_dispatchDb));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(_dispatchDb, npgsql => npgsql.UseNetTopologySuite()));
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -148,14 +153,12 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
                 ["KafkaConsumer:PollTimeout"] = "00:00:00.100",
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",
                 ["OutboxPublisher:BatchSize"] = "10",
-                ["Dispatch:StubContractorId"] = StubContractorId.ToString(),
-                ["Dispatch:StubProjectionVersion"] = "1",
             })
             .Build();
 
         services.AddOutbox<DispatchDbContext>(configuration);
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
-        services.Configure<DispatchOptions>(configuration.GetSection(DispatchOptions.SectionName));
+        services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
         services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
@@ -166,6 +169,25 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
         {
             await service.StartAsync(CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Заводит проекции для маршрутизации: объект рядом с координатами обращения и ответственность WATER.
+    /// </summary>
+    private static async Task SeedRoutingAsync(DispatchDbContext dbContext)
+    {
+        var facilityId = Guid.Parse("018f0000-0000-7000-8000-000000000020");
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into organization_type_projection (code, name, can_own_coverage, can_receive_from_dispatch, is_active) values ('ManagementCompany', 'УК', true, true, true) on conflict (code) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into organization_projection (id, code, city_code, organization_type_code, legal_name, status, is_independent_crew) values ({StubContractorId}, 'ald', 'PERM', 'ManagementCompany', 'ООО АЛД', 'Active', false) on conflict (id) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into facility_projection (id, city_code, asset_kind_code, name, latitude, longitude, location, is_active) values ({facilityId}, 'PERM', 'ApartmentBuilding', 'Дом', 55.75, 37.61, ST_SetSRID(ST_MakePoint(37.61, 55.75), 4326), true) on conflict (id) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'WATER', now() - interval '1 hour', {StubContractorId}, 0, null) on conflict do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into projection_state (scope, version, checksum, synced_at, row_count) values ('Facilities', 1, 'test', now(), 1) on conflict (scope) do update set version = 1");
     }
 
     private async Task<WorkOrder> WaitForWorkOrderAsync(Guid incidentId)
@@ -204,5 +226,5 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
     }
 
     private DispatchDbContext CreateDispatchContext()
-        => new(new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb).Options);
+        => new(new DbContextOptionsBuilder<DispatchDbContext>().UseNpgsql(_dispatchDb, npgsql => npgsql.UseNetTopologySuite()).Options);
 }

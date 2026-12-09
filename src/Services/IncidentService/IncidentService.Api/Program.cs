@@ -1,10 +1,15 @@
 using Contracts.Events;
+using Contracts.Events.WorkOrder;
+using Contracts.Nsi.Grpc;
 using Contracts.Messaging;
+using Contracts.Messaging.Kafka;
 using IncidentService.Api.Middleware;
 using IncidentService.Api.Security;
 using IncidentService.Application.Abstractions;
 using IncidentService.Application.Reports;
+using IncidentService.Infrastructure.Catalog;
 using IncidentService.Infrastructure.Persistence;
+using IncidentService.Infrastructure.WorkOrders;
 using IncidentService.Infrastructure.Reports;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -72,6 +77,23 @@ public sealed class Program
 
         builder.Services.AddAuthorization();
         builder.Services.AddScoped<IRegisterReportHandler, RegisterReportHandler>();
+
+        // Локальная проекция категорий NSI: проверка категории при регистрации обращения.
+        builder.Services.AddOptions<NsiCatalogOptions>()
+            .Bind(builder.Configuration.GetSection(NsiCatalogOptions.SectionName))
+            .ValidateOnStart();
+
+        builder.Services.AddSingleton(provider => Grpc.Net.Client.GrpcChannel.ForAddress(
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<NsiCatalogOptions>>().Value.GrpcAddress));
+        builder.Services.AddSingleton(provider => new CatalogService.CatalogServiceClient(
+            provider.GetRequiredService<Grpc.Net.Client.GrpcChannel>()));
+        builder.Services.AddScoped<NsiCatalogClient>();
+        builder.Services.AddScoped<IncidentService.Application.Catalog.ICategoryCatalog, CategoryCatalog>();
+        builder.Services.AddHostedService<CategoryProjectionSyncService>();
+
+        // Статусы наряда приходят событием из Dispatch (ADR-006).
+        builder.Services.AddKafkaConsumer<IncidentDbContext>(builder.Configuration);
+        builder.Services.AddEventHandler<WorkOrderAssignedV1, WorkOrderAssignedHandler>();
 
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();

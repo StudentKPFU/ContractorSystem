@@ -49,6 +49,14 @@ public sealed record IncidentCreatedV1 : IEventContract
     [JsonPropertyName("attachmentIds")]
     public IReadOnlyList<Guid> AttachmentIds { get; init; } = [];
 
+    /// <summary>Вид объекта, выбранный жителем. Необязателен: подсказка маршрутизатору.</summary>
+    [JsonPropertyName("assetKindCode")]
+    public string? AssetKindCode { get; init; }
+
+    /// <summary>Адрес текстом. Справочно, в маршрутизации не участвует.</summary>
+    [JsonPropertyName("addressText")]
+    public string? AddressText { get; init; }
+
     /// <summary>Момент регистрации инцидента.</summary>
     [JsonPropertyName("registeredAt")]
     public required DateTimeOffset RegisteredAt { get; init; }

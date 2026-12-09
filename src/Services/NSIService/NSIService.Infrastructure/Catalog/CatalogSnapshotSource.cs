@@ -23,7 +23,11 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
         return scope switch
         {
             CatalogScopes.Cities => new CatalogSnapshotItems { Cities = await BuildCitiesAsync(cancellationToken) },
-            CatalogScopes.Organizations => new CatalogSnapshotItems { Organizations = await BuildOrganizationsAsync(cancellationToken) },
+            CatalogScopes.Organizations => new CatalogSnapshotItems
+            {
+                Organizations = await BuildOrganizationsAsync(cancellationToken),
+                OrganizationTypes = await BuildOrganizationTypesAsync(cancellationToken),
+            },
             CatalogScopes.Categories => new CatalogSnapshotItems { Categories = await BuildCategoriesAsync(cancellationToken) },
             CatalogScopes.Facilities => await BuildFacilitiesAsync(cancellationToken),
             CatalogScopes.Employees => new CatalogSnapshotItems { Employees = await BuildEmployeesAsync(cancellationToken) },
@@ -57,6 +61,18 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 row.organization.LegalName,
                 row.organization.Status.ToString(),
                 row.organization.IsIndependentCrew))
+            .ToListAsync(cancellationToken);
+
+    private async Task<IReadOnlyList<OrganizationTypeItem>> BuildOrganizationTypesAsync(CancellationToken cancellationToken)
+        => await dbContext.OrganizationTypes
+            .AsNoTracking()
+            .OrderBy(type => type.Code)
+            .Select(type => new OrganizationTypeItem(
+                type.Code,
+                type.Name,
+                type.CanOwnCoverage,
+                type.CanReceiveFromDispatch,
+                type.IsActive))
             .ToListAsync(cancellationToken);
 
     private async Task<IReadOnlyList<CategoryItem>> BuildCategoriesAsync(CancellationToken cancellationToken)
@@ -99,7 +115,7 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
             .Select(row => new StreetItem(row.street.Id, row.Code, row.street.Name, row.street.NameFull, row.street.IsActive))
             .ToListAsync(cancellationToken);
 
-        var facilities = await dbContext.Facilities
+        var facilityRows = await dbContext.Facilities
             .AsNoTracking()
             .Join(
                 dbContext.Cities.AsNoTracking(),
@@ -107,6 +123,9 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 city => city.Id,
                 (facility, city) => new { facility, city.Code })
             .OrderBy(row => row.facility.Id)
+            .ToListAsync(cancellationToken);
+
+        var facilities = facilityRows
             .Select(row => new FacilityItem(
                 row.facility.Id,
                 row.Code,
@@ -115,8 +134,10 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 row.facility.Name,
                 row.facility.StreetId,
                 row.facility.LocationText,
+                row.facility.Location?.Y,
+                row.facility.Location?.X,
                 row.facility.IsActive))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var addresses = await dbContext.FacilityAddresses
             .AsNoTracking()

@@ -20,6 +20,9 @@ public sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
         builder.Property(incident => incident.Id).HasColumnName("id");
         builder.Property(incident => incident.ReportId).HasColumnName("report_id").IsRequired();
         builder.Property(incident => incident.CategoryCode).HasColumnName("category_code").HasMaxLength(64).IsRequired();
+        builder.Property(incident => incident.AssetKindCode).HasColumnName("asset_kind_code").HasMaxLength(64);
+        builder.Property(incident => incident.AddressText).HasColumnName("address_text").HasMaxLength(500);
+        builder.Property(incident => incident.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.Property(incident => incident.AssetId).HasColumnName("asset_id");
         builder.Property(incident => incident.Latitude).HasColumnName("latitude").IsRequired();
         builder.Property(incident => incident.Longitude).HasColumnName("longitude").IsRequired();

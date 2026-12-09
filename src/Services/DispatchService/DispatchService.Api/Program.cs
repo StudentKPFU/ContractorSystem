@@ -6,7 +6,7 @@ using Contracts.Messaging.Kafka;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
-using DispatchService.Application.Options;
+using DispatchService.Application.Routing;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
 using DispatchService.Infrastructure.Persistence;
@@ -38,40 +38,22 @@ public sealed class Program
             var connectionString = configuration.GetConnectionString("DispatchDb")
                 ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:DispatchDb.");
 
-            options.UseNpgsql(connectionString);
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
         // Обработчики прикладного слоя видят только DbSet-ы и не могут закоммитить транзакцию.
         builder.Services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
 
-        builder.Services.AddOptions<DispatchOptions>()
-            .Bind(builder.Configuration.GetSection(DispatchOptions.SectionName))
-            .Validate(
-                options => options.StubContractorId is { } contractorId && contractorId != Guid.Empty,
-                "Не задан Dispatch:StubContractorId — организация-заглушка для назначения нарядов.")
-            .Validate(
-                options => options.StubProjectionVersion >= 1,
-                "Dispatch:StubProjectionVersion должен быть не меньше 1: контракт WorkOrderAssigned требует projectionVersion >= 1.")
-            .ValidateOnStart();
-
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
+        builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
-        // Проекции справочников NSI: gRPC-клиент, сервисный токен и синхронизация.
+        // Проекции справочников NSI: gRPC-клиент и синхронизация. Канал — доверенная
+        // внутренняя сеть: NSI слушает gRPC на localhost, сервисный токен не нужен.
         builder.Services.AddOptions<NsiOptions>()
             .Bind(builder.Configuration.GetSection(NsiOptions.SectionName))
             .ValidateOnStart();
-
-        builder.Services.AddOptions<ServiceTokenOptions>()
-            .Bind(builder.Configuration.GetSection(ServiceTokenOptions.SectionName));
-
-        builder.Services.AddHttpClient();
-        builder.Services.AddSingleton<IClientCredentialsTokenProvider>(provider =>
-            new ClientCredentialsTokenProvider(
-                provider.GetRequiredService<IHttpClientFactory>().CreateClient(),
-                provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServiceTokenOptions>>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientCredentialsTokenProvider>>()));
 
         builder.Services.AddSingleton(provider => Grpc.Net.Client.GrpcChannel.ForAddress(
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<NsiOptions>>().Value.GrpcAddress));

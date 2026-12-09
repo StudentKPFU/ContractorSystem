@@ -8,7 +8,8 @@ using Contracts.Messaging;
 using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Incidents;
-using DispatchService.Application.Options;
+using DispatchService.Application.Routing;
+using DispatchService.Infrastructure.Routing;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -50,10 +51,31 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         await using (var dbContext = CreateContext())
         {
             await dbContext.Database.MigrateAsync();
+            await SeedRoutingAsync(dbContext, StubContractorId);
         }
 
         await CreateTopicAsync(_incidentTopic);
         await CreateTopicAsync(_workOrderTopic);
+    }
+
+    /// <summary>
+    /// Заводит проекции для маршрутизации: объект рядом с координатами тестового инцидента,
+    /// ответственность по категории WATER и тип организации с правом получать наряд.
+    /// </summary>
+    private static async Task SeedRoutingAsync(DispatchDbContext dbContext, Guid contractorId)
+    {
+        var facilityId = Guid.Parse("018f0000-0000-7000-8000-000000000020");
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into organization_type_projection (code, name, can_own_coverage, can_receive_from_dispatch, is_active) values ('ManagementCompany', 'УК', true, true, true) on conflict (code) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into organization_projection (id, code, city_code, organization_type_code, legal_name, status, is_independent_crew) values ({contractorId}, 'ald', 'PERM', 'ManagementCompany', 'ООО АЛД', 'Active', false) on conflict (id) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into facility_projection (id, city_code, asset_kind_code, name, latitude, longitude, location, is_active) values ({facilityId}, 'PERM', 'ApartmentBuilding', 'Дом', 55.75, 37.61, ST_SetSRID(ST_MakePoint(37.61, 55.75), 4326), true) on conflict (id) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'WATER', now() - interval '1 hour', {contractorId}, 0, null) on conflict do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into projection_state (scope, version, checksum, synced_at, row_count) values ('Facilities', 1, 'test', now(), 1) on conflict (scope) do update set version = 1");
     }
 
     /// <inheritdoc />
@@ -181,7 +203,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
-        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString));
+        services.AddDbContext<DispatchDbContext>(options => options.UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite()));
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -193,14 +215,12 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
                 ["KafkaConsumer:PollTimeout"] = "00:00:00.100",
                 ["OutboxPublisher:PollInterval"] = "00:00:00.100",
                 ["OutboxPublisher:BatchSize"] = "10",
-                ["Dispatch:StubContractorId"] = StubContractorId.ToString(),
-                ["Dispatch:StubProjectionVersion"] = "1",
             })
             .Build();
 
         services.AddOutbox<DispatchDbContext>(configuration);
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
-        services.Configure<DispatchOptions>(configuration.GetSection(DispatchOptions.SectionName));
+        services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
 
         // Так же, как в Program: прикладной слой получает только DbSet-ы.
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
@@ -319,7 +339,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
 
     private DispatchDbContext CreateContext()
         => new(new DbContextOptionsBuilder<DispatchDbContext>()
-            .UseNpgsql(postgres.ConnectionString)
+            .UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options);
 
     private static EventEnvelope<IncidentCreatedV1> CreateEnvelope()

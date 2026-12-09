@@ -360,7 +360,7 @@ services:
     # hostname со схемой http:// — единственный способ отключить требование HTTPS в Keycloak 26:
     # без него админ-консоль и token endpoint реалма master отвечают «HTTPS required»,
     # хотя http-enabled=true и реалм contractor помечен sslRequired=none.
-    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname=http://localhost:8080", "--hostname-strict=false"]
+    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname=http://localhost:8080", "--hostname-strict=false", "--health-enabled=true"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
@@ -374,7 +374,7 @@ services:
     ports:
       - "${KEYCLOAK_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q 'UP'"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q 'UP'"]
       interval: 10s
       timeout: 5s
       retries: 30

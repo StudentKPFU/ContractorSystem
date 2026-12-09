@@ -20,6 +20,10 @@ public sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     /// <inheritdoc />
     public Guid? OrganizationId => ReadClaim("organizationId");
 
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> Roles =>
+        accessor.HttpContext?.User.FindAll("roles").Select(claim => claim.Value).ToArray() ?? [];
+
     private Guid? ReadClaim(string claimType)
     {
         var value = accessor.HttpContext?.User.FindFirstValue(claimType);
