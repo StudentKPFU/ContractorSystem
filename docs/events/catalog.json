@@ -837,8 +837,7 @@
       "fields": {
         "attachmentId": "uuid",
         "ownerId": "uuid",
-        "tenantId": "uuid",
-        "objectKey": "string",
+        "tenantId": "uuid|null",
         "contentType": "string",
         "sizeBytes": "bigint",
         "uploadedAt": "timestamp"

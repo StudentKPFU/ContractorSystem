@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/attachment/attachment-uploaded.schema.json",
+  "title": "AttachmentUploaded v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "AttachmentUploaded"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "attachmentId",
+            "ownerId",
+            "contentType",
+            "sizeBytes",
+            "uploadedAt"
+          ],
+          "properties": {
+            "attachmentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "ownerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenantId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "contentType": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "uploadedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

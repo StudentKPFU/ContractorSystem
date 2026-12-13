@@ -13,6 +13,8 @@ namespace Integration.Tests.Reports;
 /// Настоящий JwtBearer требует доступного Keycloak с реалмом, которого в тестах нет.
 /// Обработчик собирает того же пользователя, что пришёл бы из токена: идентификатор
 /// передаётся заголовком <c>X-Test-UserId</c> и попадает в claim <c>sub</c>.
+/// По умолчанию пользователь получает роль <c>Resident</c>; заголовок <c>X-Test-Roles</c>
+/// позволяет явно задать роли (например, сотрудника для проверки прав File Storage).
 /// Проверка подписи токена покрывается отдельно, ручным сценарием на живом стенде.
 /// </remarks>
 internal sealed class TestAuthHandler(
@@ -26,6 +28,9 @@ internal sealed class TestAuthHandler(
     /// <summary>Заголовок с идентификатором жителя для тестов.</summary>
     public const string UserHeader = "X-Test-UserId";
 
+    /// <summary>Заголовок с ролями через запятую для тестов.</summary>
+    public const string RolesHeader = "X-Test-Roles";
+
     /// <inheritdoc />
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -36,13 +41,26 @@ internal sealed class TestAuthHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var identity = new ClaimsIdentity(
-            [
-                new Claim("sub", userId.ToString()),
-                new Claim("preferred_username", value),
-                new Claim("roles", "Resident"),
-            ],
-            SchemeName);
+        var claims = new List<Claim>
+        {
+            new("sub", userId.ToString()),
+            new("preferred_username", value),
+        };
+
+        var roles = Request.Headers[RolesHeader].ToString();
+
+        if (string.IsNullOrWhiteSpace(roles))
+        {
+            claims.Add(new Claim("roles", "Resident"));
+        }
+        else
+        {
+            claims.AddRange(
+                roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(role => new Claim("roles", role)));
+        }
+
+        var identity = new ClaimsIdentity(claims, SchemeName);
 
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
 
