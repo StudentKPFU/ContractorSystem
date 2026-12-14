@@ -27,6 +27,9 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     /// <summary>Связи нарядов с инцидентами и снимки полей инцидента.</summary>
     public DbSet<WorkOrderIncident> WorkOrderIncidents => Set<WorkOrderIncident>();
 
+    /// <summary>Интервалы SLA нарядов.</summary>
+    public DbSet<SlaInterval> SlaIntervals => Set<SlaInterval>();
+
     /// <summary>События, ожидающие публикации в Kafka.</summary>
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -83,6 +86,7 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
         modelBuilder.ApplyConfiguration(new WorkOrderConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderIncidentConfiguration());
+        modelBuilder.ApplyConfiguration(new SlaIntervalConfiguration());
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();

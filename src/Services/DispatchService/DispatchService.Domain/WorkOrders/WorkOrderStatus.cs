@@ -21,9 +21,6 @@ public enum WorkOrderStatus
     /// <summary>Наряд закрыт.</summary>
     Closed,
 
-    /// <summary>Организация отказалась, нужен ручной разбор.</summary>
-    RejectedByContractor,
-
     /// <summary>Передан на ручной разбор мэрии.</summary>
     ManualReview,
 }

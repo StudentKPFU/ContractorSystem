@@ -30,7 +30,7 @@
 
 ## Отдельные замечания
 
-- **Dispatch:** `activeSlaIntervalId` и `openManualReviewId` — денормализованные указатели на текущий элемент. Требуют транзакционной поддержки инварианта.
+- **Dispatch:** отдельного `activeSlaIntervalId` нет: активный интервал определяется по `SLA_INTERVAL.stopped_at IS NULL` и частичному уникальному индексу. `openManualReviewId` появится вместе с таблицей `MANUAL_REVIEW` (C-07).
 - **NSI:** `FACILITY` — плоский справочник без иерархии, мягкая ссылка `parentRefId` только для отображения.
 - **Incident:** о нарядах не знает; `INCIDENT_COMPLAINT_WINDOW.sourceWorkOrderId` — лишь идентификатор для аудита.
 - **Audit:** собственный `OUTBOX` не нужен — сервис только читает события. Агрегат события хранится в `EVENT_STORE.aggregateType` и `EVENT_STORE.aggregateId`.

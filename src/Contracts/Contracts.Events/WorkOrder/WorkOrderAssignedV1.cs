@@ -7,8 +7,8 @@ namespace Contracts.Events.WorkOrder;
 /// </summary>
 /// <remarks>
 /// Схема — <c>contracts/dispatch/work-order-assigned.schema.json</c>. Поля категории, координат
-/// и объекта — снимок на момент назначения. Интервал SLA (<c>slaInterval</c>) в схеме необязателен
-/// и появится в событии, когда Dispatch начнёт вести интервалы (L-01, STUB-21).
+/// и объекта — снимок на момент назначения. Интервал SLA (<c>slaInterval</c>) необязателен
+/// в схеме, но заполняется для каждого назначенного наряда.
 /// </remarks>
 public sealed record WorkOrderAssignedV1 : IEventContract
 {
@@ -25,6 +25,10 @@ public sealed record WorkOrderAssignedV1 : IEventContract
     /// <summary>Идентификатор инцидента, по которому назначен наряд.</summary>
     [JsonPropertyName("incidentId")]
     public required Guid IncidentId { get; init; }
+
+    /// <summary>Первый инцидент группы, к которой относится наряд.</summary>
+    [JsonPropertyName("primaryIncidentId")]
+    public required Guid PrimaryIncidentId { get; init; }
 
     /// <summary>Код категории из справочника NSI.</summary>
     [JsonPropertyName("categoryCode")]
@@ -53,4 +57,8 @@ public sealed record WorkOrderAssignedV1 : IEventContract
     /// <summary>Момент назначения организации.</summary>
     [JsonPropertyName("assignedAt")]
     public required DateTimeOffset AssignedAt { get; init; }
+
+    /// <summary>Запущенный интервал SLA.</summary>
+    [JsonPropertyName("slaInterval")]
+    public WorkOrderSlaIntervalV1? SlaInterval { get; init; }
 }

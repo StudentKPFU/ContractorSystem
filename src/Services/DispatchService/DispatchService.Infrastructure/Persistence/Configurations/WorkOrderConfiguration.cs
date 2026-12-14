@@ -19,6 +19,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.Id).HasColumnName("id");
         builder.Property(workOrder => workOrder.PrimaryIncidentId).HasColumnName("primary_incident_id").IsRequired();
         builder.Property(workOrder => workOrder.CategoryCode).HasColumnName("category_code").HasMaxLength(64).IsRequired();
+        builder.Property(workOrder => workOrder.CityCode).HasColumnName("city_code").HasMaxLength(32);
         builder.Property(workOrder => workOrder.AssetId).HasColumnName("asset_id");
         builder.Property(workOrder => workOrder.Latitude).HasColumnName("latitude").IsRequired();
         builder.Property(workOrder => workOrder.Longitude).HasColumnName("longitude").IsRequired();
@@ -29,6 +30,25 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(workOrder => workOrder.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.Property(workOrder => workOrder.AssignedAt).HasColumnName("assigned_at").IsRequired();
+        builder.Property(workOrder => workOrder.AcceptedAt).HasColumnName("accepted_at");
+        builder.Property(workOrder => workOrder.AcceptedBy).HasColumnName("accepted_by");
+        builder.Property(workOrder => workOrder.RejectedAt).HasColumnName("rejected_at");
+        builder.Property(workOrder => workOrder.RejectedBy).HasColumnName("rejected_by");
+        builder.Property(workOrder => workOrder.RejectionReason).HasColumnName("rejection_reason");
+        builder.Property(workOrder => workOrder.ManualReviewReason).HasColumnName("manual_review_reason");
+        builder.Property(workOrder => workOrder.ResolvedAt).HasColumnName("resolved_at");
+        builder.Property(workOrder => workOrder.ClosedAt).HasColumnName("closed_at");
+        builder.Property(workOrder => workOrder.CloseReason)
+            .HasColumnName("close_reason").HasConversion<string>().HasMaxLength(32);
+
+        builder
+            .HasMany(workOrder => workOrder.SlaIntervals)
+            .WithOne()
+            .HasForeignKey(interval => interval.WorkOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(workOrder => workOrder.SlaIntervals)
+            .HasField("_slaIntervals")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // Очередь организации: «мои наряды в работе». Понадобится для W-11.
         builder

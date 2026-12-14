@@ -67,6 +67,7 @@ public sealed class FacilityRoutingService(
                     responsibility.Priority,
                     FacilityId = facility.Id,
                     facility.AssetKindCode,
+                    facility.CityCode,
                     Latitude = facility.Latitude!.Value,
                     Longitude = facility.Longitude!.Value,
                     ContractorId = organization.Id,
@@ -107,7 +108,8 @@ public sealed class FacilityRoutingService(
             best.Candidate.ContractorId,
             best.Candidate.FacilityId,
             projectionVersion,
-            $"Объект {best.Candidate.FacilityId} в {best.Distance:F0} м");
+            $"Объект {best.Candidate.FacilityId} в {best.Distance:F0} м",
+            best.Candidate.CityCode);
     }
 
     private static double Haversine(double latitude1, double longitude1, double latitude2, double longitude2)

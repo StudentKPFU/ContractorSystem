@@ -56,6 +56,7 @@ public sealed class FacilityRoutingServiceTests(PostgresFixture postgres) : IAsy
         Assert.Equal(OrganizationA, decision.ContractorId);
         Assert.Equal(FacilityA, decision.FacilityId);
         Assert.Equal(1, decision.ProjectionVersion);
+        Assert.Equal("PERM", decision.CityCode);
     }
 
     [Fact]

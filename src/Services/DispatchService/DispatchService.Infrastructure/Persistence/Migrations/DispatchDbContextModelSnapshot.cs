@@ -122,12 +122,99 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("IntervalIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval_index");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("priority");
+
+                    b.Property<DateTimeOffset>("ReactionDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reaction_deadline");
+
+                    b.Property<DateTimeOffset>("ResolutionDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolution_deadline");
+
+                    b.Property<Guid>("SlaRuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sla_rule_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("stop_reason");
+
+                    b.Property<DateTimeOffset?>("StoppedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stopped_at");
+
+                    b.Property<Guid>("TriggerEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trigger_event_id");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReactionDeadline")
+                        .HasDatabaseName("ix_sla_interval_active_reaction_deadline")
+                        .HasFilter("stopped_at IS NULL");
+
+                    b.HasIndex("ResolutionDeadline")
+                        .HasDatabaseName("ix_sla_interval_active_resolution_deadline")
+                        .HasFilter("stopped_at IS NULL");
+
+                    b.HasIndex("WorkOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sla_interval_active")
+                        .HasFilter("stopped_at IS NULL");
+
+                    b.HasIndex("WorkOrderId", "IntervalIndex")
+                        .IsUnique()
+                        .HasDatabaseName("uq_sla_interval_work_order_index");
+
+                    b.ToTable("sla_interval", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sla_interval_deadlines", "resolution_deadline >= reaction_deadline");
+
+                            t.HasCheckConstraint("ck_sla_interval_interval_index", "interval_index >= 1");
+
+                            t.HasCheckConstraint("ck_sla_interval_stop", "(stopped_at IS NULL) = (stop_reason IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid?>("AcceptedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_by");
 
                     b.Property<Guid?>("AssetId")
                         .HasColumnType("uuid")
@@ -147,6 +234,20 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("category_code");
 
+                    b.Property<string>("CityCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("city_code");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("close_reason");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<Guid>("ContractorId")
                         .HasColumnType("uuid")
                         .HasColumnName("contractor_id");
@@ -163,6 +264,10 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("longitude");
 
+                    b.Property<string>("ManualReviewReason")
+                        .HasColumnType("text")
+                        .HasColumnName("manual_review_reason");
+
                     b.Property<Guid>("PrimaryIncidentId")
                         .HasColumnType("uuid")
                         .HasColumnName("primary_incident_id");
@@ -170,6 +275,22 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.Property<long>("ProjectionVersion")
                         .HasColumnType("bigint")
                         .HasColumnName("projection_version");
+
+                    b.Property<DateTimeOffset?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<Guid?>("RejectedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rejected_by");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -815,6 +936,15 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("worker_projection", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany("SlaIntervals")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderIncident", b =>
                 {
                     b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
@@ -823,6 +953,11 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_work_order_incident_work_order");
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
+                {
+                    b.Navigation("SlaIntervals");
                 });
 #pragma warning restore 612, 618
         }
