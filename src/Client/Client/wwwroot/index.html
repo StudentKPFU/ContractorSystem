@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>ContractorSystem — ручной тест</title>
+</head>
+<body>
+    <h1>ContractorSystem — консоль ручного теста</h1>
+    <p>
+        Локальная консоль для проверки API через Gateway. Это не production UI.
+    </p>
+
+    <fieldset>
+        <legend>Аккаунт</legend>
+        <div id="accounts"></div>
+        <p>
+            <button id="refresh-account" type="button">Обновить пользователя</button>
+            <button id="logout" type="button">Выйти</button>
+        </p>
+        <pre id="current-user">не выполнен вход</pre>
+    </fieldset>
+
+    <fieldset>
+        <legend>Последний ответ</legend>
+        <pre id="output">запросов ещё не было</pre>
+    </fieldset>
+
+    <details open>
+        <summary>Incident: POST /api/v1/reports</summary>
+        <p>
+            <button id="preset-ald" type="button">Пресет ALD: дом, WATER</button>
+            <button id="preset-water" type="button">Пресет Water: труба, WATER</button>
+        </p>
+        <p>
+            <label>Категория <input id="report-category" value="WATER"></label>
+            <label>Вид объекта <input id="report-asset-kind" value="ApartmentBuilding"></label>
+        </p>
+        <p>
+            <label>Описание <textarea id="report-description" rows="2" cols="80">Тестовое обращение для ручной проверки</textarea></label>
+        </p>
+        <p>
+            <label>Адрес <input id="report-address" size="60" value="г. Пермь, Ленина, 1"></label>
+        </p>
+        <p>
+            <label>Широта <input id="report-lat" value="58.0105"></label>
+            <label>Долгота <input id="report-lon" value="56.2502"></label>
+        </p>
+        <p>
+            <label>Attachment IDs (через запятую) <input id="report-attachments" size="80"></label>
+        </p>
+        <p>
+            <label>Idempotency-Key <input id="report-idempotency" size="40" readonly></label>
+            <button id="new-idempotency" type="button">Новый ключ</button>
+        </p>
+        <p><button id="create-report" type="button">POST /api/incident/api/v1/reports</button></p>
+    </details>
+
+    <details open>
+        <summary>File Storage: upload / confirm / view</summary>
+        <p>
+            <label>Файл <input id="upload-file" type="file"></label>
+        </p>
+        <p>
+            <label>Kind
+                <select id="upload-kind">
+                    <option value="ReportPhoto">ReportPhoto</option>
+                    <option value="ActPhoto">ActPhoto</option>
+                    <option value="ActDocument">ActDocument</option>
+                    <option value="Other">Other</option>
+                </select>
+            </label>
+            <label>Content-Type <input id="upload-content-type" value="image/jpeg"></label>
+            <label>SizeBytes <input id="upload-size" readonly></label>
+        </p>
+        <p>
+            <button id="create-upload" type="button">POST /uploads</button>
+            <button id="send-to-minio" type="button">POST directly to MinIO</button>
+            <button id="confirm-upload" type="button">POST /uploads/{id}/confirm</button>
+            <button id="get-attachment-url" type="button">GET /attachments/{id}/url</button>
+            <button id="use-attachment" type="button">Подставить attachmentId в Report</button>
+        </p>
+        <p>
+            <label>AttachmentId <input id="attachment-id" size="40" readonly></label>
+            <a id="attachment-link" href="#" target="_blank">открыть вложение</a>
+        </p>
+        <pre id="upload-state">upload не создан</pre>
+    </details>
+
+    <details open>
+        <summary>Dispatch: GET / accept / reject</summary>
+        <p>
+            <label>WorkOrderId <input id="work-order-id" size="40" placeholder="UUID из Kafka UI"></label>
+        </p>
+        <p>
+            <button id="get-work-order" type="button">GET /api/dispatch/api/v1/work-orders/{id}</button>
+            <button id="accept-work-order" type="button">POST /accept</button>
+        </p>
+        <p>
+            <label>Причина отказа <input id="reject-reason" size="60" value="Не наш профиль."></label>
+            <button id="reject-work-order" type="button">POST /reject</button>
+        </p>
+    </details>
+
+    <details open>
+        <summary>NSI: snapshot / publish</summary>
+        <p>
+            <label>Scope
+                <select id="nsi-scope">
+                    <option value="Cities">Cities</option>
+                    <option value="Organizations">Organizations</option>
+                    <option value="Categories">Categories</option>
+                    <option value="Facilities">Facilities</option>
+                    <option value="Employees">Employees</option>
+                    <option value="Teams">Teams</option>
+                    <option value="SLARules">SLARules</option>
+                </select>
+            </label>
+            <label>Версия (необязательно) <input id="nsi-version" size="10"></label>
+        </p>
+        <p>
+            <button id="get-snapshot" type="button">GET /api/nsi/api/v1/catalog/{scope}/snapshot</button>
+            <button id="publish-catalog" type="button">POST /api/nsi/api/v1/catalog/{scope}/publish</button>
+        </p>
+    </details>
+
+    <details>
+        <summary>Health и ссылки</summary>
+        <p>
+            <button id="check-health" type="button">GET /health (Gateway)</button>
+        </p>
+        <ul>
+            <li><a href="http://localhost:5001/health" target="_blank">Incident health</a></li>
+            <li><a href="http://localhost:5234/health" target="_blank">Dispatch health</a></li>
+            <li><a href="http://localhost:5235/health" target="_blank">NSI health</a></li>
+            <li><a href="http://localhost:5105/health" target="_blank">File Storage health</a></li>
+            <li><a href="http://localhost:5107/health" target="_blank">Client health</a></li>
+            <li><a href="http://localhost:5233/health" target="_blank">Gateway health</a></li>
+            <li><a href="http://localhost:8090" target="_blank">Kafka UI</a></li>
+        </ul>
+    </details>
+
+    <script src="app.js"></script>
+</body>
+</html>

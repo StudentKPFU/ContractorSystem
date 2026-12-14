@@ -48,7 +48,7 @@ public sealed class TokenRefreshService(
         var accessToken = properties.GetTokenValue("access_token");
         var refreshToken = properties.GetTokenValue("refresh_token");
 
-        if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(refreshToken))
+        if (string.IsNullOrEmpty(accessToken))
         {
             return null;
         }
@@ -58,6 +58,12 @@ public sealed class TokenRefreshService(
             && expiresAt - RefreshThreshold > DateTimeOffset.UtcNow)
         {
             return accessToken;
+        }
+
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return null;
         }
 
         return await RefreshAsync(context, result, refreshToken);

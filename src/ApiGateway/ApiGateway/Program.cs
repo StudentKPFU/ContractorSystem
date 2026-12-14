@@ -1,11 +1,16 @@
 using ApiGateway.Configuration;
+using ApiGateway.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddGateway();
+builder.Services
+    .AddOptions<ManualTestOptions>()
+    .Bind(builder.Configuration.GetSection(ManualTestOptions.SectionName));
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
@@ -40,6 +45,12 @@ app.MapGet("/logout", async context =>
     await context.SignOutAsync(OpenIdConnectDefaults.AuthenticationScheme);
 }).AllowAnonymous();
 
+if (app.Environment.IsDevelopment()
+    && app.Services.GetRequiredService<IOptions<ManualTestOptions>>().Value.Enabled)
+{
+    app.MapManualAuth();
+}
+
 app.MapReverseProxy();
 
 // Всё, что не обслуживается явно, тоже за периметром входа: без сессии любой путь,
@@ -61,4 +72,3 @@ static IResult Challenge(HttpContext context)
         new AuthenticationProperties { RedirectUri = returnUrl.ToString() },
         [OpenIdConnectDefaults.AuthenticationScheme]);
 }
-
