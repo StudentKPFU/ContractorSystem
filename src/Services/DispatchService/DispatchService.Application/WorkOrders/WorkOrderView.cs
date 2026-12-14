@@ -1,0 +1,73 @@
+namespace DispatchService.Application.WorkOrders;
+
+/// <summary>Карточка наряда для чтения через API.</summary>
+/// <param name="Id">Идентификатор наряда.</param>
+/// <param name="PrimaryIncidentId">Первый инцидент группы.</param>
+/// <param name="CategoryCode">Код категории.</param>
+/// <param name="CityCode">Код города объекта.</param>
+/// <param name="AssetId">Объект инфраструктуры.</param>
+/// <param name="Latitude">Широта.</param>
+/// <param name="Longitude">Долгота.</param>
+/// <param name="ContractorId">Ответственная организация.</param>
+/// <param name="Status">Состояние наряда.</param>
+/// <param name="ProjectionVersion">Версия каталога при назначении.</param>
+/// <param name="AssignmentVersion">Версия назначения.</param>
+/// <param name="AssignedAt">Момент назначения.</param>
+/// <param name="CreatedAt">Момент создания.</param>
+/// <param name="UpdatedAt">Момент последнего изменения.</param>
+/// <param name="AcceptedAt">Момент принятия.</param>
+/// <param name="AcceptedBy">Кто принял.</param>
+/// <param name="RejectedAt">Момент отказа.</param>
+/// <param name="RejectedBy">Кто отклонил.</param>
+/// <param name="RejectionReason">Причина отказа.</param>
+/// <param name="ManualReviewReason">Причина системного ручного разбора.</param>
+/// <param name="ResolvedAt">Момент разрешения.</param>
+/// <param name="ClosedAt">Момент закрытия.</param>
+/// <param name="CloseReason">Причина закрытия.</param>
+/// <param name="SlaInterval">Активный или последний интервал SLA.</param>
+public sealed record WorkOrderView(
+    Guid Id,
+    Guid PrimaryIncidentId,
+    string CategoryCode,
+    string? CityCode,
+    Guid? AssetId,
+    double Latitude,
+    double Longitude,
+    Guid ContractorId,
+    string Status,
+    long ProjectionVersion,
+    int AssignmentVersion,
+    DateTimeOffset AssignedAt,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? AcceptedAt,
+    Guid? AcceptedBy,
+    DateTimeOffset? RejectedAt,
+    Guid? RejectedBy,
+    string? RejectionReason,
+    string? ManualReviewReason,
+    DateTimeOffset? ResolvedAt,
+    DateTimeOffset? ClosedAt,
+    string? CloseReason,
+    SlaIntervalView? SlaInterval);
+
+/// <summary>Интервал SLA в карточке наряда.</summary>
+/// <param name="Id">Идентификатор интервала.</param>
+/// <param name="IntervalIndex">Номер интервала.</param>
+/// <param name="SlaRuleId">Идентификатор норматива.</param>
+/// <param name="Priority">Приоритет.</param>
+/// <param name="StartedAt">Момент запуска.</param>
+/// <param name="ReactionDeadline">Срок реакции.</param>
+/// <param name="ResolutionDeadline">Срок устранения.</param>
+/// <param name="StoppedAt">Момент остановки.</param>
+/// <param name="StopReason">Причина остановки.</param>
+public sealed record SlaIntervalView(
+    Guid Id,
+    int IntervalIndex,
+    Guid SlaRuleId,
+    string Priority,
+    DateTimeOffset StartedAt,
+    DateTimeOffset ReactionDeadline,
+    DateTimeOffset ResolutionDeadline,
+    DateTimeOffset? StoppedAt,
+    string? StopReason);

@@ -9,7 +9,9 @@ using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Routing;
+using DispatchService.Application.Sla;
 using DispatchService.Infrastructure.Routing;
+using DispatchService.Infrastructure.Sla;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -37,6 +39,7 @@ namespace Integration.Tests.WorkOrders;
 public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, KafkaFixture kafka) : IAsyncLifetime
 {
     private static readonly Guid StubContractorId = Guid.Parse("018f0000-0000-7000-8000-000000000010");
+    private static readonly Guid SlaRuleId = Guid.Parse("018f0000-0000-7000-8000-000000000030");
 
     private readonly string _incidentTopic = $"incident-consumer-{Guid.CreateVersion7():N}";
     private readonly string _workOrderTopic = $"work-order-consumer-{Guid.CreateVersion7():N}";
@@ -75,7 +78,15 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'WATER', now() - interval '1 hour', {contractorId}, 0, null) on conflict do nothing");
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'NOSLA', now() - interval '1 hour', {contractorId}, 0, null) on conflict do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"insert into projection_state (scope, version, checksum, synced_at, row_count) values ('Facilities', 1, 'test', now(), 1) on conflict (scope) do update set version = 1");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into category_projection (code, name, parent_code, default_priority, duplicate_window_hours, duplicate_radius_meters, is_active) values ('WATER', 'Вода', null, 'Normal', 24, 150, true) on conflict (code) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into category_projection (code, name, parent_code, default_priority, duplicate_window_hours, duplicate_radius_meters, is_active) values ('NOSLA', 'Без норматива', null, 'Normal', 24, 150, true) on conflict (code) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into sla_rule_projection (id, category_code, city_code, priority, reaction_minutes, resolution_minutes, is_active) values ({SlaRuleId}, 'WATER', 'PERM', 'Normal', 60, 480, true) on conflict (id) do nothing");
     }
 
     /// <inheritdoc />
@@ -110,9 +121,20 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         Assert.Equal(envelope.Payload.Latitude, workOrder.Latitude);
         Assert.Equal(envelope.Payload.Longitude, workOrder.Longitude);
         Assert.Equal(StubContractorId, workOrder.ContractorId);
+        Assert.Equal("PERM", workOrder.CityCode);
         Assert.Equal(WorkOrderStatus.Assigned, workOrder.Status);
         Assert.Equal(1, workOrder.ProjectionVersion);
         Assert.Equal(1, workOrder.AssignmentVersion);
+
+        var interval = Assert.Single(workOrder.SlaIntervals);
+
+        Assert.Equal(1, interval.IntervalIndex);
+        Assert.Equal(SlaRuleId, interval.SlaRuleId);
+        Assert.Equal("Normal", interval.Priority);
+        Assert.Equal(workOrder.AssignedAt, interval.StartedAt);
+        Assert.Equal(workOrder.AssignedAt.AddMinutes(60), interval.ReactionDeadline);
+        Assert.Equal(workOrder.AssignedAt.AddMinutes(480), interval.ResolutionDeadline);
+        Assert.Equal(envelope.EventId, interval.TriggerEventId);
 
         await using var dbContext = CreateContext();
 
@@ -186,17 +208,48 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         Assert.Equal(1, assigned.EventVersion);
         Assert.Equal(workOrder.Id, assigned.Payload.WorkOrderId);
         Assert.Equal(envelope.Payload.IncidentId, assigned.Payload.IncidentId);
+        Assert.Equal(envelope.Payload.IncidentId, assigned.Payload.PrimaryIncidentId);
         Assert.Equal(StubContractorId, assigned.Payload.ContractorId);
         Assert.Equal(workOrder.ProjectionVersion, assigned.Payload.ProjectionVersion);
         Assert.Equal(workOrder.AssignedAt, assigned.Payload.AssignedAt);
         Assert.Equal(envelope.CorrelationId, assigned.CorrelationId);
         Assert.Equal(envelope.EventId, assigned.CausationId);
+        Assert.NotNull(assigned.Payload.SlaInterval);
+        Assert.Equal(1, assigned.Payload.SlaInterval!.IntervalIndex);
+        Assert.Equal(SlaRuleId, assigned.Payload.SlaInterval.SlaRuleId);
+        Assert.Equal(workOrder.AssignedAt.AddMinutes(60), assigned.Payload.SlaInterval.ReactionDeadline);
+        Assert.Equal(workOrder.AssignedAt.AddMinutes(480), assigned.Payload.SlaInterval.ResolutionDeadline);
 
         var outbox = await WaitForPublishedOutboxAsync(workOrder.Id);
 
         Assert.Equal(AggregateTypes.WorkOrder, outbox.AggregateType);
         Assert.Equal(EventTypeNames.WorkOrderAssigned, outbox.EventType);
         Assert.NotNull(outbox.PublishedAt);
+    }
+
+    [Fact]
+    public async Task Consume_IncidentCreated_WithoutSlaRule_CreatesManualReview()
+    {
+        await StartConsumerAsync();
+
+        var envelope = CreateEnvelope(categoryCode: "NOSLA");
+        Produce(envelope);
+
+        var workOrder = await WaitForWorkOrderAsync(envelope.Payload.IncidentId);
+
+        Assert.Equal(WorkOrderStatus.ManualReview, workOrder.Status);
+        Assert.Equal("PERM", workOrder.CityCode);
+        Assert.Contains("SLA", workOrder.ManualReviewReason, StringComparison.Ordinal);
+        Assert.Empty(workOrder.SlaIntervals);
+        Assert.Null(workOrder.ActiveSlaInterval);
+
+        await using var dbContext = CreateContext();
+
+        var outboxCount = await dbContext.Outbox
+            .AsNoTracking()
+            .CountAsync(item => item.AggregateId == workOrder.Id.ToString());
+
+        Assert.Equal(0, outboxCount);
     }
 
     private async Task StartConsumerAsync()
@@ -221,6 +274,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         services.AddOutbox<DispatchDbContext>(configuration);
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
         services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
+        services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
 
         // Так же, как в Program: прикладной слой получает только DbSet-ы.
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
@@ -272,6 +326,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
 
             var workOrder = await dbContext.WorkOrders
                 .AsNoTracking()
+                .Include(item => item.SlaIntervals)
                 .FirstOrDefaultAsync(item => item.PrimaryIncidentId == incidentId);
 
             if (workOrder is not null)
@@ -342,14 +397,14 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
             .UseNpgsql(postgres.ConnectionString, npgsql => npgsql.UseNetTopologySuite())
             .Options);
 
-    private static EventEnvelope<IncidentCreatedV1> CreateEnvelope()
+    private static EventEnvelope<IncidentCreatedV1> CreateEnvelope(string categoryCode = "WATER")
         => EventEnvelope<IncidentCreatedV1>.Create(
             new IncidentCreatedV1
             {
                 IncidentId = Guid.CreateVersion7(),
                 ReportId = Guid.CreateVersion7(),
                 ResidentId = Guid.CreateVersion7(),
-                CategoryCode = "WATER",
+                CategoryCode = categoryCode,
                 AssetId = null,
                 Latitude = 55.75,
                 Longitude = 37.61,

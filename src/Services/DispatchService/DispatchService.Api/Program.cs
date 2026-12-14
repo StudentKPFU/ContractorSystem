@@ -3,15 +3,25 @@ using Contracts.Events.Catalog;
 using Contracts.Events.Incident;
 using Contracts.Messaging;
 using Contracts.Messaging.Kafka;
+using DispatchService.Api.Middleware;
+using DispatchService.Api.Security;
+using DispatchService.Application.Abstractions;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
 using DispatchService.Application.Routing;
+using DispatchService.Application.Sla;
+using DispatchService.Application.WorkOrders;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
+using DispatchService.Infrastructure.Sla;
+using DispatchService.Infrastructure.WorkOrders;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 namespace DispatchService.Api;
 
@@ -46,6 +56,8 @@ public sealed class Program
 
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
+        builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        builder.Services.AddScoped<IWorkOrderQuery, GetWorkOrderHandler>();
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
@@ -65,6 +77,49 @@ public sealed class Program
 
         builder.Services.AddEventHandler<CatalogVersionPublishedV1, CatalogVersionPublishedHandler>();
 
+        // Токен выпускает Keycloak; сервис проверяет подпись, издателя и audience сам,
+        // чтобы вызов мимо шлюза не проходил как доверенный.
+        var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
+            ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
+
+        builder.Services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = keycloakAuthority;
+                options.Audience = builder.Configuration["Keycloak:Audience"];
+                options.RequireHttpsMetadata = false;
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    NameClaimType = "preferred_username",
+                    RoleClaimType = "roles",
+                };
+            });
+
+        builder.Services.AddAuthorization();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+
+        // Ошибки валидации модели тоже отдаём как problem+json с correlationId.
+        builder.Services.Configure<ApiBehaviorOptions>(options =>
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var problem = new ValidationProblemDetails(context.ModelState)
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Ошибка валидации запроса",
+                };
+
+                problem.Extensions["correlationId"] = CorrelationContext.Current;
+
+                return new BadRequestObjectResult(problem)
+                {
+                    ContentTypes = { "application/problem+json" },
+                };
+            });
 
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
@@ -84,12 +139,18 @@ public sealed class Program
             }
         }
 
+        app.UseMiddleware<CorrelationMiddleware>();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
         }
 
         app.MapHealthChecks("/health");
+        app.MapControllers();
         app.Run();
     }
 }

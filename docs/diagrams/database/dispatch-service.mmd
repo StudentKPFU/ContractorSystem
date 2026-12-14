@@ -18,24 +18,28 @@ erDiagram
     TEAM_PROJECTION ||--o{ WORKER_PROJECTION : "состав бригады"
     TEAM_PROJECTION ||--o{ WORK_ORDER_ASSIGNMENT : "назначенная бригада"
     WORKER_PROJECTION ||--o{ WORK_ORDER_WORKER : "назначенный исполнитель"
-    SLA_RULE ||--o{ SLA_INTERVAL : "правило для интервала"
-    CATEGORY_PROJECTION ||--o{ SLA_RULE : "нормативы категории"
+    SLA_RULE_PROJECTION ||..o{ SLA_INTERVAL : "правило (мягкая ссылка)"
+    CATEGORY_PROJECTION ||..o{ SLA_RULE_PROJECTION : "нормативы категории (мягкая ссылка)"
 
     WORK_ORDER {
         uuid id PK
         uuid primaryIncidentId "первый инцидент группы"
         string categoryCode "снимок"
+        string cityCode "город объекта, снимок"
         uuid assetId "снимок, необязательно"
         numeric latitude "снимок"
         numeric longitude "снимок"
         uuid contractorId "ответственная УК"
-        string status "Assigned | Accepted | InProgress | CompletionReview | Resolved | Closed | RejectedByContractor | ManualReview"
+        string status "Assigned | Accepted | InProgress | CompletionReview | Resolved | Closed | ManualReview"
         bigint projectionVersion "версия GIS-каталога при назначении"
         int assignmentVersion
-        uuid activeSlaIntervalId
-        uuid openManualReviewId
         timestamp assignedAt
         timestamp acceptedAt
+        uuid acceptedBy
+        timestamp rejectedAt
+        uuid rejectedBy
+        string rejectionReason
+        string manualReviewReason
         timestamp resolvedAt
         timestamp closedAt
         string closeReason "ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled"
@@ -107,27 +111,28 @@ erDiagram
         timestamp syncedAt
     }
 
-    SLA_RULE {
+    SLA_RULE_PROJECTION {
         uuid id PK
         string categoryCode
+        string cityCode
         string priority "Critical | Normal | Low"
         int reactionMinutes
         int resolutionMinutes
-        bigint sourceVersion "версия из NSI"
         boolean isActive
     }
 
     SLA_INTERVAL {
         uuid id PK
         uuid workOrderId FK
-        uuid slaRuleId FK
+        uuid slaRuleId "идентификатор NSI, без FK"
         int intervalIndex
+        string priority "снимок приоритета"
+        uuid triggerEventId "событие-причина, без FK"
         timestamp startedAt
         timestamp reactionDeadline
         timestamp resolutionDeadline
         timestamp stoppedAt
-        string stopReason "Resolved | ContractorRejected | ResidentRejected | WorkOrderClosed | ManualReview"
-        uuid triggerEventId
+        string stopReason "ManualReview | Resolved | WorkOrderClosed | Reassigned"
     }
 
     SLA_VIOLATION {

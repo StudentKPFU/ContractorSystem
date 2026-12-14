@@ -48,11 +48,18 @@ public sealed class WorkOrderSchemaTests(PostgresFixture postgres) : IAsyncLifet
         var workOrder = WorkOrder.Assign(
             primaryIncidentId: incidentId,
             categoryCode: "WATER",
+            cityCode: "PERM",
             assetId: null,
             latitude: 55.75,
             longitude: 37.61,
             contractorId: contractorId,
             projectionVersion: 1,
+            slaPlan: new SlaPlan(
+                SlaRuleId: Guid.CreateVersion7(),
+                Priority: "Normal",
+                ReactionMinutes: 60,
+                ResolutionMinutes: 480),
+            triggerEventId: Guid.CreateVersion7(),
             now: now);
 
         var link = WorkOrderIncident.LinkPrimary(
@@ -73,15 +80,19 @@ public sealed class WorkOrderSchemaTests(PostgresFixture postgres) : IAsyncLifet
 
         var storedWorkOrder = await _dbContext.WorkOrders
             .AsNoTracking()
+            .Include(item => item.SlaIntervals)
             .SingleAsync(item => item.Id == workOrder.Id);
 
         Assert.Equal(incidentId, storedWorkOrder.PrimaryIncidentId);
         Assert.Equal("WATER", storedWorkOrder.CategoryCode);
         Assert.Equal(contractorId, storedWorkOrder.ContractorId);
         Assert.Equal(WorkOrderStatus.Assigned, storedWorkOrder.Status);
+        Assert.Equal("PERM", storedWorkOrder.CityCode);
         Assert.Equal(1, storedWorkOrder.ProjectionVersion);
         Assert.Equal(1, storedWorkOrder.AssignmentVersion);
         Assert.Equal(now, storedWorkOrder.AssignedAt);
+        Assert.Single(storedWorkOrder.SlaIntervals);
+        Assert.Equal(now.AddMinutes(60), storedWorkOrder.ActiveSlaInterval!.ReactionDeadline);
 
         var storedLink = await _dbContext.WorkOrderIncidents
             .AsNoTracking()

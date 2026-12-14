@@ -302,7 +302,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции маршрутизации",
-      "notes": "SLA запускается одновременно с назначением; активный интервал фиксируется в WORK_ORDER.activeSlaIntervalId"
+      "notes": "SLA запускается одновременно с назначением; активный интервал определяется по SLA_INTERVAL.stopped_at IS NULL"
     },
     {
       "topic": "work-order.events",

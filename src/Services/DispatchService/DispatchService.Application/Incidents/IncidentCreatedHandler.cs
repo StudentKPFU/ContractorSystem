@@ -4,6 +4,7 @@ using Contracts.Events.WorkOrder;
 using Contracts.Messaging.Kafka;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Routing;
+using DispatchService.Application.Sla;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public sealed class IncidentCreatedHandler(
     IDispatchDbContext dbContext,
     IOutboxWriter outbox,
     IIncidentRoutingService routing,
+    ISlaRuleResolver slaRules,
     ILogger<IncidentCreatedHandler> logger) : IEventHandler<IncidentCreatedV1>
 {
     /// <inheritdoc />
@@ -45,23 +47,46 @@ public sealed class IncidentCreatedHandler(
             incident.Longitude,
             cancellationToken);
 
-        var workOrder = decision.IsRouted
+        var sla = decision.IsRouted && !string.IsNullOrWhiteSpace(decision.CityCode)
+            ? await slaRules.ResolveAsync(incident.CategoryCode, decision.CityCode, cancellationToken)
+            : SlaRuleResolution.Unresolved(
+                decision.IsRouted
+                    ? "Маршрутизация не определила город объекта."
+                    : decision.Reason);
+
+        var canAssign = decision.IsRouted && sla.IsResolved;
+        var manualReviewReason = canAssign
+            ? null
+            : decision.IsRouted
+                ? $"SLA не запущен: {sla.Reason}"
+                : decision.Reason;
+
+        var workOrder = canAssign
             ? WorkOrder.Assign(
                 primaryIncidentId: incident.IncidentId,
                 categoryCode: incident.CategoryCode,
+                cityCode: decision.CityCode!,
                 assetId: incident.AssetId,
                 latitude: incident.Latitude,
                 longitude: incident.Longitude,
                 contractorId: decision.ContractorId!.Value,
                 projectionVersion: decision.ProjectionVersion,
+                slaPlan: new SlaPlan(
+                    sla.SlaRuleId,
+                    sla.Priority,
+                    sla.ReactionMinutes,
+                    sla.ResolutionMinutes),
+                triggerEventId: envelope.EventId,
                 now: now)
             : WorkOrder.CreateForManualReview(
                 primaryIncidentId: incident.IncidentId,
                 categoryCode: incident.CategoryCode,
+                cityCode: decision.CityCode,
                 assetId: incident.AssetId,
                 latitude: incident.Latitude,
                 longitude: incident.Longitude,
                 projectionVersion: decision.ProjectionVersion,
+                reason: manualReviewReason ?? decision.Reason,
                 now: now);
 
         var link = WorkOrderIncident.LinkPrimary(
@@ -77,22 +102,23 @@ public sealed class IncidentCreatedHandler(
         dbContext.WorkOrders.Add(workOrder);
         dbContext.WorkOrderIncidents.Add(link);
 
-        if (decision.IsRouted)
+        if (canAssign)
         {
             EnqueueAssignedEvent(envelope, workOrder, now);
 
             logger.LogInformation(
-                "Инцидент {IncidentId} назначен наряду {WorkOrderId} организации {ContractorId}.",
+                "Инцидент {IncidentId} назначен наряду {WorkOrderId} организации {ContractorId}; запущен SLA {SlaRuleId}.",
                 incident.IncidentId,
                 workOrder.Id,
-                decision.ContractorId);
+                decision.ContractorId,
+                sla.SlaRuleId);
         }
         else
         {
-            logger.LogInformation(
+            logger.LogWarning(
                 "Инцидент {IncidentId} отправлен на ручной разбор: {Reason}.",
                 incident.IncidentId,
-                decision.Reason);
+                manualReviewReason);
         }
     }
 
@@ -100,18 +126,23 @@ public sealed class IncidentCreatedHandler(
     /// Ставит в Outbox событие <c>WorkOrderAssigned</c> в транзакции обработки <c>IncidentCreated</c>.
     /// </summary>
     /// <remarks>
-    /// STUB-21: интервал SLA не передаётся — в схеме поля необязательное, а сам интервал появится
-    /// в L-01. Корреляция продолжает цепочку входящего события, причина — его <c>eventId</c>.
+    /// Событие содержит снимок запущенного интервала SLA. Корреляция продолжает цепочку
+    /// входящего события, причина — его <c>eventId</c>.
     /// </remarks>
     private void EnqueueAssignedEvent(
         EventEnvelope<IncidentCreatedV1> cause,
         WorkOrder workOrder,
         DateTimeOffset now)
     {
+        var interval = workOrder.ActiveSlaInterval
+            ?? throw new InvalidOperationException(
+                $"У назначенного наряда {workOrder.Id} отсутствует активный интервал SLA.");
+
         var payload = new WorkOrderAssignedV1
         {
             WorkOrderId = workOrder.Id,
             IncidentId = workOrder.PrimaryIncidentId,
+            PrimaryIncidentId = workOrder.PrimaryIncidentId,
             CategoryCode = workOrder.CategoryCode,
             AssetId = workOrder.AssetId,
             Latitude = workOrder.Latitude,
@@ -119,6 +150,13 @@ public sealed class IncidentCreatedHandler(
             ContractorId = workOrder.ContractorId,
             ProjectionVersion = workOrder.ProjectionVersion,
             AssignedAt = workOrder.AssignedAt,
+            SlaInterval = new WorkOrderSlaIntervalV1
+            {
+                IntervalIndex = interval.IntervalIndex,
+                SlaRuleId = interval.SlaRuleId,
+                ReactionDeadline = interval.ReactionDeadline,
+                ResolutionDeadline = interval.ResolutionDeadline,
+            },
         };
 
         var assigned = EventEnvelope<WorkOrderAssignedV1>.Create(payload, cause.CorrelationId, now) with

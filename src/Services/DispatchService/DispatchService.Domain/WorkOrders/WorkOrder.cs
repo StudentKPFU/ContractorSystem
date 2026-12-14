@@ -10,6 +10,8 @@ namespace DispatchService.Domain.WorkOrders;
 /// </remarks>
 public sealed class WorkOrder
 {
+    private readonly List<SlaInterval> _slaIntervals = [];
+
     private WorkOrder()
     {
         // Для EF Core: материализация сущности из БД.
@@ -23,6 +25,9 @@ public sealed class WorkOrder
 
     /// <summary>Код категории из справочника NSI — снимок на момент назначения.</summary>
     public string CategoryCode { get; private set; } = string.Empty;
+
+    /// <summary>Код города объекта из NSI — снимок на момент назначения.</summary>
+    public string? CityCode { get; private set; }
 
     /// <summary>Объект инфраструктуры из NSI — снимок, необязателен.</summary>
     public Guid? AssetId { get; private set; }
@@ -54,43 +59,85 @@ public sealed class WorkOrder
     /// <summary>Момент назначения организации.</summary>
     public DateTimeOffset AssignedAt { get; private set; }
 
+    /// <summary>Момент принятия наряда организацией.</summary>
+    public DateTimeOffset? AcceptedAt { get; private set; }
+
+    /// <summary>Сотрудник, принявший наряд.</summary>
+    public Guid? AcceptedBy { get; private set; }
+
+    /// <summary>Момент отказа организации от наряда.</summary>
+    public DateTimeOffset? RejectedAt { get; private set; }
+
+    /// <summary>Сотрудник, отклонивший наряд.</summary>
+    public Guid? RejectedBy { get; private set; }
+
+    /// <summary>Причина отказа организации.</summary>
+    public string? RejectionReason { get; private set; }
+
+    /// <summary>Причина системного ручного разбора: нет организации, города или SLA-правила.</summary>
+    public string? ManualReviewReason { get; private set; }
+
+    /// <summary>Момент перехода наряда в Resolved.</summary>
+    public DateTimeOffset? ResolvedAt { get; private set; }
+
+    /// <summary>Момент окончательного закрытия наряда.</summary>
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    /// <summary>Причина окончательного закрытия наряда.</summary>
+    public WorkOrderCloseReason? CloseReason { get; private set; }
+
+    /// <summary>Интервалы SLA наряда.</summary>
+    public IReadOnlyCollection<SlaInterval> SlaIntervals => _slaIntervals;
+
+    /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
+    public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
+
     /// <summary>
     /// Назначает наряд организации по снимку инцидента.
     /// </summary>
     /// <param name="primaryIncidentId">Первый инцидент наряда.</param>
     /// <param name="categoryCode">Код категории из NSI.</param>
+    /// <param name="cityCode">Код города объекта из NSI.</param>
     /// <param name="assetId">Объект из NSI, необязателен.</param>
     /// <param name="latitude">Широта инцидента.</param>
     /// <param name="longitude">Долгота инцидента.</param>
     /// <param name="contractorId">Ответственная организация.</param>
     /// <param name="projectionVersion">Версия каталога, по которой принято решение.</param>
+    /// <param name="slaPlan">Выбранный норматив SLA.</param>
+    /// <param name="triggerEventId">Событие, по которому запущен интервал SLA.</param>
     /// <param name="now">Момент назначения.</param>
     /// <returns>Новый наряд в статусе <see cref="WorkOrderStatus.Assigned"/>.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант наряда.</exception>
     public static WorkOrder Assign(
         Guid primaryIncidentId,
         string categoryCode,
+        string cityCode,
         Guid? assetId,
         double latitude,
         double longitude,
         Guid contractorId,
         long projectionVersion,
+        SlaPlan slaPlan,
+        Guid triggerEventId,
         DateTimeOffset now)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(contractorId, Guid.Empty);
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(cityCode);
         ArgumentOutOfRangeException.ThrowIfLessThan(latitude, -90d);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(latitude, 90d);
         ArgumentOutOfRangeException.ThrowIfLessThan(longitude, -180d);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(longitude, 180d);
         ArgumentOutOfRangeException.ThrowIfLessThan(projectionVersion, 1);
+        ArgumentNullException.ThrowIfNull(slaPlan);
 
-        return new WorkOrder
+        var workOrder = new WorkOrder
         {
             Id = Guid.CreateVersion7(),
             PrimaryIncidentId = primaryIncidentId,
             CategoryCode = categoryCode,
+            CityCode = cityCode,
             AssetId = assetId,
             Latitude = latitude,
             Longitude = longitude,
@@ -102,35 +149,50 @@ public sealed class WorkOrder
             UpdatedAt = now,
             AssignedAt = now,
         };
+
+        workOrder._slaIntervals.Add(SlaInterval.Start(
+            workOrderId: workOrder.Id,
+            intervalIndex: 1,
+            plan: slaPlan,
+            triggerEventId: triggerEventId,
+            startedAt: now));
+
+        return workOrder;
     }
 
     /// <summary>Создаёт наряд без организации: ответственного определить не удалось.</summary>
     /// <param name="primaryIncidentId">Инцидент, по которому нужен ручной разбор.</param>
     /// <param name="categoryCode">Код категории.</param>
+    /// <param name="cityCode">Код города, если он известен при маршрутизации.</param>
     /// <param name="assetId">Объект инфраструктуры, если известен.</param>
     /// <param name="latitude">Широта.</param>
     /// <param name="longitude">Долгота.</param>
     /// <param name="projectionVersion">Версия каталога, по которой принималось решение.</param>
+    /// <param name="reason">Причина передачи на ручной разбор.</param>
     /// <param name="now">Момент создания.</param>
     /// <returns>Наряд в статусе <see cref="WorkOrderStatus.ManualReview"/> без организации.</returns>
     public static WorkOrder CreateForManualReview(
         Guid primaryIncidentId,
         string categoryCode,
+        string? cityCode,
         Guid? assetId,
         double latitude,
         double longitude,
         long projectionVersion,
+        string reason,
         DateTimeOffset now)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryCode);
         ArgumentOutOfRangeException.ThrowIfLessThan(projectionVersion, 1);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
         return new WorkOrder
         {
             Id = Guid.CreateVersion7(),
             PrimaryIncidentId = primaryIncidentId,
             CategoryCode = categoryCode,
+            CityCode = cityCode,
             AssetId = assetId,
             Latitude = latitude,
             Longitude = longitude,
@@ -141,6 +203,7 @@ public sealed class WorkOrder
             CreatedAt = now,
             UpdatedAt = now,
             AssignedAt = now,
+            ManualReviewReason = reason,
         };
     }
 }
