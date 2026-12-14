@@ -1,7 +1,9 @@
 using Contracts.Events;
 using DispatchService.Api.Authorization;
+using DispatchService.Api.Contracts;
 using DispatchService.Application.Abstractions;
 using DispatchService.Application.WorkOrders;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,12 +13,14 @@ namespace DispatchService.Api.Controllers;
 /// Карточка наряда для диспетчера организации.
 /// </summary>
 /// <param name="query">Чтение наряда.</param>
+/// <param name="sender">Отправка команд.</param>
 /// <param name="currentUser">Текущий пользователь запроса.</param>
 [ApiController]
 [Authorize(Roles = DispatchRoles.Dispatcher)]
 [Route("api/v1/work-orders")]
 public sealed class WorkOrdersController(
     IWorkOrderQuery query,
+    ISender sender,
     ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>
@@ -31,20 +35,9 @@ public sealed class WorkOrdersController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(Guid workOrderId, CancellationToken cancellationToken)
     {
-        if (currentUser.UserId is null)
+        if (RequireUserAndOrganization(out _, out var organizationId) is { } problem)
         {
-            return ProblemResult(
-                StatusCodes.Status401Unauthorized,
-                "Пользователь не определён",
-                "В токене нет идентификатора пользователя: ожидается claim employeeId или sub.");
-        }
-
-        if (currentUser.OrganizationId is not { } organizationId || organizationId == Guid.Empty)
-        {
-            return ProblemResult(
-                StatusCodes.Status403Forbidden,
-                "Пользователь не привязан к организации",
-                "В токене нет claim organizationId.");
+            return problem;
         }
 
         try
@@ -61,6 +54,140 @@ public sealed class WorkOrdersController(
         {
             return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
         }
+    }
+
+    /// <summary>
+    /// Принимает наряд организацией. Повторный accept идемпотентен.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/accept")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Accept(Guid workOrderId, CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new AcceptWorkOrderCommand(
+                    workOrderId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Отклоняет наряд организацией и переводит его в ручной разбор.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="request">Причина отказа.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/reject")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Reject(
+        Guid workOrderId,
+        [FromBody] RejectWorkOrderRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request is null || string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Причина отказа не указана",
+                "Для отклонения наряда необходимо передать непустую причину.");
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new RejectWorkOrderCommand(
+                    workOrderId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    request.Reason.Trim(),
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status400BadRequest, "Некорректный запрос", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
+    private ObjectResult? RequireUserAndOrganization(out Guid actorId, out Guid organizationId)
+    {
+        actorId = Guid.Empty;
+        organizationId = Guid.Empty;
+
+        if (currentUser.UserId is not { } userId)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "В токене нет идентификатора пользователя: ожидается claim employeeId или sub.");
+        }
+
+        if (currentUser.OrganizationId is not { } organization || organization == Guid.Empty)
+        {
+            return ProblemResult(
+                StatusCodes.Status403Forbidden,
+                "Пользователь не привязан к организации",
+                "В токене нет claim organizationId.");
+        }
+
+        actorId = userId;
+        organizationId = organization;
+        return null;
     }
 
     private ObjectResult ProblemResult(int statusCode, string title, string detail)

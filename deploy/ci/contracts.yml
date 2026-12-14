@@ -93,8 +93,9 @@ events:
       - notify
   - event: WorkOrderAccepted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-accepted.schema.json
     consumers:
       - audit
       - billing
@@ -102,8 +103,9 @@ events:
       - notify
   - event: WorkOrderRejectedByContractor
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-rejected-by-contractor.schema.json
     consumers:
       - audit
       - billing

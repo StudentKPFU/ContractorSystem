@@ -1,31 +1,18 @@
-using DispatchService.Application.WorkOrders;
-using DispatchService.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using DispatchService.Domain.WorkOrders;
 
-namespace DispatchService.Infrastructure.WorkOrders;
+namespace DispatchService.Application.WorkOrders;
 
 /// <summary>
-/// Читает карточку наряда с проверкой принадлежности организации.
+/// Преобразует доменный наряд в карточку для API.
 /// </summary>
-/// <param name="dbContext">Контекст базы Dispatch.</param>
-public sealed class GetWorkOrderHandler(DispatchDbContext dbContext) : IWorkOrderQuery
+public static class WorkOrderViewMapper
 {
-    /// <inheritdoc />
-    public async Task<WorkOrderView> GetAsync(
-        Guid workOrderId,
-        Guid organizationId,
-        CancellationToken cancellationToken)
+    /// <summary>Строит карточку наряда.</summary>
+    /// <param name="workOrder">Наряд с загруженными интервалами SLA.</param>
+    /// <returns>Карточка наряда.</returns>
+    public static WorkOrderView Map(WorkOrder workOrder)
     {
-        var workOrder = await dbContext.WorkOrders
-            .AsNoTracking()
-            .Include(item => item.SlaIntervals)
-            .SingleOrDefaultAsync(item => item.Id == workOrderId, cancellationToken)
-            ?? throw new WorkOrderNotFoundException(workOrderId);
-
-        if (workOrder.ContractorId != organizationId)
-        {
-            throw new WorkOrderAccessDeniedException(workOrderId);
-        }
+        ArgumentNullException.ThrowIfNull(workOrder);
 
         var interval = workOrder.ActiveSlaInterval
             ?? workOrder.SlaIntervals

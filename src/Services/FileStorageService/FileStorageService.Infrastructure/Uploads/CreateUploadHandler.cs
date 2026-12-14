@@ -1,3 +1,4 @@
+using Contracts.Common;
 using FileStorageService.Application.Abstractions;
 using FileStorageService.Application.Attachments;
 using FileStorageService.Application.Options;
@@ -62,7 +63,7 @@ public sealed class CreateUploadHandler(
 
         var sessionId = Guid.CreateVersion7();
         var objectKey = AttachmentObjectKeys.Create(ownerId, sessionId, contentType);
-        var issuedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
+        var issuedAt = DateTimeOffset.UtcNow.TruncateToMicroseconds();
         var lifetime = minioOptions.Value.UploadPolicyLifetime;
 
         var session = UploadSession.Create(
@@ -165,6 +166,4 @@ public sealed class CreateUploadHandler(
         }
     }
 
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

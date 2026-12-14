@@ -1,3 +1,4 @@
+using Contracts.Common;
 using Contracts.Events;
 using Contracts.Events.Catalog;
 using Contracts.Messaging.Outbox;
@@ -42,7 +43,7 @@ public sealed class CatalogVersionPublisher(
 
         var items = await snapshotSource.BuildAsync(scope, cancellationToken);
         var checksum = CatalogChecksum.Compute(items);
-        var publishedAt = TruncateToMicroseconds(DateTimeOffset.UtcNow);
+        var publishedAt = DateTimeOffset.UtcNow.TruncateToMicroseconds();
 
         var currentVersion = await dbContext.CatalogVersions
             .Where(version => version.Scope == scope)
@@ -149,6 +150,4 @@ public sealed class CatalogVersionPublisher(
            + items.TeamMembers.Count
            + items.SlaRules.Count;
 
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/work-order-rejected-by-contractor.schema.json",
+  "title": "WorkOrderRejectedByContractor v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "WorkOrderRejectedByContractor"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "workOrderId",
+            "contractorId",
+            "rejectedBy",
+            "reason",
+            "rejectedAt"
+          ],
+          "properties": {
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contractorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "rejectedBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rejectedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

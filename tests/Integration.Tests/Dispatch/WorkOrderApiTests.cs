@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using Contracts.Events;
+using Contracts.Events.WorkOrder;
+using Contracts.Messaging.Outbox;
 using DispatchService.Application.WorkOrders;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -120,6 +123,248 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Null(body.SlaInterval.StoppedAt);
     }
 
+    [Fact]
+    public async Task Accept_TransitionsToAcceptedAndPublishesEvent()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+        var request = CreateRequest(
+            workOrderId,
+            actorId,
+            _contractorId,
+            "Dispatcher",
+            HttpMethod.Post,
+            action: "/accept");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+
+        Assert.NotNull(body);
+        Assert.Equal("Accepted", body.Status);
+        Assert.Equal(actorId, body.AcceptedBy);
+        Assert.NotNull(body.AcceptedAt);
+        Assert.NotNull(body.SlaInterval);
+        Assert.Null(body.SlaInterval.StopReason);
+        Assert.Null(body.SlaInterval.StoppedAt);
+
+        var stored = await LoadWorkOrderAsync(workOrderId);
+
+        Assert.Equal(WorkOrderStatus.Accepted, stored.Status);
+        Assert.Equal(actorId, stored.AcceptedBy);
+        Assert.Equal(1, stored.Version);
+        Assert.NotNull(stored.ActiveSlaInterval);
+
+        var outbox = Assert.Single(await GetOutboxAsync(workOrderId));
+        var envelope = EventSerializer.Deserialize<EventEnvelope<WorkOrderAcceptedV1>>(outbox.Payload);
+
+        Assert.Equal(EventTypeNames.WorkOrderAccepted, envelope.EventType);
+        Assert.Equal(workOrderId, envelope.Payload.WorkOrderId);
+        Assert.Equal(_contractorId, envelope.Payload.ContractorId);
+        Assert.Equal(actorId, envelope.Payload.AcceptedBy);
+        Assert.Equal(actorId, envelope.ActorId);
+        Assert.Equal("Dispatcher", envelope.ActorRole);
+    }
+
+    [Fact]
+    public async Task Accept_Twice_ReturnsSameStateWithoutSecondEvent()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+
+        var first = await _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+        var second = await _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Single(await GetOutboxAsync(workOrderId));
+    }
+
+    [Fact]
+    public async Task Reject_TransitionsToManualReviewStopsSlaAndPublishesEvent()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+        var request = CreateRequest(
+            workOrderId,
+            actorId,
+            _contractorId,
+            "Dispatcher",
+            HttpMethod.Post,
+            JsonContent.Create(new { reason = "Не наш профиль." }),
+            "/reject");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+
+        Assert.NotNull(body);
+        Assert.Equal("ManualReview", body.Status);
+        Assert.Equal(actorId, body.RejectedBy);
+        Assert.Equal("Не наш профиль.", body.RejectionReason);
+        Assert.NotNull(body.SlaInterval);
+        Assert.Equal("ManualReview", body.SlaInterval.StopReason);
+        Assert.NotNull(body.SlaInterval.StoppedAt);
+
+        var stored = await LoadWorkOrderAsync(workOrderId);
+
+        Assert.Equal(WorkOrderStatus.ManualReview, stored.Status);
+        Assert.Equal(actorId, stored.RejectedBy);
+        Assert.Equal("Не наш профиль.", stored.RejectionReason);
+        Assert.Equal(1, stored.Version);
+        var interval = Assert.Single(stored.SlaIntervals);
+        Assert.False(interval.IsActive);
+        Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
+
+        var outbox = Assert.Single(await GetOutboxAsync(workOrderId));
+        var envelope = EventSerializer.Deserialize<EventEnvelope<WorkOrderRejectedByContractorV1>>(outbox.Payload);
+
+        Assert.Equal(EventTypeNames.WorkOrderRejectedByContractor, envelope.EventType);
+        Assert.Equal(workOrderId, envelope.Payload.WorkOrderId);
+        Assert.Equal(actorId, envelope.Payload.RejectedBy);
+        Assert.Equal("Не наш профиль.", envelope.Payload.Reason);
+        Assert.Equal(actorId, envelope.ActorId);
+    }
+
+    [Fact]
+    public async Task Reject_Twice_ReturnsSameStateWithoutSecondEvent()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+        var first = CreateRequest(
+            workOrderId,
+            actorId,
+            _contractorId,
+            "Dispatcher",
+            HttpMethod.Post,
+            JsonContent.Create(new { reason = "Не наш профиль." }),
+            "/reject");
+        var second = CreateRequest(
+            workOrderId,
+            actorId,
+            _contractorId,
+            "Dispatcher",
+            HttpMethod.Post,
+            JsonContent.Create(new { reason = "Другая причина." }),
+            "/reject");
+
+        var firstResponse = await _client.SendAsync(first);
+        var secondResponse = await _client.SendAsync(second);
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Single(await GetOutboxAsync(workOrderId));
+
+        var stored = await LoadWorkOrderAsync(workOrderId);
+
+        Assert.Equal("Не наш профиль.", stored.RejectionReason);
+    }
+
+    [Fact]
+    public async Task Accept_AfterReject_ReturnsConflict()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+
+        var rejectResponse = await _client.SendAsync(
+            CreateRequest(
+                workOrderId,
+                actorId,
+                _contractorId,
+                "Dispatcher",
+                HttpMethod.Post,
+                JsonContent.Create(new { reason = "Не наш профиль." }),
+                "/reject"));
+        var acceptResponse = await _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+
+        Assert.Equal(HttpStatusCode.OK, rejectResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, acceptResponse.StatusCode);
+        Assert.Single(await GetOutboxAsync(workOrderId));
+    }
+
+    [Fact]
+    public async Task Reject_AfterAccept_ReturnsConflict()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+
+        var acceptResponse = await _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+        var rejectResponse = await _client.SendAsync(
+            CreateRequest(
+                workOrderId,
+                actorId,
+                _contractorId,
+                "Dispatcher",
+                HttpMethod.Post,
+                JsonContent.Create(new { reason = "Не наш профиль." }),
+                "/reject"));
+
+        Assert.Equal(HttpStatusCode.OK, acceptResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, rejectResponse.StatusCode);
+        Assert.Single(await GetOutboxAsync(workOrderId));
+    }
+
+    [Fact]
+    public async Task Reject_WithEmptyReason_ReturnsBadRequest()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var request = CreateRequest(
+            workOrderId,
+            Guid.CreateVersion7(),
+            _contractorId,
+            "Dispatcher",
+            HttpMethod.Post,
+            JsonContent.Create(new { reason = " " }),
+            "/reject");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(await GetOutboxAsync(workOrderId));
+    }
+
+    [Fact]
+    public async Task Accept_ForeignOrganization_ReturnsForbidden()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var request = CreateRequest(
+            workOrderId,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            "Dispatcher",
+            HttpMethod.Post,
+            action: "/accept");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accept_ConcurrentRequests_CreateSingleEvent()
+    {
+        var workOrderId = await SeedWorkOrderAsync();
+        var actorId = Guid.CreateVersion7();
+
+        var first = _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+        var second = _client.SendAsync(
+            CreateRequest(workOrderId, actorId, _contractorId, "Dispatcher", HttpMethod.Post, action: "/accept"));
+
+        var responses = await Task.WhenAll(first, second);
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Single(await GetOutboxAsync(workOrderId));
+    }
+
     private async Task<Guid> SeedWorkOrderAsync()
     {
         using var scope = _factory.Services.CreateScope();
@@ -148,15 +393,45 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
         return workOrder.Id;
     }
 
+    private async Task<WorkOrder> LoadWorkOrderAsync(Guid workOrderId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+
+        return await dbContext.WorkOrders
+            .AsNoTracking()
+            .Include(item => item.SlaIntervals)
+            .SingleAsync(item => item.Id == workOrderId);
+    }
+
+    private async Task<IReadOnlyList<OutboxMessage>> GetOutboxAsync(Guid workOrderId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+        var aggregateId = workOrderId.ToString();
+
+        return await dbContext.Outbox
+            .AsNoTracking()
+            .Where(item => item.AggregateId == aggregateId)
+            .OrderBy(item => item.Id)
+            .ToListAsync();
+    }
+
     private static HttpRequestMessage CreateRequest(
         Guid workOrderId,
         Guid actorId,
         Guid organizationId,
-        string role)
+        string role,
+        HttpMethod? method = null,
+        HttpContent? content = null,
+        string? action = null)
     {
         var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"/api/v1/work-orders/{workOrderId}");
+            method ?? HttpMethod.Get,
+            $"/api/v1/work-orders/{workOrderId}{action}")
+        {
+            Content = content,
+        };
 
         request.Headers.Add(TestAuthHandler.EmployeeIdHeader, actorId.ToString());
         request.Headers.Add(TestAuthHandler.OrganizationIdHeader, organizationId.ToString());

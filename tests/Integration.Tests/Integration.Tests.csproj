@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Contracts\Contracts.Events\Contracts.Events.csproj" />
+    <ProjectReference Include="..\..\src\Contracts\Contracts.Common\Contracts.Common.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Application\DispatchService.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Api\DispatchService.Api.csproj" />

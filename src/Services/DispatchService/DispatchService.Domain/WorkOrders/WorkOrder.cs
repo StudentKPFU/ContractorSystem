@@ -50,6 +50,9 @@ public sealed class WorkOrder
     /// <summary>Версия назначения: увеличивается при переназначении.</summary>
     public int AssignmentVersion { get; private set; }
 
+    /// <summary>Версия строки для оптимистической конкурентности.</summary>
+    public long Version { get; private set; }
+
     /// <summary>Момент создания.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -91,6 +94,65 @@ public sealed class WorkOrder
 
     /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
     public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
+
+    /// <summary>
+    /// Принимает наряд организацией.
+    /// </summary>
+    /// <param name="acceptedBy">Сотрудник, принявший наряд.</param>
+    /// <param name="now">Момент принятия.</param>
+    /// <exception cref="InvalidOperationException">Наряд не находится в состоянии Assigned или у него нет SLA.</exception>
+    public void Accept(Guid acceptedBy, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(acceptedBy, Guid.Empty);
+
+        if (Status != WorkOrderStatus.Assigned)
+        {
+            throw new InvalidOperationException(
+                $"Принять наряд в состоянии {Status} нельзя.");
+        }
+
+        if (ActiveSlaInterval is null)
+        {
+            throw new InvalidOperationException(
+                $"У назначенного наряда {Id} отсутствует активный интервал SLA.");
+        }
+
+        Status = WorkOrderStatus.Accepted;
+        AcceptedAt = now;
+        AcceptedBy = acceptedBy;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Отклоняет наряд организацией и переводит его в ручной разбор.
+    /// </summary>
+    /// <param name="rejectedBy">Сотрудник, отклонивший наряд.</param>
+    /// <param name="reason">Причина отказа.</param>
+    /// <param name="now">Момент отказа.</param>
+    /// <exception cref="InvalidOperationException">Наряд не находится в состоянии Assigned или у него нет SLA.</exception>
+    public void RejectByContractor(Guid rejectedBy, string reason, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(rejectedBy, Guid.Empty);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        if (Status != WorkOrderStatus.Assigned)
+        {
+            throw new InvalidOperationException(
+                $"Отклонить наряд в состоянии {Status} нельзя.");
+        }
+
+        var interval = ActiveSlaInterval
+            ?? throw new InvalidOperationException(
+                $"У назначенного наряда {Id} отсутствует активный интервал SLA.");
+
+        interval.Stop(SlaStopReason.ManualReview, now);
+
+        Status = WorkOrderStatus.ManualReview;
+        RejectedAt = now;
+        RejectedBy = rejectedBy;
+        RejectionReason = reason;
+        Touch(now);
+    }
 
     /// <summary>
     /// Назначает наряд организации по снимку инцидента.
@@ -205,5 +267,11 @@ public sealed class WorkOrder
             AssignedAt = now,
             ManualReviewReason = reason,
         };
+    }
+
+    private void Touch(DateTimeOffset now)
+    {
+        UpdatedAt = now;
+        Version++;
     }
 }

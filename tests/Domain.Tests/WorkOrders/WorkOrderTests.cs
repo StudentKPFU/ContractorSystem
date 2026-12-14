@@ -113,6 +113,86 @@ public sealed class WorkOrderTests
     }
 
     [Fact]
+    public void Accept_ChangesStatusAndKeepsSlaActive()
+    {
+        var workOrder = CreateWorkOrder();
+        var actorId = Guid.CreateVersion7();
+        var acceptedAt = Now.AddMinutes(5);
+
+        workOrder.Accept(actorId, acceptedAt);
+
+        Assert.Equal(WorkOrderStatus.Accepted, workOrder.Status);
+        Assert.Equal(acceptedAt, workOrder.AcceptedAt);
+        Assert.Equal(actorId, workOrder.AcceptedBy);
+        Assert.Equal(acceptedAt, workOrder.UpdatedAt);
+        Assert.Equal(1, workOrder.Version);
+        Assert.NotNull(workOrder.ActiveSlaInterval);
+        Assert.True(workOrder.ActiveSlaInterval!.IsActive);
+        Assert.Null(workOrder.ActiveSlaInterval.StoppedAt);
+    }
+
+    [Fact]
+    public void RejectByContractor_StopsSlaAndMovesToManualReview()
+    {
+        var workOrder = CreateWorkOrder();
+        var actorId = Guid.CreateVersion7();
+        var rejectedAt = Now.AddMinutes(10);
+
+        workOrder.RejectByContractor(actorId, "Не наш профиль.", rejectedAt);
+
+        Assert.Equal(WorkOrderStatus.ManualReview, workOrder.Status);
+        Assert.Equal(rejectedAt, workOrder.RejectedAt);
+        Assert.Equal(actorId, workOrder.RejectedBy);
+        Assert.Equal("Не наш профиль.", workOrder.RejectionReason);
+        Assert.Null(workOrder.ManualReviewReason);
+        Assert.Equal(rejectedAt, workOrder.UpdatedAt);
+        Assert.Equal(1, workOrder.Version);
+        var interval = Assert.Single(workOrder.SlaIntervals);
+        Assert.False(interval.IsActive);
+        Assert.Equal(rejectedAt, interval.StoppedAt);
+        Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
+    }
+
+    [Fact]
+    public void Accept_AfterReject_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.RejectByContractor(Guid.CreateVersion7(), "Причина", Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void Accept_Twice_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void RejectByContractor_Twice_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.RejectByContractor(Guid.CreateVersion7(), "Причина", Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.RejectByContractor(Guid.CreateVersion7(), "Другая причина", Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void RejectByContractor_WithoutReason_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+
+        Assert.Throws<ArgumentException>(
+            () => workOrder.RejectByContractor(Guid.CreateVersion7(), " ", Now));
+    }
+
+    [Fact]
     public void Assign_WithoutContractor_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => CreateWorkOrder(contractorId: Guid.Empty));

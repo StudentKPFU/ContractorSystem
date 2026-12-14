@@ -27,6 +27,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(workOrder => workOrder.ProjectionVersion).HasColumnName("projection_version").IsRequired();
         builder.Property(workOrder => workOrder.AssignmentVersion).HasColumnName("assignment_version").IsRequired();
+        builder.Property(workOrder => workOrder.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
         builder.Property(workOrder => workOrder.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(workOrder => workOrder.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.Property(workOrder => workOrder.AssignedAt).HasColumnName("assigned_at").IsRequired();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
+using Contracts.Common;
 using Contracts.Events;
 using Contracts.Events.Incident;
 using Contracts.Events.WorkOrder;
@@ -411,10 +412,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
                 AttachmentIds = [],
                 // Incident Service создаёт события с точностью до микросекунд — повторяем это,
                 // иначе значение в БД (timestamptz) и в событии разойдутся на тики.
-                RegisteredAt = TruncateToMicroseconds(DateTimeOffset.UtcNow),
+                RegisteredAt = DateTimeOffset.UtcNow.TruncateToMicroseconds(),
             },
             correlationId: Guid.CreateVersion7());
-
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

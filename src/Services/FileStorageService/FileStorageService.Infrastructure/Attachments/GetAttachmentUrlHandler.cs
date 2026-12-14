@@ -1,3 +1,4 @@
+using Contracts.Common;
 using FileStorageService.Application.Abstractions;
 using FileStorageService.Application.Attachments;
 using FileStorageService.Application.Storage;
@@ -55,7 +56,7 @@ public sealed class GetAttachmentUrlHandler(
         var url = await objectStorage.CreateViewUrlAsync(attachment.ObjectKey, lifetime, cancellationToken)
             .ConfigureAwait(false);
 
-        var expiresAt = TruncateToMicroseconds(DateTimeOffset.UtcNow) + lifetime;
+        var expiresAt = DateTimeOffset.UtcNow.TruncateToMicroseconds() + lifetime;
 
         logger.LogInformation(
             "Выдана ссылка на просмотр вложения {AttachmentId} пользователю {UserId}.",
@@ -65,6 +66,4 @@ public sealed class GetAttachmentUrlHandler(
         return new AttachmentUrlResult(attachment.Id, url, expiresAt);
     }
 
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

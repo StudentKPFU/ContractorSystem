@@ -7,6 +7,8 @@
 | `event-envelope.schema.json` | [docs/events/contracts/event-envelope.schema.json](../docs/events/contracts/event-envelope.schema.json) |
 | `incident/incident-created.schema.json` | [docs/events/contracts/incident/incident-created.schema.json](../docs/events/contracts/incident/incident-created.schema.json) |
 | `dispatch/work-order-assigned.schema.json` | [docs/events/contracts/dispatch/work-order-assigned.schema.json](../docs/events/contracts/dispatch/work-order-assigned.schema.json) |
+| `dispatch/work-order-accepted.schema.json` | [docs/events/contracts/dispatch/work-order-accepted.schema.json](../docs/events/contracts/dispatch/work-order-accepted.schema.json) |
+| `dispatch/work-order-rejected-by-contractor.schema.json` | [docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json](../docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json) |
 
 Раскладка каталогов повторяет `$id` схем: конверт с `$id` `…/contracts/event-envelope.schema.json`
 лежит в корне, событие с `$id` `…/contracts/incident/incident-created.schema.json` — в `incident/`.
