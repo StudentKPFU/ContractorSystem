@@ -22,6 +22,15 @@ public static class EventTypeNames
     /// <summary>Организация отклонила наряд.</summary>
     public const string WorkOrderRejectedByContractor = "WorkOrderRejectedByContractor";
 
+    /// <summary>Наряд назначен одному исполнителю.</summary>
+    public const string WorkOrderAssignedToWorker = "WorkOrderAssignedToWorker";
+
+    /// <summary>Наряд назначен части бригады с главным.</summary>
+    public const string WorkOrderAssignedToTeamMembers = "WorkOrderAssignedToTeamMembers";
+
+    /// <summary>Наряд назначен всей бригаде.</summary>
+    public const string WorkOrderAssignedToWholeCrew = "WorkOrderAssignedToWholeCrew";
+
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
 

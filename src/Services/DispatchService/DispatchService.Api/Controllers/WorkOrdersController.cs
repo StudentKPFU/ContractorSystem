@@ -164,6 +164,201 @@ public sealed class WorkOrdersController(
         }
     }
 
+    /// <summary>
+    /// Назначает наряд одному исполнителю организации.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="request">Исполнитель.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/assignments/worker")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> AssignToWorker(
+        Guid workOrderId,
+        [FromBody] AssignWorkOrderToWorkerRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request?.WorkerId is not { } workerId || workerId == Guid.Empty)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Исполнитель не указан",
+                "Для назначения необходимо передать идентификатор исполнителя.");
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new AssignWorkOrderToWorkerCommand(
+                    workOrderId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    workerId,
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status422UnprocessableEntity, "Назначение не выполнено", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Назначает наряд части бригады или всей бригаде с выбранным главным.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="request">Бригада, состав и главный.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/assignments/team-members")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> AssignToTeamMembers(
+        Guid workOrderId,
+        [FromBody] AssignWorkOrderToTeamMembersRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request?.TeamId is not { } teamId || teamId == Guid.Empty
+            || request.LeadWorkerId is not { } leadWorkerId || leadWorkerId == Guid.Empty)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Не указаны бригада или главный",
+                "Для назначения необходимо передать бригаду, состав и главного.");
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new AssignWorkOrderToTeamMembersCommand(
+                    workOrderId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    teamId,
+                    request.WorkerIds ?? [],
+                    leadWorkerId,
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status422UnprocessableEntity, "Назначение не выполнено", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Назначает наряд всей бригаде со штатным бригадиром.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="request">Бригада.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/assignments/whole-crew")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> AssignToWholeCrew(
+        Guid workOrderId,
+        [FromBody] AssignWorkOrderToWholeCrewRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request?.TeamId is not { } teamId || teamId == Guid.Empty)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Не указана бригада",
+                "Для назначения необходимо передать идентификатор бригады.");
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new AssignWorkOrderToWholeCrewCommand(
+                    workOrderId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    teamId,
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status422UnprocessableEntity, "Назначение не выполнено", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
     private ObjectResult? RequireUserAndOrganization(out Guid actorId, out Guid organizationId)
     {
         actorId = Guid.Empty;

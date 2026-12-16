@@ -1,3 +1,5 @@
+using MediatR;
+
 namespace DispatchService.Application.WorkOrders;
 
 /// <summary>Команда принятия наряда.</summary>
@@ -11,7 +13,7 @@ public sealed record AcceptWorkOrderCommand(
     Guid ActorId,
     Guid OrganizationId,
     string ActorRole,
-    Guid CorrelationId) : ICommand<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderView>;
 
 /// <summary>Команда отказа организации от наряда.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -26,4 +28,4 @@ public sealed record RejectWorkOrderCommand(
     Guid OrganizationId,
     string ActorRole,
     string Reason,
-    Guid CorrelationId) : ICommand<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderView>;

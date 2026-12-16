@@ -25,6 +25,7 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="ClosedAt">Момент закрытия.</param>
 /// <param name="CloseReason">Причина закрытия.</param>
 /// <param name="SlaInterval">Активный или последний интервал SLA.</param>
+/// <param name="Assignment">Текущее назначение исполнителей, если оно уже создано.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -49,7 +50,26 @@ public sealed record WorkOrderView(
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,
     string? CloseReason,
-    SlaIntervalView? SlaInterval);
+    SlaIntervalView? SlaInterval,
+    WorkOrderAssignmentView? Assignment = null);
+
+/// <summary>Текущее назначение исполнителей в карточке наряда.</summary>
+/// <param name="Id">Идентификатор назначения.</param>
+/// <param name="TargetKind">Способ назначения.</param>
+/// <param name="TeamId">Бригада, если назначение выполнено по бригаде.</param>
+/// <param name="AssignedAt">Момент назначения.</param>
+/// <param name="Workers">Назначенные исполнители и их роли.</param>
+public sealed record WorkOrderAssignmentView(
+    Guid Id,
+    string TargetKind,
+    Guid? TeamId,
+    DateTimeOffset AssignedAt,
+    IReadOnlyList<WorkOrderAssignmentWorkerView> Workers);
+
+/// <summary>Исполнитель в текущем назначении.</summary>
+/// <param name="WorkerId">Идентификатор сотрудника.</param>
+/// <param name="Role">Роль в назначении.</param>
+public sealed record WorkOrderAssignmentWorkerView(Guid WorkerId, string Role);
 
 /// <summary>Интервал SLA в карточке наряда.</summary>
 /// <param name="Id">Идентификатор интервала.</param>

@@ -18,8 +18,41 @@ public sealed class AcceptWorkOrderHandler(
     IDispatchDbContext dbContext,
     IOutboxWriter outbox) : IRequestHandler<AcceptWorkOrderCommand, WorkOrderView>
 {
+    private const int MaxAttempts = 2;
+
     /// <inheritdoc />
-    public async Task<WorkOrderView> Handle(
+    public Task<WorkOrderView> Handle(
+        AcceptWorkOrderCommand request,
+        CancellationToken cancellationToken)
+        => ExecuteWithRetryAsync(request, cancellationToken);
+
+    private async Task<WorkOrderView> ExecuteWithRetryAsync(
+        AcceptWorkOrderCommand request,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            try
+            {
+                return await HandleCoreAsync(request, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxAttempts - 1)
+            {
+                dbContext.ClearChangeTracker();
+            }
+            catch (DbUpdateConcurrencyException exception)
+            {
+                dbContext.ClearChangeTracker();
+
+                throw new WorkOrderStateConflictException(
+                    $"Состояние наряда изменилось: {exception.Message}");
+            }
+        }
+
+        throw new WorkOrderStateConflictException("Не удалось сохранить изменения после конфликта конкурентности.");
+    }
+
+    private async Task<WorkOrderView> HandleCoreAsync(
         AcceptWorkOrderCommand request,
         CancellationToken cancellationToken)
     {
@@ -65,6 +98,7 @@ public sealed class AcceptWorkOrderHandler(
         };
 
         outbox.Enqueue(envelope, AggregateTypes.WorkOrder, workOrder.Id.ToString());
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         return WorkOrderViewMapper.Map(workOrder);
     }

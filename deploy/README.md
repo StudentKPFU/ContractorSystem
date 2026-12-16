@@ -216,6 +216,11 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
 Порядок: `auth`-профиль → `./deploy/keycloak/sync-roles.sh` (нужна роль CityAdmin) →
 запустить NSI → `./deploy/nsi/seed.py`.
 
+Seed также добавляет бригады `ald-2` (6 человек) и `water-2` (5 человек) для проверки
+назначения состава. Существующие `ald-1` и `water-1` не меняются. У `ald-worker-02`
+выставлен `CanBeLead`, чтобы проверить назначение части бригады с главным, отличным
+от штатного бригадира.
+
 ## Kafka
 
 Один брокер в KRaft-режиме без ZooKeeper (ADR-018). Топики создаёт init-контейнер

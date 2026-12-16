@@ -122,8 +122,9 @@ events:
       - notify
   - event: WorkOrderAssignedToWorker
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-worker.schema.json
     consumers:
       - audit
       - billing
@@ -131,8 +132,9 @@ events:
       - notify
   - event: WorkOrderAssignedToTeamMembers
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-team-members.schema.json
     consumers:
       - audit
       - billing
@@ -140,8 +142,9 @@ events:
       - notify
   - event: WorkOrderAssignedToWholeCrew
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-whole-crew.schema.json
     consumers:
       - audit
       - billing

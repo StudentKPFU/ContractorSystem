@@ -54,6 +54,20 @@ public static class WorkOrderViewMapper
                     interval.ReactionDeadline,
                     interval.ResolutionDeadline,
                     interval.StoppedAt,
-                    interval.StopReason?.ToString()));
+                    interval.StopReason?.ToString()),
+            Assignment: workOrder.CurrentAssignment is { } assignment
+                ? new WorkOrderAssignmentView(
+                    assignment.Id,
+                    assignment.TargetKind.ToString(),
+                    assignment.TeamId,
+                    assignment.AssignedAt,
+                    [
+                        .. assignment.Workers
+                            .OrderBy(worker => worker.WorkerId)
+                            .Select(worker => new WorkOrderAssignmentWorkerView(
+                                worker.WorkerId,
+                                worker.Role.ToString())),
+                    ])
+                : null);
     }
 }

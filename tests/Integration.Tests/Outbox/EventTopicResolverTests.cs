@@ -13,6 +13,9 @@ public sealed class EventTopicResolverTests
     [InlineData(EventTypeNames.WorkOrderAssigned)]
     [InlineData(EventTypeNames.WorkOrderAccepted)]
     [InlineData(EventTypeNames.WorkOrderRejectedByContractor)]
+    [InlineData(EventTypeNames.WorkOrderAssignedToWorker)]
+    [InlineData(EventTypeNames.WorkOrderAssignedToTeamMembers)]
+    [InlineData(EventTypeNames.WorkOrderAssignedToWholeCrew)]
     public void Resolve_WorkOrderEvent_ReturnsWorkOrderTopic(string eventType)
     {
         var resolver = new EventTopicResolver();

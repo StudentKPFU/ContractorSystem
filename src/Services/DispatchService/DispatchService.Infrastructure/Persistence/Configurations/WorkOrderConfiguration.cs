@@ -51,6 +51,15 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .HasField("_slaIntervals")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder
+            .HasMany(workOrder => workOrder.Assignments)
+            .WithOne()
+            .HasForeignKey(assignment => assignment.WorkOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(workOrder => workOrder.Assignments)
+            .HasField("_assignments")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // Очередь организации: «мои наряды в работе». Понадобится для W-11.
         builder
             .HasIndex(workOrder => new { workOrder.ContractorId, workOrder.Status })

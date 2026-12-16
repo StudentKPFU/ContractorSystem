@@ -6,6 +6,7 @@ using Contracts.Messaging.Kafka;
 using DispatchService.Api.Middleware;
 using DispatchService.Api.Security;
 using DispatchService.Application.Abstractions;
+using DispatchService.Application.Assignments;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
@@ -14,7 +15,7 @@ using DispatchService.Application.Sla;
 using DispatchService.Application.WorkOrders;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
-using DispatchService.Infrastructure.Behaviors;
+using DispatchService.Infrastructure.Assignments;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
 using DispatchService.Infrastructure.Sla;
@@ -52,17 +53,18 @@ public sealed class Program
             options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
-        // Прикладные обработчики видят DbSet-ы; HTTP-команды сохраняет MediatR pipeline behavior.
+        // Прикладные обработчики видят DbSet-ы и сами сохраняют изменения.
         builder.Services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
 
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
         builder.Services.AddScoped<IWorkOrderQuery, GetWorkOrderHandler>();
+        builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
+        builder.Services.AddScoped<WorkOrderAssignmentService>();
         builder.Services.AddMediatR(configuration =>
         {
             configuration.RegisterServicesFromAssembly(typeof(AcceptWorkOrderHandler).Assembly);
-            configuration.AddOpenBehavior(typeof(TransactionalCommandBehavior<,>));
         });
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();

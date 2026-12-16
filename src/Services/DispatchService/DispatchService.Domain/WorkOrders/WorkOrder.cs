@@ -11,6 +11,7 @@ namespace DispatchService.Domain.WorkOrders;
 public sealed class WorkOrder
 {
     private readonly List<SlaInterval> _slaIntervals = [];
+    private readonly List<WorkOrderAssignment> _assignments = [];
 
     private WorkOrder()
     {
@@ -92,8 +93,14 @@ public sealed class WorkOrder
     /// <summary>Интервалы SLA наряда.</summary>
     public IReadOnlyCollection<SlaInterval> SlaIntervals => _slaIntervals;
 
+    /// <summary>Назначения исполнителей внутри организации.</summary>
+    public IReadOnlyCollection<WorkOrderAssignment> Assignments => _assignments;
+
     /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
     public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
+
+    /// <summary>Текущее активное назначение исполнителей; <c>null</c>, если назначения нет.</summary>
+    public WorkOrderAssignment? CurrentAssignment => _assignments.SingleOrDefault(assignment => assignment.IsActive);
 
     /// <summary>
     /// Принимает наряд организацией.
@@ -151,6 +158,43 @@ public sealed class WorkOrder
         RejectedAt = now;
         RejectedBy = rejectedBy;
         RejectionReason = reason;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Добавляет первичное назначение исполнителей.
+    /// </summary>
+    /// <param name="assignment">Назначение, относящееся к этому наряду и его организации.</param>
+    /// <param name="now">Момент назначения.</param>
+    /// <exception cref="ArgumentException">Назначение относится к другому наряду или организации.</exception>
+    /// <exception cref="InvalidOperationException">Наряд не в состоянии Accepted или уже имеет активное назначение.</exception>
+    public void AssignWorkers(WorkOrderAssignment assignment, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+
+        if (assignment.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Назначение относится к другому наряду.", nameof(assignment));
+        }
+
+        if (assignment.ContractorId != ContractorId)
+        {
+            throw new ArgumentException("Назначение относится к другой организации.", nameof(assignment));
+        }
+
+        if (Status != WorkOrderStatus.Accepted)
+        {
+            throw new InvalidOperationException(
+                $"Назначить исполнителей в состоянии {Status} нельзя.");
+        }
+
+        if (_assignments.Any(item => item.IsActive))
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} уже есть активное назначение исполнителей.");
+        }
+
+        _assignments.Add(assignment);
         Touch(now);
     }
 
