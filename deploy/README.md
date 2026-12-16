@@ -71,6 +71,12 @@ ClickHouse хранит журнал событий Audit Service. По умол
 а выдача должна логически дедуплицировать их по `event_id` и отдельно обнаруживать
 повторы с несовпадающим SHA-256. Kafka остаётся источником offsets consumer group Audit.
 
+Audit Service читает шесть обычных бизнес-топиков группы `audit`; DLQ в журнал не входят.
+Для запуска API локально задайте `ClickHouse__BaseUrl=http://localhost:8123/`,
+`ClickHouse__Username`, `ClickHouse__Password` и при необходимости
+`AuditKafka__BootstrapServers=localhost:9092`. Параметр `ClickHouse__Password`
+должен совпадать с `CLICKHOUSE_PASSWORD` из `deploy/.env`.
+
 ## MinIO
 
 Отдельный init-контейнер создаёт приватный bucket `attachments` (имя задаётся `MINIO_BUCKET`).

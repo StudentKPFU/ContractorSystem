@@ -14,7 +14,7 @@ erDiagram
         int event_version
         timestamp occurred_at "бизнес-время события"
         timestamp ingested_at "время записи в ClickHouse"
-        uuid correlation_id
+        uuid correlation_id "обязательное поле конверта"
         uuid causation_id
         uuid actor_id
         string actor_role
@@ -27,7 +27,7 @@ erDiagram
         string topic
         int kafka_partition
         bigint kafka_offset
-        string raw_value "исходные байты сообщения"
+        string raw_value_base64 "исходные байты сообщения"
         string error_message
         timestamp ingested_at
     }

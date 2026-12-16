@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS audit.event_store
     event_version UInt32,
     occurred_at DateTime64(3, 'UTC'),
     ingested_at DateTime64(3, 'UTC') DEFAULT now64(3, 'UTC'),
-    correlation_id Nullable(UUID),
+    correlation_id UUID,
     causation_id Nullable(UUID),
     actor_id Nullable(UUID),
     actor_role Nullable(String),
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS audit.event_ingest_failure
     topic LowCardinality(String),
     kafka_partition UInt32,
     kafka_offset UInt64,
-    raw_value String,
+    raw_value_base64 String,
     error_message String,
     ingested_at DateTime64(3, 'UTC') DEFAULT now64(3, 'UTC')
 )
