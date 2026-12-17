@@ -20,6 +20,8 @@ public sealed class GetWorkOrderHandler(IDispatchDbContext dbContext) : IWorkOrd
             .Include(item => item.SlaIntervals)
             .Include(item => item.Assignments)
              .ThenInclude(assignment => assignment.Workers)
+            .Include(item => item.Completions)
+             .ThenInclude(completion => completion.Attachments)
             .SingleOrDefaultAsync(item => item.Id == workOrderId, cancellationToken)
             ?? throw new WorkOrderNotFoundException(workOrderId);
 

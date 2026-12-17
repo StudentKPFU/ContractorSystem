@@ -152,8 +152,9 @@ events:
       - notify
   - event: WorkStarted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-started.schema.json
     consumers:
       - audit
       - billing
@@ -161,8 +162,9 @@ events:
       - notify
   - event: WorkCompletionSubmitted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-completion-submitted.schema.json
     consumers:
       - audit
       - billing

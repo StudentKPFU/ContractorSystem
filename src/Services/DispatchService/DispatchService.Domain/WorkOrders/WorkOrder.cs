@@ -12,6 +12,7 @@ public sealed class WorkOrder
 {
     private readonly List<SlaInterval> _slaIntervals = [];
     private readonly List<WorkOrderAssignment> _assignments = [];
+    private readonly List<WorkCompletion> _completions = [];
 
     private WorkOrder()
     {
@@ -96,11 +97,20 @@ public sealed class WorkOrder
     /// <summary>Назначения исполнителей внутри организации.</summary>
     public IReadOnlyCollection<WorkOrderAssignment> Assignments => _assignments;
 
+    /// <summary>Отчёты о выполнении работ.</summary>
+    public IReadOnlyCollection<WorkCompletion> Completions => _completions;
+
     /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
     public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
 
     /// <summary>Текущее активное назначение исполнителей; <c>null</c>, если назначения нет.</summary>
     public WorkOrderAssignment? CurrentAssignment => _assignments.SingleOrDefault(assignment => assignment.IsActive);
+
+    /// <summary>Последний отправленный отчёт о выполнении; <c>null</c>, если отчётов нет.</summary>
+    public WorkCompletion? LatestCompletion => _completions
+        .OrderByDescending(completion => completion.SubmittedAt)
+        .ThenByDescending(completion => completion.Id)
+        .FirstOrDefault();
 
     /// <summary>
     /// Принимает наряд организацией.
@@ -127,6 +137,31 @@ public sealed class WorkOrder
         Status = WorkOrderStatus.Accepted;
         AcceptedAt = now;
         AcceptedBy = acceptedBy;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Начинает работы по принятому наряду.
+    /// </summary>
+    /// <param name="now">Момент начала работ.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted или не имеет активного назначения исполнителей.
+    /// </exception>
+    public void StartWork(DateTimeOffset now)
+    {
+        if (Status != WorkOrderStatus.Accepted)
+        {
+            throw new InvalidOperationException(
+                $"Начать работы в состоянии {Status} нельзя.");
+        }
+
+        if (CurrentAssignment is null)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+        }
+
+        Status = WorkOrderStatus.InProgress;
         Touch(now);
     }
 
@@ -263,6 +298,41 @@ public sealed class WorkOrder
         }
 
         _assignments.Add(assignment);
+    }
+
+    /// <summary>
+    /// Отправляет отчёт о выполнении и переводит наряд на проверку.
+    /// </summary>
+    /// <param name="completion">Отчёт, относящийся к этому наряду.</param>
+    /// <param name="now">Момент отправки отчёта.</param>
+    /// <exception cref="ArgumentException">Отчёт относится к другому наряду.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии InProgress или не имеет активного назначения.
+    /// </exception>
+    public void SubmitCompletion(WorkCompletion completion, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(completion);
+
+        if (completion.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Отчёт относится к другому наряду.", nameof(completion));
+        }
+
+        if (Status != WorkOrderStatus.InProgress)
+        {
+            throw new InvalidOperationException(
+                $"Отправить отчёт в состоянии {Status} нельзя.");
+        }
+
+        if (CurrentAssignment is null)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+        }
+
+        _completions.Add(completion);
+        Status = WorkOrderStatus.CompletionReview;
+        Touch(now);
     }
 
     /// <summary>

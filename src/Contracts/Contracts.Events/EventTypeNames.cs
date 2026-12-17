@@ -34,6 +34,12 @@ public static class EventTypeNames
     /// <summary>Диспетчер изменил состав исполнителей наряда.</summary>
     public const string WorkOrderWorkersReassigned = "WorkOrderWorkersReassigned";
 
+    /// <summary>Работы по наряду начаты.</summary>
+    public const string WorkStarted = "WorkStarted";
+
+    /// <summary>Отправлен отчёт о выполнении работ.</summary>
+    public const string WorkCompletionSubmitted = "WorkCompletionSubmitted";
+
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
 

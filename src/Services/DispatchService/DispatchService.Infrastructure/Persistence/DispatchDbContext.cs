@@ -37,6 +37,12 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     /// <summary>Участники назначений.</summary>
     public DbSet<WorkOrderWorker> WorkOrderWorkers => Set<WorkOrderWorker>();
 
+    /// <summary>Отчёты о выполнении работ.</summary>
+    public DbSet<WorkCompletion> WorkCompletions => Set<WorkCompletion>();
+
+    /// <summary>Вложения отчётов о выполнении.</summary>
+    public DbSet<WorkCompletionAttachment> WorkCompletionAttachments => Set<WorkCompletionAttachment>();
+
     /// <summary>События, ожидающие публикации в Kafka.</summary>
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -104,6 +110,8 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
         modelBuilder.ApplyConfiguration(new SlaIntervalConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderAssignmentConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderWorkerConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkCompletionConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkCompletionAttachmentConfiguration());
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();

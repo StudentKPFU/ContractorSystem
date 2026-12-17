@@ -201,6 +201,74 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("LeadWorkerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_worker_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("RejectionComment")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_comment");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.ToTable("work_completion", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletionAttachment", b =>
+                {
+                    b.Property<Guid>("CompletionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completion_id");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.HasKey("CompletionId", "AttachmentId");
+
+                    b.ToTable("work_completion_attachment", (string)null);
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1030,6 +1098,24 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany("Completions")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletionAttachment", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkCompletion", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("CompletionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderAssignment", b =>
                 {
                     b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
@@ -1058,9 +1144,16 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
                 {
                     b.Navigation("Assignments");
+
+                    b.Navigation("Completions");
 
                     b.Navigation("SlaIntervals");
                 });

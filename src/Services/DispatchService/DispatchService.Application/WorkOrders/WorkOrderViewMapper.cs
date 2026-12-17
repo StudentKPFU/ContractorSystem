@@ -68,6 +68,19 @@ public static class WorkOrderViewMapper
                                 worker.WorkerId,
                                 worker.Role.ToString())),
                     ])
+                : null,
+            Completion: workOrder.LatestCompletion is { } completion
+                ? new WorkOrderCompletionView(
+                    completion.Id,
+                    completion.Status.ToString(),
+                    completion.SubmittedBy,
+                    completion.LeadWorkerId,
+                    completion.AttachmentIds,
+                    completion.Note,
+                    completion.SubmittedAt,
+                    completion.ReviewedBy,
+                    completion.RejectionComment,
+                    completion.ReviewedAt)
                 : null);
     }
 }

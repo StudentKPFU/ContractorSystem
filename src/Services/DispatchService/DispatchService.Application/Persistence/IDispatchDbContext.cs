@@ -24,6 +24,9 @@ public interface IDispatchDbContext
     /// <summary>Назначения исполнителей.</summary>
     DbSet<WorkOrderAssignment> WorkOrderAssignments { get; }
 
+    /// <summary>Отчёты о выполнении работ.</summary>
+    DbSet<WorkCompletion> WorkCompletions { get; }
+
     /// <summary>Сохраняет изменения контекста.</summary>
     /// <returns>Количество затронутых строк.</returns>
     int SaveChanges();

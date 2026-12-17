@@ -5,4 +5,10 @@ public static class DispatchRoles
 {
     /// <summary>Диспетчер организации.</summary>
     public const string Dispatcher = "Dispatcher";
+
+    /// <summary>Исполнитель работ.</summary>
+    public const string Worker = "Worker";
+
+    /// <summary>Штатный бригадир.</summary>
+    public const string Foreman = "Foreman";
 }

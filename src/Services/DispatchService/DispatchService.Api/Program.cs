@@ -62,6 +62,7 @@ public sealed class Program
         builder.Services.AddScoped<IWorkOrderQuery, GetWorkOrderHandler>();
         builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
         builder.Services.AddScoped<WorkOrderAssignmentService>();
+        builder.Services.AddScoped<WorkOrderExecutionService>();
         builder.Services.AddMediatR(configuration =>
         {
             configuration.RegisterServicesFromAssembly(typeof(AcceptWorkOrderHandler).Assembly);
