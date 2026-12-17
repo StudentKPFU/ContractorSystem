@@ -1,4 +1,4 @@
- namespace DispatchService.Api.Contracts;
+namespace DispatchService.Api.Contracts;
 
 /// <summary>Тело запроса отправки отчёта о выполнении работ.</summary>
 public sealed class SubmitWorkCompletionRequest
