@@ -93,8 +93,9 @@ events:
       - notify
   - event: WorkOrderAccepted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-accepted.schema.json
     consumers:
       - audit
       - billing
@@ -102,8 +103,9 @@ events:
       - notify
   - event: WorkOrderRejectedByContractor
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-rejected-by-contractor.schema.json
     consumers:
       - audit
       - billing
@@ -120,8 +122,9 @@ events:
       - notify
   - event: WorkOrderAssignedToWorker
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-worker.schema.json
     consumers:
       - audit
       - billing
@@ -129,8 +132,9 @@ events:
       - notify
   - event: WorkOrderAssignedToTeamMembers
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-team-members.schema.json
     consumers:
       - audit
       - billing
@@ -138,8 +142,9 @@ events:
       - notify
   - event: WorkOrderAssignedToWholeCrew
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-whole-crew.schema.json
     consumers:
       - audit
       - billing
@@ -147,8 +152,9 @@ events:
       - notify
   - event: WorkStarted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-started.schema.json
     consumers:
       - audit
       - billing
@@ -156,8 +162,9 @@ events:
       - notify
   - event: WorkCompletionSubmitted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-completion-submitted.schema.json
     consumers:
       - audit
       - billing
@@ -174,8 +181,9 @@ events:
       - notify
   - event: WorkOrderWorkersReassigned
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-workers-reassigned.schema.json
     consumers:
       - audit
       - billing

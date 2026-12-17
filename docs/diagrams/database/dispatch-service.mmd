@@ -33,6 +33,7 @@ erDiagram
         string status "Assigned | Accepted | InProgress | CompletionReview | Resolved | Closed | ManualReview"
         bigint projectionVersion "версия GIS-каталога при назначении"
         int assignmentVersion
+        bigint version "версия для оптимистической конкурентности"
         timestamp assignedAt
         timestamp acceptedAt
         uuid acceptedBy
@@ -159,7 +160,6 @@ erDiagram
     }
 
     WORK_ORDER_WORKER {
-        uuid workOrderId FK
         uuid assignmentId FK
         uuid workerId "пользователь из OpenLDAP"
         string role "Worker | LeadWorker | Foreman"

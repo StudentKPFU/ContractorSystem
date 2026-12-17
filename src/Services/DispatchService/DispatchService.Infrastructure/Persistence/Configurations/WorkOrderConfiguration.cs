@@ -27,6 +27,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(workOrder => workOrder.ProjectionVersion).HasColumnName("projection_version").IsRequired();
         builder.Property(workOrder => workOrder.AssignmentVersion).HasColumnName("assignment_version").IsRequired();
+        builder.Property(workOrder => workOrder.Version).HasColumnName("version").IsConcurrencyToken().IsRequired();
         builder.Property(workOrder => workOrder.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(workOrder => workOrder.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.Property(workOrder => workOrder.AssignedAt).HasColumnName("assigned_at").IsRequired();
@@ -48,6 +49,24 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(workOrder => workOrder.SlaIntervals)
             .HasField("_slaIntervals")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder
+            .HasMany(workOrder => workOrder.Assignments)
+            .WithOne()
+            .HasForeignKey(assignment => assignment.WorkOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(workOrder => workOrder.Assignments)
+            .HasField("_assignments")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder
+            .HasMany(workOrder => workOrder.Completions)
+            .WithOne()
+            .HasForeignKey(completion => completion.WorkOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(workOrder => workOrder.Completions)
+            .HasField("_completions")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // Очередь организации: «мои наряды в работе». Понадобится для W-11.

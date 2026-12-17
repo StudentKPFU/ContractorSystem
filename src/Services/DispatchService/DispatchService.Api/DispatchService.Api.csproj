@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\..\Contracts\Contracts.Messaging\Contracts.Messaging.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MediatR" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Serilog.AspNetCore" />

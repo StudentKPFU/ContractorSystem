@@ -25,6 +25,8 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="ClosedAt">Момент закрытия.</param>
 /// <param name="CloseReason">Причина закрытия.</param>
 /// <param name="SlaInterval">Активный или последний интервал SLA.</param>
+/// <param name="Assignment">Текущее назначение исполнителей, если оно уже создано.</param>
+/// <param name="Completion">Последний отчёт о выполнении, если он уже отправлен.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -49,7 +51,50 @@ public sealed record WorkOrderView(
     DateTimeOffset? ResolvedAt,
     DateTimeOffset? ClosedAt,
     string? CloseReason,
-    SlaIntervalView? SlaInterval);
+    SlaIntervalView? SlaInterval,
+    WorkOrderAssignmentView? Assignment = null,
+    WorkOrderCompletionView? Completion = null);
+
+/// <summary>Текущее назначение исполнителей в карточке наряда.</summary>
+/// <param name="Id">Идентификатор назначения.</param>
+/// <param name="TargetKind">Способ назначения.</param>
+/// <param name="TeamId">Бригада, если назначение выполнено по бригаде.</param>
+/// <param name="AssignedAt">Момент назначения.</param>
+/// <param name="Workers">Назначенные исполнители и их роли.</param>
+public sealed record WorkOrderAssignmentView(
+    Guid Id,
+    string TargetKind,
+    Guid? TeamId,
+    DateTimeOffset AssignedAt,
+    IReadOnlyList<WorkOrderAssignmentWorkerView> Workers);
+
+/// <summary>Исполнитель в текущем назначении.</summary>
+/// <param name="WorkerId">Идентификатор сотрудника.</param>
+/// <param name="Role">Роль в назначении.</param>
+public sealed record WorkOrderAssignmentWorkerView(Guid WorkerId, string Role);
+
+/// <summary>Последний отчёт о выполнении в карточке наряда.</summary>
+/// <param name="Id">Идентификатор отчёта.</param>
+/// <param name="Status">Состояние отчёта.</param>
+/// <param name="SubmittedBy">Кто отправил отчёт.</param>
+/// <param name="LeadWorkerId">Главный/бригадир, если есть.</param>
+/// <param name="AttachmentIds">Идентификаторы вложений.</param>
+/// <param name="Note">Комментарий.</param>
+/// <param name="SubmittedAt">Момент отправки.</param>
+/// <param name="ReviewedBy">Кто проверил; заполняется W-10.</param>
+/// <param name="RejectionComment">Комментарий отклонения; заполняется W-10.</param>
+/// <param name="ReviewedAt">Момент проверки; заполняется W-10.</param>
+public sealed record WorkOrderCompletionView(
+    Guid Id,
+    string Status,
+    Guid SubmittedBy,
+    Guid? LeadWorkerId,
+    IReadOnlyList<Guid> AttachmentIds,
+    string? Note,
+    DateTimeOffset SubmittedAt,
+    Guid? ReviewedBy,
+    string? RejectionComment,
+    DateTimeOffset? ReviewedAt);
 
 /// <summary>Интервал SLA в карточке наряда.</summary>
 /// <param name="Id">Идентификатор интервала.</param>

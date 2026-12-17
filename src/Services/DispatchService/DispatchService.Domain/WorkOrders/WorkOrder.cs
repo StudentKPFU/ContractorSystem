@@ -11,6 +11,8 @@ namespace DispatchService.Domain.WorkOrders;
 public sealed class WorkOrder
 {
     private readonly List<SlaInterval> _slaIntervals = [];
+    private readonly List<WorkOrderAssignment> _assignments = [];
+    private readonly List<WorkCompletion> _completions = [];
 
     private WorkOrder()
     {
@@ -49,6 +51,9 @@ public sealed class WorkOrder
 
     /// <summary>Версия назначения: увеличивается при переназначении.</summary>
     public int AssignmentVersion { get; private set; }
+
+    /// <summary>Версия строки для оптимистической конкурентности.</summary>
+    public long Version { get; private set; }
 
     /// <summary>Момент создания.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
@@ -89,8 +94,246 @@ public sealed class WorkOrder
     /// <summary>Интервалы SLA наряда.</summary>
     public IReadOnlyCollection<SlaInterval> SlaIntervals => _slaIntervals;
 
+    /// <summary>Назначения исполнителей внутри организации.</summary>
+    public IReadOnlyCollection<WorkOrderAssignment> Assignments => _assignments;
+
+    /// <summary>Отчёты о выполнении работ.</summary>
+    public IReadOnlyCollection<WorkCompletion> Completions => _completions;
+
     /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
     public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
+
+    /// <summary>Текущее активное назначение исполнителей; <c>null</c>, если назначения нет.</summary>
+    public WorkOrderAssignment? CurrentAssignment => _assignments.SingleOrDefault(assignment => assignment.IsActive);
+
+    /// <summary>Последний отправленный отчёт о выполнении; <c>null</c>, если отчётов нет.</summary>
+    public WorkCompletion? LatestCompletion => _completions
+        .OrderByDescending(completion => completion.SubmittedAt)
+        .ThenByDescending(completion => completion.Id)
+        .FirstOrDefault();
+
+    /// <summary>
+    /// Принимает наряд организацией.
+    /// </summary>
+    /// <param name="acceptedBy">Сотрудник, принявший наряд.</param>
+    /// <param name="now">Момент принятия.</param>
+    /// <exception cref="InvalidOperationException">Наряд не находится в состоянии Assigned или у него нет SLA.</exception>
+    public void Accept(Guid acceptedBy, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(acceptedBy, Guid.Empty);
+
+        if (Status != WorkOrderStatus.Assigned)
+        {
+            throw new InvalidOperationException(
+                $"Принять наряд в состоянии {Status} нельзя.");
+        }
+
+        if (ActiveSlaInterval is null)
+        {
+            throw new InvalidOperationException(
+                $"У назначенного наряда {Id} отсутствует активный интервал SLA.");
+        }
+
+        Status = WorkOrderStatus.Accepted;
+        AcceptedAt = now;
+        AcceptedBy = acceptedBy;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Начинает работы по принятому наряду.
+    /// </summary>
+    /// <param name="now">Момент начала работ.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted или не имеет активного назначения исполнителей.
+    /// </exception>
+    public void StartWork(DateTimeOffset now)
+    {
+        if (Status != WorkOrderStatus.Accepted)
+        {
+            throw new InvalidOperationException(
+                $"Начать работы в состоянии {Status} нельзя.");
+        }
+
+        if (CurrentAssignment is null)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+        }
+
+        Status = WorkOrderStatus.InProgress;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Отклоняет наряд организацией и переводит его в ручной разбор.
+    /// </summary>
+    /// <param name="rejectedBy">Сотрудник, отклонивший наряд.</param>
+    /// <param name="reason">Причина отказа.</param>
+    /// <param name="now">Момент отказа.</param>
+    /// <exception cref="InvalidOperationException">Наряд не находится в состоянии Assigned или у него нет SLA.</exception>
+    public void RejectByContractor(Guid rejectedBy, string reason, DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(rejectedBy, Guid.Empty);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        if (Status != WorkOrderStatus.Assigned)
+        {
+            throw new InvalidOperationException(
+                $"Отклонить наряд в состоянии {Status} нельзя.");
+        }
+
+        var interval = ActiveSlaInterval
+            ?? throw new InvalidOperationException(
+                $"У назначенного наряда {Id} отсутствует активный интервал SLA.");
+
+        interval.Stop(SlaStopReason.ManualReview, now);
+
+        Status = WorkOrderStatus.ManualReview;
+        RejectedAt = now;
+        RejectedBy = rejectedBy;
+        RejectionReason = reason;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Добавляет первичное назначение исполнителей.
+    /// </summary>
+    /// <param name="assignment">Назначение, относящееся к этому наряду и его организации.</param>
+    /// <param name="now">Момент назначения.</param>
+    /// <exception cref="ArgumentException">Назначение относится к другому наряду или организации.</exception>
+    /// <exception cref="InvalidOperationException">Наряд не в состоянии Accepted или уже имеет активное назначение.</exception>
+    public void AssignWorkers(WorkOrderAssignment assignment, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+
+        if (assignment.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Назначение относится к другому наряду.", nameof(assignment));
+        }
+
+        if (assignment.ContractorId != ContractorId)
+        {
+            throw new ArgumentException("Назначение относится к другой организации.", nameof(assignment));
+        }
+
+        if (Status != WorkOrderStatus.Accepted)
+        {
+            throw new InvalidOperationException(
+                $"Назначить исполнителей в состоянии {Status} нельзя.");
+        }
+
+        if (_assignments.Any(item => item.IsActive))
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} уже есть активное назначение исполнителей.");
+        }
+
+        _assignments.Add(assignment);
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Снимает текущее активное назначение исполнителей перед переназначением.
+    /// </summary>
+    /// <param name="now">Момент переназначения.</param>
+    /// <returns>Назначение, переведённое в <see cref="WorkOrderAssignmentStatus.Superseded"/>.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted/InProgress или у него нет активного назначения.
+    /// </exception>
+    public WorkOrderAssignment SupersedeCurrentAssignment(DateTimeOffset now)
+    {
+        EnsureCanReassign();
+
+        var current = CurrentAssignment
+            ?? throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+
+        current.Supersede(now);
+        Touch(now);
+
+        return current;
+    }
+
+    /// <summary>
+    /// Добавляет новое назначение после снятия предыдущего.
+    /// </summary>
+    /// <param name="assignment">Новое активное назначение.</param>
+    /// <exception cref="ArgumentException">Назначение относится к другому наряду или организации.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted/InProgress, уже имеет активное назначение
+    /// или у него нет истории назначений.
+    /// </exception>
+    public void AddReplacementAssignment(WorkOrderAssignment assignment)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+
+        if (assignment.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Назначение относится к другому наряду.", nameof(assignment));
+        }
+
+        if (assignment.ContractorId != ContractorId)
+        {
+            throw new ArgumentException("Назначение относится к другой организации.", nameof(assignment));
+        }
+
+        EnsureCanReassign();
+
+        if (!assignment.IsActive)
+        {
+            throw new ArgumentException("Заменяющее назначение должно быть активным.", nameof(assignment));
+        }
+
+        if (_assignments.Any(item => item.IsActive))
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} уже есть активное назначение исполнителей.");
+        }
+
+        if (_assignments.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет предыдущего назначения для переназначения.");
+        }
+
+        _assignments.Add(assignment);
+    }
+
+    /// <summary>
+    /// Отправляет отчёт о выполнении и переводит наряд на проверку.
+    /// </summary>
+    /// <param name="completion">Отчёт, относящийся к этому наряду.</param>
+    /// <param name="now">Момент отправки отчёта.</param>
+    /// <exception cref="ArgumentException">Отчёт относится к другому наряду.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии InProgress или не имеет активного назначения.
+    /// </exception>
+    public void SubmitCompletion(WorkCompletion completion, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(completion);
+
+        if (completion.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Отчёт относится к другому наряду.", nameof(completion));
+        }
+
+        if (Status != WorkOrderStatus.InProgress)
+        {
+            throw new InvalidOperationException(
+                $"Отправить отчёт в состоянии {Status} нельзя.");
+        }
+
+        if (CurrentAssignment is null)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+        }
+
+        _completions.Add(completion);
+        Status = WorkOrderStatus.CompletionReview;
+        Touch(now);
+    }
 
     /// <summary>
     /// Назначает наряд организации по снимку инцидента.
@@ -205,5 +448,20 @@ public sealed class WorkOrder
             AssignedAt = now,
             ManualReviewReason = reason,
         };
+    }
+
+    private void Touch(DateTimeOffset now)
+    {
+        UpdatedAt = now;
+        Version++;
+    }
+
+    private void EnsureCanReassign()
+    {
+        if (Status is not (WorkOrderStatus.Accepted or WorkOrderStatus.InProgress))
+        {
+            throw new InvalidOperationException(
+                $"Переназначить исполнителей в состоянии {Status} нельзя.");
+        }
     }
 }

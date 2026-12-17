@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/work-order-assigned-to-worker.schema.json",
+  "title": "WorkOrderAssignedToWorker v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "WorkOrderAssignedToWorker"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "workOrderId",
+            "contractorId",
+            "workerId",
+            "assignedAt"
+          ],
+          "properties": {
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contractorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "workerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "teamId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "assignedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence.Configurations;
 using DispatchService.Infrastructure.Projections;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DispatchService.Infrastructure.Persistence;
 
@@ -29,6 +30,18 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
     /// <summary>Интервалы SLA нарядов.</summary>
     public DbSet<SlaInterval> SlaIntervals => Set<SlaInterval>();
+
+    /// <summary>Назначения исполнителей.</summary>
+    public DbSet<WorkOrderAssignment> WorkOrderAssignments => Set<WorkOrderAssignment>();
+
+    /// <summary>Участники назначений.</summary>
+    public DbSet<WorkOrderWorker> WorkOrderWorkers => Set<WorkOrderWorker>();
+
+    /// <summary>Отчёты о выполнении работ.</summary>
+    public DbSet<WorkCompletion> WorkCompletions => Set<WorkCompletion>();
+
+    /// <summary>Вложения отчётов о выполнении.</summary>
+    public DbSet<WorkCompletionAttachment> WorkCompletionAttachments => Set<WorkCompletionAttachment>();
 
     /// <summary>События, ожидающие публикации в Kafka.</summary>
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
@@ -80,6 +93,14 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     public DbSet<TeamMemberProjection> TeamMemberProjections => Set<TeamMemberProjection>();
 
     /// <inheritdoc />
+    public void ClearChangeTracker() => ChangeTracker.Clear();
+
+    /// <inheritdoc />
+    public Task<IDbContextTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken = default)
+        => Database.BeginTransactionAsync(cancellationToken);
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -87,6 +108,10 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
         modelBuilder.ApplyConfiguration(new WorkOrderConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderIncidentConfiguration());
         modelBuilder.ApplyConfiguration(new SlaIntervalConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkOrderAssignmentConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkOrderWorkerConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkCompletionConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkCompletionAttachmentConfiguration());
 
         modelBuilder.ApplyOutboxConfiguration();
         modelBuilder.ApplyInboxConfiguration();

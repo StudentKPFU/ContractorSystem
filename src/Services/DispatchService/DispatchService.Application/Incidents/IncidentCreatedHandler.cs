@@ -1,3 +1,4 @@
+using Contracts.Common;
 using Contracts.Events;
 using Contracts.Events.Incident;
 using Contracts.Events.WorkOrder;
@@ -38,7 +39,7 @@ public sealed class IncidentCreatedHandler(
         ArgumentNullException.ThrowIfNull(envelope);
 
         var incident = envelope.Payload;
-        var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
 
         var decision = await routing.RouteAsync(
             incident.CategoryCode,
@@ -167,10 +168,4 @@ public sealed class IncidentCreatedHandler(
         outbox.Enqueue(assigned, AggregateTypes.WorkOrder, workOrder.Id.ToString());
     }
 
-    /// <summary>
-    /// Обрезает время до микросекунд: PostgreSQL хранит <c>timestamptz</c> с точностью до
-    /// микросекунды, и без обрезки значение из БД отличается от значения в памяти на тики.
-    /// </summary>
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

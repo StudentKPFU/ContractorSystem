@@ -1,3 +1,4 @@
+using Contracts.Common;
 using Contracts.Events;
 using Contracts.Events.Incident;
 using Contracts.Messaging.Outbox;
@@ -49,7 +50,7 @@ public sealed class RegisterReportHandler(
             throw new InvalidCategoryException(command.CategoryCode);
         }
 
-        var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
 
         var report = Report.Create(
             residentId: command.ResidentId,
@@ -152,11 +153,4 @@ public sealed class RegisterReportHandler(
                && postgresException.ConstraintName == IdempotencyIndex;
     }
 
-    /// <summary>
-    /// Обрезает время до микросекунд: PostgreSQL хранит <c>timestamptz</c> с точностью до
-    /// микросекунды, а <see cref="DateTimeOffset"/> — до 100 нс. Без обрезки значение из БД
-    /// отличалось бы от значения в конверте на несколько тиков.
-    /// </summary>
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

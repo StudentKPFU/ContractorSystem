@@ -201,6 +201,74 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("LeadWorkerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_worker_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("RejectionComment")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_comment");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.ToTable("work_completion", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletionAttachment", b =>
+                {
+                    b.Property<Guid>("CompletionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completion_id");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.HasKey("CompletionId", "AttachmentId");
+
+                    b.ToTable("work_completion_attachment", (string)null);
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -302,12 +370,69 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContractorId", "Status")
                         .HasDatabaseName("ix_work_order_contractor_status");
 
                     b.ToTable("work_order", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ContractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contractor_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_kind");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_work_order_active_assignment")
+                        .HasFilter("status = 'Assigned'");
+
+                    b.HasIndex("WorkOrderId", "Status")
+                        .HasDatabaseName("ix_work_order_assignment_work_order_status");
+
+                    b.ToTable("work_order_assignment", (string)null);
                 });
 
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderIncident", b =>
@@ -368,6 +493,34 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_work_order_incident_incident_id");
 
                     b.ToTable("work_order_incident", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderWorker", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("worker_id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role");
+
+                    b.HasKey("AssignmentId", "WorkerId");
+
+                    b.HasIndex("WorkerId")
+                        .HasDatabaseName("ix_work_order_worker_worker");
+
+                    b.ToTable("work_order_worker", (string)null);
                 });
 
             modelBuilder.Entity("DispatchService.Infrastructure.Projections.AssetKindProjection", b =>
@@ -945,6 +1098,33 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany("Completions")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletionAttachment", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkCompletion", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("CompletionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderAssignment", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany("Assignments")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderIncident", b =>
                 {
                     b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
@@ -955,9 +1135,32 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_work_order_incident_work_order");
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderWorker", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrderAssignment", null)
+                        .WithMany("Workers")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkCompletion", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
                 {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Completions");
+
                     b.Navigation("SlaIntervals");
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderAssignment", b =>
+                {
+                    b.Navigation("Workers");
                 });
 #pragma warning restore 612, 618
         }

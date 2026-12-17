@@ -1,3 +1,4 @@
+using Contracts.Common;
 using Contracts.Events;
 using Contracts.Events.Attachment;
 using Contracts.Messaging.Outbox;
@@ -78,7 +79,7 @@ public sealed class ConfirmUploadHandler(
             throw new UploadSessionNotFoundException(uploadSessionId);
         }
 
-        var now = TruncateToMicroseconds(DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
 
         switch (session.Status)
         {
@@ -215,6 +216,4 @@ public sealed class ConfirmUploadHandler(
             attachment.ChecksumSha256,
             attachment.CreatedAt);
 
-    private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value)
-        => new(value.Ticks - (value.Ticks % 10), value.Offset);
 }

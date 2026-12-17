@@ -6,6 +6,7 @@ using Contracts.Messaging.Kafka;
 using DispatchService.Api.Middleware;
 using DispatchService.Api.Security;
 using DispatchService.Application.Abstractions;
+using DispatchService.Application.Assignments;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
@@ -14,10 +15,11 @@ using DispatchService.Application.Sla;
 using DispatchService.Application.WorkOrders;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
+using DispatchService.Infrastructure.Assignments;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
 using DispatchService.Infrastructure.Sla;
-using DispatchService.Infrastructure.WorkOrders;
+using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -51,13 +53,20 @@ public sealed class Program
             options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
-        // Обработчики прикладного слоя видят только DbSet-ы и не могут закоммитить транзакцию.
+        // Прикладные обработчики видят DbSet-ы и сами сохраняют изменения.
         builder.Services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
 
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
         builder.Services.AddScoped<IWorkOrderQuery, GetWorkOrderHandler>();
+        builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
+        builder.Services.AddScoped<WorkOrderAssignmentService>();
+        builder.Services.AddScoped<WorkOrderExecutionService>();
+        builder.Services.AddMediatR(configuration =>
+        {
+            configuration.RegisterServicesFromAssembly(typeof(AcceptWorkOrderHandler).Assembly);
+        });
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
@@ -69,7 +78,7 @@ public sealed class Program
 
         builder.Services.AddSingleton(provider => Grpc.Net.Client.GrpcChannel.ForAddress(
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<NsiOptions>>().Value.GrpcAddress));
-        builder.Services.AddSingleton(provider => new Contracts.Nsi.Grpc.CatalogService.CatalogServiceClient(
+        builder.Services.AddSingleton(provider => new global::Contracts.Nsi.Grpc.CatalogService.CatalogServiceClient(
             provider.GetRequiredService<Grpc.Net.Client.GrpcChannel>()));
         builder.Services.AddScoped<INsiSnapshotClient, GrpcNsiSnapshotClient>();
         builder.Services.AddScoped<INsiProjectionSynchronizer, NsiProjectionSynchronizer>();
