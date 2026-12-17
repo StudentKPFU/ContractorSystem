@@ -40,6 +40,12 @@ public static class EventTypeNames
     /// <summary>Отправлен отчёт о выполнении работ.</summary>
     public const string WorkCompletionSubmitted = "WorkCompletionSubmitted";
 
+    /// <summary>Отчёт о выполнении отклонён диспетчером.</summary>
+    public const string WorkCompletionRejected = "WorkCompletionRejected";
+
+    /// <summary>Наряд закрыт.</summary>
+    public const string WorkOrderClosed = "WorkOrderClosed";
+
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
 

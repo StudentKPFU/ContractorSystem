@@ -172,8 +172,9 @@ events:
       - notify
   - event: WorkCompletionRejected
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-completion-rejected.schema.json
     consumers:
       - audit
       - billing
@@ -189,28 +190,11 @@ events:
       - billing
       - incident
       - notify
-  - event: WorkOrderResolved
-    topic: work-order.events
-    implemented: false
-    schemas:
-    consumers:
-      - audit
-      - billing
-      - incident
-      - notify
   - event: WorkOrderClosed
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
-    consumers:
-      - audit
-      - billing
-      - incident
-      - notify
-  - event: WorkOrderReopenedForRework
-    topic: work-order.events
-    implemented: false
-    schemas:
+      - dispatch/work-order-closed.schema.json
     consumers:
       - audit
       - billing

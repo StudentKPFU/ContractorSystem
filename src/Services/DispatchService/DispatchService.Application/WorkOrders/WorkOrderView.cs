@@ -57,12 +57,14 @@ public sealed record WorkOrderView(
 
 /// <summary>Текущее назначение исполнителей в карточке наряда.</summary>
 /// <param name="Id">Идентификатор назначения.</param>
+/// <param name="Status">Состояние назначения.</param>
 /// <param name="TargetKind">Способ назначения.</param>
 /// <param name="TeamId">Бригада, если назначение выполнено по бригаде.</param>
 /// <param name="AssignedAt">Момент назначения.</param>
 /// <param name="Workers">Назначенные исполнители и их роли.</param>
 public sealed record WorkOrderAssignmentView(
     Guid Id,
+    string Status,
     string TargetKind,
     Guid? TeamId,
     DateTimeOffset AssignedAt,

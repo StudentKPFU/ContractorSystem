@@ -38,6 +38,19 @@ public sealed class WorkOrderCompletionNotAllowedException(Guid workOrderId, Gui
     public Guid WorkOrderId { get; } = workOrderId;
 }
 
+/// <summary>Отчёт о выполнении не найден у наряда.</summary>
+/// <param name="workOrderId">Идентификатор наряда.</param>
+/// <param name="completionId">Идентификатор отчёта.</param>
+public sealed class WorkOrderCompletionNotFoundException(Guid workOrderId, Guid completionId)
+    : Exception($"Отчёт {completionId} у наряда {workOrderId} не найден.")
+{
+    /// <summary>Идентификатор наряда.</summary>
+    public Guid WorkOrderId { get; } = workOrderId;
+
+    /// <summary>Идентификатор отчёта.</summary>
+    public Guid CompletionId { get; } = completionId;
+}
+
 /// <summary>Переход состояния наряда недопустим.</summary>
 /// <param name="message">Описание конфликта.</param>
 public sealed class WorkOrderStateConflictException(string message) : Exception(message);

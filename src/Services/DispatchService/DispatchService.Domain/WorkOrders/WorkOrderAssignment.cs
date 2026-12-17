@@ -143,6 +143,20 @@ public sealed class WorkOrderAssignment
         ClosedAt = now;
     }
 
+    /// <summary>Завершает активное назначение выполненной работой.</summary>
+    /// <param name="now">Момент завершения.</param>
+    public void Complete(DateTimeOffset now)
+    {
+        if (Status != WorkOrderAssignmentStatus.Assigned)
+        {
+            throw new InvalidOperationException(
+                $"Завершить назначение в состоянии {Status} нельзя.");
+        }
+
+        Status = WorkOrderAssignmentStatus.Completed;
+        ClosedAt = now;
+    }
+
     private static WorkOrderAssignment Create(
         Guid workOrderId,
         Guid contractorId,

@@ -43,7 +43,7 @@ erDiagram
         string manualReviewReason
         timestamp resolvedAt
         timestamp closedAt
-        string closeReason "ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled"
+        string closeReason "Resolved | Cancelled | Reassigned"
         timestamp createdAt
         timestamp updatedAt
     }
@@ -154,7 +154,7 @@ erDiagram
         uuid contractorId
         uuid teamId
         string targetKind "Worker | TeamMembers | WholeCrew"
-        string status "Assigned | Accepted | Cancelled | Superseded"
+        string status "Assigned | Completed | Cancelled | Superseded"
         timestamp assignedAt
         timestamp closedAt
     }

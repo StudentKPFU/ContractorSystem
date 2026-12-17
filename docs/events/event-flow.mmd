@@ -18,9 +18,7 @@ flowchart LR
         D7[WorkCompletionSubmitted]
         D8[WorkCompletionRejected]
         D9[WorkOrderWorkersReassigned]
-        D10[WorkOrderResolved]
         D11[WorkOrderClosed]
-        D12[WorkOrderReopenedForRework]
         D13[SlaViolationDetected]
         D14[ManualReviewDecisionRecorded]
     end
@@ -54,11 +52,8 @@ flowchart LR
     end
 
     I2 -->|incident.events| D1
-    I5 -->|incident.events| D12
-    I5 -->|incident.events| D11
     D1 -->|work-order.events| I4
-    D10 -->|work-order.events| I4
-    D11 -->|work-order.events| I5
+    D11 -->|work-order.events| I4
     D13 -->|work-order.events| B1
     D13 -->|work-order.events| B2
     S1 -->|nsi.catalog.events| D1
@@ -79,9 +74,7 @@ flowchart LR
     D7 --> A1
     D8 --> A1
     D9 --> A1
-    D10 --> A1
     D11 --> A1
-    D12 --> A1
     D13 --> A1
     D14 --> A1
     B1 --> A1

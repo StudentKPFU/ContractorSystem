@@ -58,6 +58,7 @@ public static class WorkOrderViewMapper
             Assignment: workOrder.CurrentAssignment is { } assignment
                 ? new WorkOrderAssignmentView(
                     assignment.Id,
+                    assignment.Status.ToString(),
                     assignment.TargetKind.ToString(),
                     assignment.TeamId,
                     assignment.AssignedAt,

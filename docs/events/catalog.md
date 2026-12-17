@@ -455,32 +455,9 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 
 **Замечания:** Возможно до начала работ или после отклонения отчёта
 
-### `WorkOrderResolved` (v1)
-
-Диспетчер принял результат, наряд выполнен
-
-**Топик:** `work-order.events` · **Ключ:** `workOrderId`
-
-| Поле | Тип |
-|---|---|
-| `workOrderId` | uuid |
-| `incidentId` | uuid |
-| `resolvedBy` | uuid |
-| `resolvedAt` | timestamp |
-| `attachmentIds` | uuid[] |
-
-**Потребители:**
-- Incident Service — перевести инцидент в AwaitingResident
-- Notify Service — уведомить жителя
-- Audit Service — журнал
-
-**Когда публикуется:** COMMIT транзакции принятия отчёта
-
-**Замечания:** Текущий SLA-интервал останавливается; наряд ожидает подтверждения жителя или окна 7 дней
-
 ### `WorkOrderClosed` (v1)
 
-Наряд окончательно закрыт
+Наряд закрыт после принятия отчёта или по другому итогу (отмена, переназначение)
 
 **Топик:** `work-order.events` · **Ключ:** `workOrderId`
 
@@ -488,39 +465,20 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 |---|---|
 | `workOrderId` | uuid |
 | `incidentId` | uuid |
+| `incidentIds` | uuid[] — все связанные инциденты: primary и duplicate |
 | `closedAt` | timestamp |
-| `closeReason` | string: ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled |
+| `closedBy` | uuid|null |
+| `closeReason` | string: Resolved | Cancelled | Reassigned |
+| `attachmentIds` | uuid[] — доказательства принятой работы |
+| `completionId` | uuid|null |
 
 **Потребители:**
-- Incident Service — открыть окно 7 дней или закрыть инцидент
+- Incident Service — при `Resolved` открыть окно 7 дней каждому жителю по `incidentIds`; при `Cancelled`/`Reassigned` окно не открывать
 - Audit Service — журнал
 
-**Когда публикуется:** COMMIT транзакции закрытия
+**Когда публикуется:** COMMIT принятия отчёта в W-10 или COMMIT другого закрытия наряда
 
-**Замечания:** Триггер для INCIDENT_COMPLAINT_WINDOW в Incident Service
-
-### `WorkOrderReopenedForRework` (v1)
-
-Наряд возвращён в работу после претензии жителя
-
-**Топик:** `work-order.events` · **Ключ:** `workOrderId`
-
-| Поле | Тип |
-|---|---|
-| `workOrderId` | uuid |
-| `incidentId` | uuid |
-| `reopenedBy` | uuid |
-| `newSlaInterval` | {"intervalIndex":"int","startedAt":"timestamp","resolutionDeadline":"timestamp"} |
-| `residentComment` | string|null |
-| `reopenedAt` | timestamp |
-
-**Потребители:**
-- Notify Service — уведомить исполнителей и УК
-- Audit Service — журнал
-
-**Когда публикуется:** COMMIT транзакции возврата в работу
-
-**Замечания:** Новый SLA-интервал с нуля; счётчик reopenCount устарел, порядок восстанавливается по интервалам
+**Замечания:** Одно событие на WorkOrder, даже при нескольких инцидентах. Для `Resolved` W-10 уже закрывает наряд и запускает решение жителей; `IncidentClosed` закрывает каждый инцидент отдельно. `WorkOrderResolved` не публикуется. При отказе жителя создаётся новый WorkOrder по ADR-007, а не reopen старого.
 
 ### `SlaViolationDetected` (v1)
 

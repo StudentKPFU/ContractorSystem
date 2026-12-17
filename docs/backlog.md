@@ -89,7 +89,7 @@
 | W-07 | Переназначение состава | B | P1 | W-04 | `WorkOrderWorkersReassigned` |
 | W-08 | Начало работ | B | P0 | W-04 | `WorkStarted` |
 | W-09 | Отчёт о выполнении с вложениями | B | P0 | W-08, A-02 | `WorkCompletionSubmitted` |
-| W-10 | Проверка отчёта: принятие или отклонение | B | P0 | W-09 | `WorkOrderResolved` или `WorkCompletionRejected` |
+| W-10 | Проверка отчёта: принятие или отклонение | B | P0 | W-09 | `WorkOrderClosed` или `WorkCompletionRejected`; accept закрывает наряд, reject возвращает в работу |
 | W-11 | Списки задач по ролям | B | P0 | W-04 | Исполнитель видит только свои задачи |
 | W-12 | Проверка организации на сервере для всех операций | B | P0 | S-01 | Чужой наряд недоступен (403) |
 
@@ -111,12 +111,12 @@
 
 | ID | Задача | Исп. | Прио | Зависит от | Готово, когда |
 |---|---|---|---|---|---|
-| C-01 | Закрытие наряда и `WorkOrderClosed` | B | P0 | W-10 | Статус `Closed`, SLA остановлен |
-| C-02 | Incident: окно 7 дней по `WorkOrderClosed` | B | P0 | C-01 | Окно создано |
+| C-01 | Закрытие наряда и `WorkOrderClosed` (входит в W-10) | B | P0 | W-10 | Реализовано в W-10: статус `Closed`, SLA остановлен |
+| C-02 | Incident: окно 7 дней по `WorkOrderClosed` | B | P0 | W-10 | Окно создано для каждого `incidentId` |
 | C-03 | Подтверждение жителем и `IncidentClosed` | B | P0 | C-02 | Инцидент закрыт |
 | C-04 | Претензия жителя и `ResidentDecisionReceived` | B | P0 | C-02 | Событие опубликовано |
 | C-05 | Новый наряд на претензию | B | P0 | C-04 | Новый наряд с новым интервалом SLA |
-| C-06 | Автозакрытие по истечении окна | B | P0 | C-02 | `closeReason = AutoTimeout` |
+| C-06 | Автозакрытие по истечении окна | B | P0 | C-02 | `IncidentClosed.closeReason = AutoTimeout` |
 | C-07 | Оспаривание претензии диспетчером → ручной разбор | B | P0 | C-04 | Создан `MANUAL_REVIEW` |
 | C-08 | Решения мэрии: `Rework`, `ConfirmCompletion`, `ReassignContractor`, `CancelIncident` | B | P0 | C-07, L-05 | Каждое решение даёт ожидаемое состояние |
 

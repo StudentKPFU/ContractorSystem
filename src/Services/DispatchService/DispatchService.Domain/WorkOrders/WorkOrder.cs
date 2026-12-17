@@ -103,8 +103,31 @@ public sealed class WorkOrder
     /// <summary>Текущий активный интервал SLA; <c>null</c>, если SLA не запущен.</summary>
     public SlaInterval? ActiveSlaInterval => _slaIntervals.SingleOrDefault(interval => interval.IsActive);
 
-    /// <summary>Текущее активное назначение исполнителей; <c>null</c>, если назначения нет.</summary>
-    public WorkOrderAssignment? CurrentAssignment => _assignments.SingleOrDefault(assignment => assignment.IsActive);
+    /// <summary>
+    /// Текущее назначение исполнителей: активное, а для закрытого наряда — последнее завершённое.
+    /// </summary>
+    public WorkOrderAssignment? CurrentAssignment
+    {
+        get
+        {
+            var active = _assignments.SingleOrDefault(assignment => assignment.IsActive);
+            if (active is not null)
+            {
+                return active;
+            }
+
+            if (Status != WorkOrderStatus.Closed)
+            {
+                return null;
+            }
+
+            return _assignments
+                .Where(assignment => assignment.Status == WorkOrderAssignmentStatus.Completed)
+                .OrderByDescending(assignment => assignment.ClosedAt)
+                .ThenByDescending(assignment => assignment.Id)
+                .FirstOrDefault();
+        }
+    }
 
     /// <summary>Последний отправленный отчёт о выполнении; <c>null</c>, если отчётов нет.</summary>
     public WorkCompletion? LatestCompletion => _completions
@@ -332,6 +355,59 @@ public sealed class WorkOrder
 
         _completions.Add(completion);
         Status = WorkOrderStatus.CompletionReview;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Возвращает наряд в работу после отклонения отчёта.
+    /// </summary>
+    /// <param name="now">Момент возврата.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии CompletionReview.
+    /// </exception>
+    public void ReturnToWork(DateTimeOffset now)
+    {
+        if (Status != WorkOrderStatus.CompletionReview)
+        {
+            throw new InvalidOperationException(
+                $"Вернуть в работу наряд в состоянии {Status} нельзя.");
+        }
+
+        Status = WorkOrderStatus.InProgress;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Закрывает наряд с указанной причиной и останавливает активный SLA.
+    /// </summary>
+    /// <param name="reason">Причина закрытия.</param>
+    /// <param name="now">Момент закрытия.</param>
+    /// <exception cref="InvalidOperationException">Наряд уже закрыт.</exception>
+    public void Close(WorkOrderCloseReason reason, DateTimeOffset now)
+    {
+        if (Status == WorkOrderStatus.Closed)
+        {
+            throw new InvalidOperationException($"Наряд {Id} уже закрыт.");
+        }
+
+        ActiveSlaInterval?.Stop(
+            reason switch
+            {
+                WorkOrderCloseReason.Resolved => SlaStopReason.Resolved,
+                WorkOrderCloseReason.Reassigned => SlaStopReason.Reassigned,
+                WorkOrderCloseReason.Cancelled => SlaStopReason.WorkOrderClosed,
+                _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Неизвестная причина закрытия."),
+            },
+            now);
+
+        Status = WorkOrderStatus.Closed;
+        CloseReason = reason;
+        ClosedAt = now;
+        if (reason == WorkOrderCloseReason.Resolved)
+        {
+            ResolvedAt = now;
+        }
+
         Touch(now);
     }
 
