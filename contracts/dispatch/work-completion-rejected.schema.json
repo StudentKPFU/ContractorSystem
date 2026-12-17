@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/work-completion-rejected.schema.json",
+  "title": "WorkCompletionRejected v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "WorkCompletionRejected"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "workOrderId",
+            "reviewedBy",
+            "comments",
+            "reviewedAt"
+          ],
+          "properties": {
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reviewedBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "comments": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reviewedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

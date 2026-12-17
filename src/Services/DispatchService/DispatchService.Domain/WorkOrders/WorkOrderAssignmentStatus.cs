@@ -6,6 +6,9 @@ public enum WorkOrderAssignmentStatus
     /// <summary>Назначение активно.</summary>
     Assigned,
 
+    /// <summary>Работы по назначению завершены.</summary>
+    Completed,
+
     /// <summary>Назначение заменено более поздним.</summary>
     Superseded,
 

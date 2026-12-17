@@ -97,9 +97,9 @@ sequenceDiagram
     else Диспетчер принимает акт и фото
         OD->>APP: Подтверждает результат исполнителей
         APP->>GW: ApproveWorkCompletion(workOrderId)
-        GW->>DIS: Перевести Work Order в Resolved
-        DIS->>DIS: Остановить SLA текущего интервала<br/>Сохранить длительность и историю исполнения
-        DIS->>K: WorkOrderResolved(workOrderId, incidentId,<br/>resolvedAt, evidenceIds, approvedBy)
+        GW->>DIS: Принять отчёт и закрыть Work Order
+        DIS->>DIS: Перевести Work Order в Closed/Resolved<br/>Завершить назначение в Completed<br/>Остановить SLA текущего интервала
+        DIS->>K: WorkOrderClosed(workOrderId, incidentIds,<br/>closeReason=Resolved, attachmentIds, closedBy)
         K-->>AUD: Аудит принятия акта и остановки SLA
         K-->>NOT: Уведомить жителя и участников о готовности результата
         NOT-->>APP: Общий статус «Работы выполнены, ожидает подтверждения»

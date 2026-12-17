@@ -554,6 +554,130 @@ public sealed class WorkOrdersController(
         }
     }
 
+    /// <summary>
+    /// Принимает отчёт о выполнении: закрывает наряд и запускает решение жителей.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="completionId">Идентификатор отчёта.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/completions/{completionId:guid}/accept")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptCompletion(
+        Guid workOrderId,
+        Guid completionId,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new AcceptWorkCompletionCommand(
+                    workOrderId,
+                    completionId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderCompletionNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Отчёт не найден", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Отклоняет отчёт о выполнении: возвращает наряд в работу с комментарием.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="completionId">Идентификатор отчёта.</param>
+    /// <param name="request">Причина отклонения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("{workOrderId:guid}/completions/{completionId:guid}/reject")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectCompletion(
+        Guid workOrderId,
+        Guid completionId,
+        [FromBody] RejectWorkCompletionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (RequireUserAndOrganization(out var actorId, out var organizationId) is { } problem)
+        {
+            return problem;
+        }
+
+        if (request is null || string.IsNullOrWhiteSpace(request.Comment))
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Причина отклонения обязательна",
+                "Для отклонения отчёта необходимо передать непустой комментарий.");
+        }
+
+        try
+        {
+            var result = await sender.Send(
+                new RejectWorkCompletionCommand(
+                    workOrderId,
+                    completionId,
+                    actorId,
+                    organizationId,
+                    DispatchRoles.Dispatcher,
+                    request.Comment.Trim(),
+                    CorrelationContext.Current ?? Guid.CreateVersion7()),
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (WorkOrderCompletionNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Отчёт не найден", exception.Message);
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status400BadRequest, "Отчёт не отклонён", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+        catch (WorkOrderStateConflictException exception)
+        {
+            return ProblemResult(StatusCodes.Status409Conflict, "Состояние наряда изменилось", exception.Message);
+        }
+    }
+
     private ObjectResult? RequireUserAndOrganization(out Guid actorId, out Guid organizationId)
     {
         actorId = Guid.Empty;

@@ -64,8 +64,8 @@
       → Work Order (Assigned), запуск SLA
       → УК принимает, назначает исполнителя
       → Исполнитель отправляет отчёт
-      → Диспетчер принимает → WorkOrderResolved
-      → Житель подтверждает → IncidentClosed
+      → Диспетчер принимает → WorkOrderClosed (Resolved)
+      → Житель подтверждает или молчит 7 дней → IncidentClosed
 ```
 
 Детальная последовательность — [diagrams/sequences/create-incident-route.mmd](../diagrams/sequences/create-incident-route.mmd).

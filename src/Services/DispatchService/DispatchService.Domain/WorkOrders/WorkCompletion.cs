@@ -161,6 +161,35 @@ public sealed class WorkCompletion
         return AttachmentIds.SequenceEqual(normalizedAttachmentIds);
     }
 
+    /// <summary>Принимает отчёт диспетчером.</summary>
+    /// <param name="reviewedBy">Проверивший сотрудник.</param>
+    /// <param name="reviewedAt">Момент проверки.</param>
+    public void Accept(Guid reviewedBy, DateTimeOffset reviewedAt)
+    {
+        EnsureSubmitted();
+
+        Status = WorkCompletionStatus.Accepted;
+        ReviewedBy = reviewedBy;
+        ReviewedAt = reviewedAt;
+        RejectionComment = null;
+    }
+
+    /// <summary>Отклоняет отчёт диспетчером.</summary>
+    /// <param name="reviewedBy">Проверивший сотрудник.</param>
+    /// <param name="comment">Причина отклонения.</param>
+    /// <param name="reviewedAt">Момент проверки.</param>
+    /// <exception cref="ArgumentException">Комментарий пустой.</exception>
+    public void Reject(Guid reviewedBy, string comment, DateTimeOffset reviewedAt)
+    {
+        EnsureSubmitted();
+        ArgumentException.ThrowIfNullOrWhiteSpace(comment);
+
+        Status = WorkCompletionStatus.Rejected;
+        ReviewedBy = reviewedBy;
+        ReviewedAt = reviewedAt;
+        RejectionComment = comment.Trim();
+    }
+
     private static string? NormalizeNote(string? note)
     {
         if (string.IsNullOrWhiteSpace(note))
@@ -177,5 +206,14 @@ public sealed class WorkCompletion
         }
 
         return normalized;
+    }
+
+    private void EnsureSubmitted()
+    {
+        if (Status != WorkCompletionStatus.Submitted)
+        {
+            throw new InvalidOperationException(
+                $"Проверить отчёт в состоянии {Status} нельзя.");
+        }
     }
 }
