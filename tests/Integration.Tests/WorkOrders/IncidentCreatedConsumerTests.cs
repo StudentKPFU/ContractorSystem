@@ -118,6 +118,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
 
         Assert.Equal(envelope.Payload.IncidentId, workOrder.PrimaryIncidentId);
         Assert.Equal(envelope.Payload.CategoryCode, workOrder.CategoryCode);
+        Assert.Equal(envelope.Payload.AddressText, workOrder.AddressText);
         Assert.Equal(envelope.Payload.AssetId, workOrder.AssetId);
         Assert.Equal(envelope.Payload.Latitude, workOrder.Latitude);
         Assert.Equal(envelope.Payload.Longitude, workOrder.Longitude);
@@ -406,6 +407,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
                 ReportId = Guid.CreateVersion7(),
                 ResidentId = Guid.CreateVersion7(),
                 CategoryCode = categoryCode,
+                AddressText = "Lenina 10",
                 AssetId = null,
                 Latitude = 55.75,
                 Longitude = 37.61,

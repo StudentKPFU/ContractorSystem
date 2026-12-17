@@ -12,50 +12,15 @@ namespace DispatchService.Api.Controllers;
 /// <summary>
 /// Карточка наряда для диспетчера организации.
 /// </summary>
-/// <param name="query">Чтение наряда.</param>
 /// <param name="sender">Отправка команд.</param>
 /// <param name="currentUser">Текущий пользователь запроса.</param>
 [ApiController]
 [Authorize(Roles = DispatchRoles.Dispatcher)]
 [Route("api/v1/work-orders")]
 public sealed class WorkOrdersController(
-    IWorkOrderQuery query,
     ISender sender,
     ICurrentUser currentUser) : ControllerBase
 {
-    /// <summary>
-    /// Возвращает наряд, принадлежащий организации из токена.
-    /// </summary>
-    /// <param name="workOrderId">Идентификатор наряда.</param>
-    /// <param name="cancellationToken">Отмена операции.</param>
-    [HttpGet("{workOrderId:guid}")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Get(Guid workOrderId, CancellationToken cancellationToken)
-    {
-        if (RequireUserAndOrganization(out _, out var organizationId) is { } problem)
-        {
-            return problem;
-        }
-
-        try
-        {
-            var workOrder = await query.GetAsync(workOrderId, organizationId, cancellationToken);
-
-            return Ok(workOrder);
-        }
-        catch (WorkOrderNotFoundException exception)
-        {
-            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
-        }
-        catch (WorkOrderAccessDeniedException exception)
-        {
-            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
-        }
-    }
-
     /// <summary>
     /// Принимает наряд организацией. Повторный accept идемпотентен.
     /// </summary>

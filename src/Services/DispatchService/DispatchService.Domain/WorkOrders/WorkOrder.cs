@@ -34,6 +34,9 @@ public sealed class WorkOrder
     /// <summary>Объект инфраструктуры из NSI — снимок, необязателен.</summary>
     public Guid? AssetId { get; private set; }
 
+    /// <summary>Адрес инцидента — снимок на момент создания наряда.</summary>
+    public string? AddressText { get; private set; }
+
     /// <summary>Широта — снимок.</summary>
     public double Latitude { get; private set; }
 
@@ -224,6 +227,7 @@ public sealed class WorkOrder
     /// </summary>
     /// <param name="assignment">Назначение, относящееся к этому наряду и его организации.</param>
     /// <param name="now">Момент назначения.</param>
+    /// <param name="addressText">Адрес инцидента, если известен.</param>
     /// <exception cref="ArgumentException">Назначение относится к другому наряду или организации.</exception>
     /// <exception cref="InvalidOperationException">Наряд не в состоянии Accepted или уже имеет активное назначение.</exception>
     public void AssignWorkers(WorkOrderAssignment assignment, DateTimeOffset now)
@@ -438,7 +442,8 @@ public sealed class WorkOrder
         long projectionVersion,
         SlaPlan slaPlan,
         Guid triggerEventId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? addressText = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(contractorId, Guid.Empty);
@@ -458,6 +463,7 @@ public sealed class WorkOrder
             CategoryCode = categoryCode,
             CityCode = cityCode,
             AssetId = assetId,
+            AddressText = NormalizeAddressText(addressText),
             Latitude = latitude,
             Longitude = longitude,
             ContractorId = contractorId,
@@ -489,6 +495,7 @@ public sealed class WorkOrder
     /// <param name="projectionVersion">Версия каталога, по которой принималось решение.</param>
     /// <param name="reason">Причина передачи на ручной разбор.</param>
     /// <param name="now">Момент создания.</param>
+    /// <param name="addressText">Адрес инцидента, если известен.</param>
     /// <returns>Наряд в статусе <see cref="WorkOrderStatus.ManualReview"/> без организации.</returns>
     public static WorkOrder CreateForManualReview(
         Guid primaryIncidentId,
@@ -499,7 +506,8 @@ public sealed class WorkOrder
         double longitude,
         long projectionVersion,
         string reason,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? addressText = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryCode);
@@ -513,6 +521,7 @@ public sealed class WorkOrder
             CategoryCode = categoryCode,
             CityCode = cityCode,
             AssetId = assetId,
+            AddressText = NormalizeAddressText(addressText),
             Latitude = latitude,
             Longitude = longitude,
             ContractorId = Guid.Empty,
@@ -530,6 +539,19 @@ public sealed class WorkOrder
     {
         UpdatedAt = now;
         Version++;
+    }
+
+    private static string? NormalizeAddressText(string? addressText)
+    {
+        if (string.IsNullOrWhiteSpace(addressText))
+        {
+            return null;
+        }
+
+        var normalized = addressText.Trim();
+        return normalized.Length > 500
+            ? normalized[..500]
+            : normalized;
     }
 
     private void EnsureCanReassign()

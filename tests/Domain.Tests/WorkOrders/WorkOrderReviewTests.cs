@@ -104,6 +104,30 @@ public sealed class WorkOrderReviewTests
         Assert.Throws<InvalidOperationException>(() => assignment.Complete(Now.AddMinutes(2)));
     }
 
+    [Fact]
+    public void Assign_StoresTrimmedAddressSnapshot()
+    {
+        var workOrder = WorkOrder.Assign(
+            primaryIncidentId: Guid.CreateVersion7(),
+            categoryCode: "WATER",
+            cityCode: "PERM",
+            assetId: null,
+            latitude: 55.75,
+            longitude: 37.61,
+            contractorId: Guid.CreateVersion7(),
+            projectionVersion: 1,
+            slaPlan: new SlaPlan(
+                SlaRuleId: Guid.CreateVersion7(),
+                Priority: "Normal",
+                ReactionMinutes: 60,
+                ResolutionMinutes: 480),
+            triggerEventId: Guid.CreateVersion7(),
+            now: Now,
+            addressText: "  Lenina 10  ");
+
+        Assert.Equal("Lenina 10", workOrder.AddressText);
+    }
+
     private static WorkOrder CreateWorkOrderInCompletionReview()
     {
         var workOrder = WorkOrder.Assign(
