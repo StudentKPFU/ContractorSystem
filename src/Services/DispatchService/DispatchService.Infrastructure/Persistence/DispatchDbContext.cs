@@ -6,6 +6,7 @@ using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence.Configurations;
 using DispatchService.Infrastructure.Projections;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DispatchService.Infrastructure.Persistence;
 
@@ -87,6 +88,11 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
     /// <inheritdoc />
     public void ClearChangeTracker() => ChangeTracker.Clear();
+
+    /// <inheritdoc />
+    public Task<IDbContextTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken = default)
+        => Database.BeginTransactionAsync(cancellationToken);
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

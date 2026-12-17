@@ -179,8 +179,9 @@ events:
       - notify
   - event: WorkOrderWorkersReassigned
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-workers-reassigned.schema.json
     consumers:
       - audit
       - billing

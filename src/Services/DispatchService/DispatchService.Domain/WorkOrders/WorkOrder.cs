@@ -199,6 +199,73 @@ public sealed class WorkOrder
     }
 
     /// <summary>
+    /// Снимает текущее активное назначение исполнителей перед переназначением.
+    /// </summary>
+    /// <param name="now">Момент переназначения.</param>
+    /// <returns>Назначение, переведённое в <see cref="WorkOrderAssignmentStatus.Superseded"/>.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted/InProgress или у него нет активного назначения.
+    /// </exception>
+    public WorkOrderAssignment SupersedeCurrentAssignment(DateTimeOffset now)
+    {
+        EnsureCanReassign();
+
+        var current = CurrentAssignment
+            ?? throw new InvalidOperationException(
+                $"У наряда {Id} нет активного назначения исполнителей.");
+
+        current.Supersede(now);
+        Touch(now);
+
+        return current;
+    }
+
+    /// <summary>
+    /// Добавляет новое назначение после снятия предыдущего.
+    /// </summary>
+    /// <param name="assignment">Новое активное назначение.</param>
+    /// <exception cref="ArgumentException">Назначение относится к другому наряду или организации.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Наряд не в состоянии Accepted/InProgress, уже имеет активное назначение
+    /// или у него нет истории назначений.
+    /// </exception>
+    public void AddReplacementAssignment(WorkOrderAssignment assignment)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+
+        if (assignment.WorkOrderId != Id)
+        {
+            throw new ArgumentException("Назначение относится к другому наряду.", nameof(assignment));
+        }
+
+        if (assignment.ContractorId != ContractorId)
+        {
+            throw new ArgumentException("Назначение относится к другой организации.", nameof(assignment));
+        }
+
+        EnsureCanReassign();
+
+        if (!assignment.IsActive)
+        {
+            throw new ArgumentException("Заменяющее назначение должно быть активным.", nameof(assignment));
+        }
+
+        if (_assignments.Any(item => item.IsActive))
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} уже есть активное назначение исполнителей.");
+        }
+
+        if (_assignments.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"У наряда {Id} нет предыдущего назначения для переназначения.");
+        }
+
+        _assignments.Add(assignment);
+    }
+
+    /// <summary>
     /// Назначает наряд организации по снимку инцидента.
     /// </summary>
     /// <param name="primaryIncidentId">Первый инцидент наряда.</param>
@@ -317,5 +384,14 @@ public sealed class WorkOrder
     {
         UpdatedAt = now;
         Version++;
+    }
+
+    private void EnsureCanReassign()
+    {
+        if (Status is not (WorkOrderStatus.Accepted or WorkOrderStatus.InProgress))
+        {
+            throw new InvalidOperationException(
+                $"Переназначить исполнителей в состоянии {Status} нельзя.");
+        }
     }
 }

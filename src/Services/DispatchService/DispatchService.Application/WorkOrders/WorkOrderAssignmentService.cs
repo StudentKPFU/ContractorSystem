@@ -59,21 +59,12 @@ public sealed class WorkOrderAssignmentService(
                     "У наряда уже есть активное назначение с другим составом.");
         }
 
-        var worker = await roster.FindWorkerAsync(request.WorkerId, request.OrganizationId, cancellationToken)
-            ?? throw new WorkOrderValidationException("Исполнитель не найден в организации наряда.");
-
-        if (!IsAssignable(worker))
-        {
-            throw new WorkOrderValidationException(
-                "Исполнитель неактивен или не может быть назначен исполнителем.");
-        }
-
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
-        var assignment = WorkOrderAssignment.AssignToWorker(
-            workOrder.Id,
-            workOrder.ContractorId,
-            worker.Id,
-            now);
+        var assignment = await BuildWorkerAssignmentAsync(
+            workOrder,
+            request.WorkerId,
+            now,
+            cancellationToken);
 
         workOrder.AssignWorkers(assignment, now);
         dbContext.WorkOrderAssignments.Add(assignment);
@@ -82,7 +73,7 @@ public sealed class WorkOrderAssignmentService(
         {
             WorkOrderId = workOrder.Id,
             ContractorId = workOrder.ContractorId,
-            WorkerId = worker.Id,
+            WorkerId = assignment.Workers.Single().WorkerId,
             TeamId = assignment.TeamId,
             AssignedAt = now,
         };
@@ -142,37 +133,14 @@ public sealed class WorkOrderAssignmentService(
                     "У наряда уже есть активное назначение с другим составом.");
         }
 
-        var team = await roster.FindTeamAsync(request.TeamId, request.OrganizationId, cancellationToken)
-            ?? throw new WorkOrderValidationException("Бригада не найдена в организации наряда.");
-
-        if (!team.IsActive)
-        {
-            throw new WorkOrderValidationException("Бригада неактивна.");
-        }
-
-        var activeMembers = GetActiveMembers(team);
-        foreach (var workerId in workerIds)
-        {
-            if (!activeMembers.TryGetValue(workerId, out var worker))
-            {
-                throw new WorkOrderValidationException(
-                    "Исполнитель не является активным участником выбранной бригады.");
-            }
-
-            if (workerId == request.LeadWorkerId && !worker.CanBeLead)
-            {
-                throw new WorkOrderValidationException("Выбранный главный не может быть главным.");
-            }
-        }
-
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
-        var assignment = WorkOrderAssignment.AssignToTeamMembers(
-            workOrder.Id,
-            workOrder.ContractorId,
-            team.Id,
+        var assignment = await BuildTeamMembersAssignmentAsync(
+            workOrder,
+            request.TeamId,
             workerIds,
             request.LeadWorkerId,
-            now);
+            now,
+            cancellationToken);
 
         workOrder.AssignWorkers(assignment, now);
         dbContext.WorkOrderAssignments.Add(assignment);
@@ -181,7 +149,7 @@ public sealed class WorkOrderAssignmentService(
         {
             WorkOrderId = workOrder.Id,
             ContractorId = workOrder.ContractorId,
-            TeamId = team.Id,
+            TeamId = assignment.TeamId!.Value,
             WorkerIds = workerIds,
             LeadWorkerId = request.LeadWorkerId,
             AssignedAt = now,
@@ -226,34 +194,17 @@ public sealed class WorkOrderAssignmentService(
                     "У наряда уже есть активное назначение с другим составом.");
         }
 
-        var team = await roster.FindTeamAsync(request.TeamId, request.OrganizationId, cancellationToken)
-            ?? throw new WorkOrderValidationException("Бригада не найдена в организации наряда.");
-
-        if (!team.IsActive)
-        {
-            throw new WorkOrderValidationException("Бригада неактивна.");
-        }
-
-        if (team.ForemanWorkerId is not { } foremanId)
-        {
-            throw new WorkOrderValidationException("У бригады нет штатного бригадира.");
-        }
-
-        var activeMembers = GetActiveMembers(team);
-        if (!activeMembers.ContainsKey(foremanId))
-        {
-            throw new WorkOrderValidationException("Штатный бригадир не является активным участником бригады.");
-        }
-
-        var workerIds = activeMembers.Keys.OrderBy(workerId => workerId).ToArray();
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
-        var assignment = WorkOrderAssignment.AssignToWholeCrew(
-            workOrder.Id,
-            workOrder.ContractorId,
-            team.Id,
-            foremanId,
-            workerIds,
-            now);
+        var assignment = await BuildWholeCrewAssignmentAsync(
+            workOrder,
+            request.TeamId,
+            now,
+            cancellationToken);
+        var foremanId = assignment.Workers.Single(worker => worker.Role == WorkOrderWorkerRole.Foreman).WorkerId;
+        var workerIds = assignment.Workers
+            .OrderBy(worker => worker.WorkerId)
+            .Select(worker => worker.WorkerId)
+            .ToArray();
 
         workOrder.AssignWorkers(assignment, now);
         dbContext.WorkOrderAssignments.Add(assignment);
@@ -262,7 +213,7 @@ public sealed class WorkOrderAssignmentService(
         {
             WorkOrderId = workOrder.Id,
             ContractorId = workOrder.ContractorId,
-            TeamId = team.Id,
+            TeamId = assignment.TeamId!.Value,
             ForemanId = foremanId,
             WorkerIds = workerIds,
             AssignedAt = now,
@@ -273,6 +224,255 @@ public sealed class WorkOrderAssignmentService(
 
         return WorkOrderViewMapper.Map(workOrder);
     }
+
+    /// <summary>Переназначает наряд другому исполнителю.</summary>
+    /// <param name="request">Команда переназначения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Карточка наряда с новым активным назначением.</returns>
+    public Task<WorkOrderView> ReassignToWorkerAsync(
+        ReassignWorkOrderToWorkerCommand request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.WorkerId == Guid.Empty)
+        {
+            throw new WorkOrderValidationException("Не указан исполнитель.");
+        }
+
+        return ReassignAsync(
+            request.WorkOrderId,
+            new ReassignmentComposition(
+                WorkOrderAssignmentTargetKind.Worker,
+                TeamId: null,
+                WorkerIds: [request.WorkerId],
+                LeadWorkerId: null),
+            request.ActorId,
+            request.OrganizationId,
+            request.ActorRole,
+            request.CorrelationId,
+            cancellationToken);
+    }
+
+    /// <summary>Переназначает наряд на часть бригады с новым главным.</summary>
+    /// <param name="request">Команда переназначения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Карточка наряда с новым активным назначением.</returns>
+    public Task<WorkOrderView> ReassignToTeamMembersAsync(
+        ReassignWorkOrderToTeamMembersCommand request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TeamId == Guid.Empty || request.LeadWorkerId == Guid.Empty)
+        {
+            throw new WorkOrderValidationException("Не указаны бригада или главный.");
+        }
+
+        if (request.WorkerIds is null || request.WorkerIds.Count == 0)
+        {
+            throw new WorkOrderValidationException("Не указаны исполнители.");
+        }
+
+        if (request.WorkerIds.Distinct().Count() != request.WorkerIds.Count)
+        {
+            throw new WorkOrderValidationException("Исполнители не должны повторяться.");
+        }
+
+        var workerIds = request.WorkerIds.OrderBy(workerId => workerId).ToArray();
+        if (!workerIds.Contains(request.LeadWorkerId))
+        {
+            throw new WorkOrderValidationException("Главный должен входить в список исполнителей.");
+        }
+
+        return ReassignAsync(
+            request.WorkOrderId,
+            new ReassignmentComposition(
+                WorkOrderAssignmentTargetKind.TeamMembers,
+                TeamId: request.TeamId,
+                WorkerIds: workerIds,
+                LeadWorkerId: request.LeadWorkerId),
+            request.ActorId,
+            request.OrganizationId,
+            request.ActorRole,
+            request.CorrelationId,
+            cancellationToken);
+    }
+
+    /// <summary>Переназначает наряд на всю бригаду.</summary>
+    /// <param name="request">Команда переназначения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Карточка наряда с новым активным назначением.</returns>
+    public Task<WorkOrderView> ReassignToWholeCrewAsync(
+        ReassignWorkOrderToWholeCrewCommand request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TeamId == Guid.Empty)
+        {
+            throw new WorkOrderValidationException("Не указана бригада.");
+        }
+
+        return ReassignAsync(
+            request.WorkOrderId,
+            new ReassignmentComposition(
+                WorkOrderAssignmentTargetKind.WholeCrew,
+                TeamId: request.TeamId,
+                WorkerIds: [],
+                LeadWorkerId: null),
+            request.ActorId,
+            request.OrganizationId,
+            request.ActorRole,
+            request.CorrelationId,
+            cancellationToken);
+    }
+
+    private async Task<WorkOrderView> ReassignAsync(
+        Guid workOrderId,
+        ReassignmentComposition composition,
+        Guid actorId,
+        Guid organizationId,
+        string actorRole,
+        Guid correlationId,
+        CancellationToken cancellationToken)
+    {
+        Guid? originalAssignmentId = null;
+
+        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            var workOrder = await LoadAsync(workOrderId, organizationId, cancellationToken);
+            EnsureCanReassign(workOrder);
+
+            var current = workOrder.CurrentAssignment
+                ?? throw new WorkOrderStateConflictException(
+                    $"У наряда {workOrder.Id} нет активного назначения исполнителей.");
+
+            if (IsSameComposition(current, composition))
+            {
+                return WorkOrderViewMapper.Map(workOrder);
+            }
+
+            if (originalAssignmentId is null)
+            {
+                originalAssignmentId = current.Id;
+            }
+            else if (current.Id != originalAssignmentId)
+            {
+                throw new WorkOrderStateConflictException(
+                    "Активное назначение уже изменено другим запросом.");
+            }
+
+            var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
+            var replacement = await BuildReplacementAssignmentAsync(
+                workOrder,
+                composition,
+                now,
+                cancellationToken);
+
+            await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                workOrder.SupersedeCurrentAssignment(now);
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                workOrder.AddReplacementAssignment(replacement);
+                dbContext.WorkOrderAssignments.Add(replacement);
+
+                var payload = CreateReassignedPayload(replacement, now);
+                EnqueueCore(payload, actorId, actorRole, correlationId, workOrder, now);
+
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+
+                return WorkOrderViewMapper.Map(workOrder);
+            }
+            catch (Exception exception) when (IsRetryableConflict(exception))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ClearChangeTracker();
+
+                if (attempt == MaxAttempts - 1)
+                {
+                    throw new WorkOrderStateConflictException(
+                        "Не удалось переназначить исполнителей после конфликта конкурентности.");
+                }
+            }
+        }
+
+        throw new WorkOrderStateConflictException("Не удалось переназначить исполнителей.");
+    }
+
+    private async Task<WorkOrderAssignment> BuildReplacementAssignmentAsync(
+        WorkOrder workOrder,
+        ReassignmentComposition composition,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+        => composition.TargetKind switch
+        {
+            WorkOrderAssignmentTargetKind.Worker => await BuildWorkerAssignmentAsync(
+                workOrder,
+                composition.WorkerIds[0],
+                now,
+                cancellationToken),
+            WorkOrderAssignmentTargetKind.TeamMembers => await BuildTeamMembersAssignmentAsync(
+                workOrder,
+                composition.TeamId!.Value,
+                composition.WorkerIds,
+                composition.LeadWorkerId!.Value,
+                now,
+                cancellationToken),
+            WorkOrderAssignmentTargetKind.WholeCrew => await BuildWholeCrewAssignmentAsync(
+                workOrder,
+                composition.TeamId!.Value,
+                now,
+                cancellationToken),
+            _ => throw new InvalidOperationException(
+                $"Неизвестный способ назначения {composition.TargetKind}."),
+        };
+
+    private static WorkOrderWorkersReassignedV1 CreateReassignedPayload(
+        WorkOrderAssignment assignment,
+        DateTimeOffset now)
+    {
+        var workers = assignment.Workers
+            .OrderBy(worker => worker.WorkerId)
+            .ToArray();
+        var leadWorkerId = workers
+            .FirstOrDefault(worker => worker.Role is WorkOrderWorkerRole.LeadWorker or WorkOrderWorkerRole.Foreman)
+            ?.WorkerId;
+
+        return new WorkOrderWorkersReassignedV1
+        {
+            WorkOrderId = assignment.WorkOrderId,
+            WorkerIds = [.. workers.Select(worker => worker.WorkerId)],
+            LeadWorkerId = leadWorkerId,
+            TeamId = assignment.TeamId,
+            ReassignedAt = now,
+        };
+    }
+
+    private static bool IsSameComposition(
+        WorkOrderAssignment current,
+        ReassignmentComposition composition)
+        => composition.TargetKind switch
+        {
+            WorkOrderAssignmentTargetKind.Worker => IsSameWorkerAssignment(
+                current,
+                composition.WorkerIds[0]),
+            WorkOrderAssignmentTargetKind.TeamMembers => IsSameTeamMembersAssignment(
+                current,
+                composition.TeamId!.Value,
+                composition.WorkerIds,
+                composition.LeadWorkerId!.Value),
+            WorkOrderAssignmentTargetKind.WholeCrew => IsSameWholeCrewAssignment(
+                current,
+                composition.TeamId!.Value),
+            _ => false,
+        };
+
+    private static bool IsRetryableConflict(Exception exception)
+        => exception is DbUpdateConcurrencyException || IsUniqueConflict(exception);
 
     private async Task<WorkOrderView> ExecuteWithRetryAsync(
         Func<CancellationToken, Task<WorkOrderView>> operation,
@@ -336,6 +536,110 @@ public sealed class WorkOrderAssignmentService(
     private static bool IsAssignable(AssigneeWorker worker)
         => worker.IsActive && worker.Role is WorkerRole or ForemanRole;
 
+    private async Task<WorkOrderAssignment> BuildWorkerAssignmentAsync(
+        WorkOrder workOrder,
+        Guid workerId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var worker = await roster.FindWorkerAsync(workerId, workOrder.ContractorId, cancellationToken)
+            ?? throw new WorkOrderValidationException("Исполнитель не найден в организации наряда.");
+
+        if (!IsAssignable(worker))
+        {
+            throw new WorkOrderValidationException(
+                "Исполнитель неактивен или не может быть назначен исполнителем.");
+        }
+
+        return WorkOrderAssignment.AssignToWorker(
+            workOrder.Id,
+            workOrder.ContractorId,
+            worker.Id,
+            now);
+    }
+
+    private async Task<WorkOrderAssignment> BuildTeamMembersAssignmentAsync(
+        WorkOrder workOrder,
+        Guid teamId,
+        IReadOnlyList<Guid> workerIds,
+        Guid leadWorkerId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var team = await roster.FindTeamAsync(teamId, workOrder.ContractorId, cancellationToken)
+            ?? throw new WorkOrderValidationException("Бригада не найдена в организации наряда.");
+
+        if (!team.IsActive)
+        {
+            throw new WorkOrderValidationException("Бригада неактивна.");
+        }
+
+        var normalizedWorkerIds = workerIds
+            .OrderBy(workerId => workerId)
+            .ToArray();
+        var activeMembers = GetActiveMembers(team);
+
+        foreach (var workerId in normalizedWorkerIds)
+        {
+            if (!activeMembers.TryGetValue(workerId, out var worker))
+            {
+                throw new WorkOrderValidationException(
+                    "Исполнитель не является активным участником выбранной бригады.");
+            }
+
+            if (workerId == leadWorkerId && !worker.CanBeLead)
+            {
+                throw new WorkOrderValidationException("Выбранный главный не может быть главным.");
+            }
+        }
+
+        return WorkOrderAssignment.AssignToTeamMembers(
+            workOrder.Id,
+            workOrder.ContractorId,
+            team.Id,
+            normalizedWorkerIds,
+            leadWorkerId,
+            now);
+    }
+
+    private async Task<WorkOrderAssignment> BuildWholeCrewAssignmentAsync(
+        WorkOrder workOrder,
+        Guid teamId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var team = await roster.FindTeamAsync(teamId, workOrder.ContractorId, cancellationToken)
+            ?? throw new WorkOrderValidationException("Бригада не найдена в организации наряда.");
+
+        if (!team.IsActive)
+        {
+            throw new WorkOrderValidationException("Бригада неактивна.");
+        }
+
+        if (team.ForemanWorkerId is not { } foremanId)
+        {
+            throw new WorkOrderValidationException("У бригады нет штатного бригадира.");
+        }
+
+        var activeMembers = GetActiveMembers(team);
+        if (!activeMembers.ContainsKey(foremanId))
+        {
+            throw new WorkOrderValidationException("Штатный бригадир не является активным участником бригады.");
+        }
+
+        var workerIds = activeMembers.Keys
+            .OrderBy(workerId => workerId)
+            .ToArray();
+
+        return WorkOrderAssignment.AssignToWholeCrew(
+            workOrder.Id,
+            workOrder.ContractorId,
+            team.Id,
+            foremanId,
+            workerIds,
+            now);
+    }
+
     private async Task<WorkOrder> LoadAsync(
         Guid workOrderId,
         Guid organizationId,
@@ -364,6 +668,21 @@ public sealed class WorkOrderAssignmentService(
                 $"Назначить исполнителей в состоянии {workOrder.Status} нельзя.");
         }
     }
+
+    private static void EnsureCanReassign(WorkOrder workOrder)
+    {
+        if (workOrder.Status is not (WorkOrderStatus.Accepted or WorkOrderStatus.InProgress))
+        {
+            throw new WorkOrderStateConflictException(
+                $"Переназначить исполнителей в состоянии {workOrder.Status} нельзя.");
+        }
+    }
+
+    private sealed record ReassignmentComposition(
+        WorkOrderAssignmentTargetKind TargetKind,
+        Guid? TeamId,
+        IReadOnlyList<Guid> WorkerIds,
+        Guid? LeadWorkerId);
 
     private void Enqueue<TEvent>(
         TEvent payload,
@@ -418,11 +737,11 @@ public sealed class WorkOrderAssignmentService(
     private static bool IsSameTeamMembersAssignment(
         WorkOrderAssignment assignment,
         Guid teamId,
-        Guid[] workerIds,
+        IReadOnlyList<Guid> workerIds,
         Guid leadWorkerId)
         => assignment.TargetKind == WorkOrderAssignmentTargetKind.TeamMembers
            && assignment.TeamId == teamId
-           && assignment.Workers.Count == workerIds.Length
+           && assignment.Workers.Count == workerIds.Count
            && workerIds.All(workerId => assignment.Workers.Any(worker =>
                worker.WorkerId == workerId
                && worker.Role == (workerId == leadWorkerId
@@ -474,4 +793,40 @@ public sealed class AssignWorkOrderToWholeCrewHandler(WorkOrderAssignmentService
         AssignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
         => service.AssignToWholeCrewAsync(request, cancellationToken);
+}
+
+/// <summary>Обработчик переназначения другому исполнителю.</summary>
+/// <param name="service">Сервис назначения.</param>
+public sealed class ReassignWorkOrderToWorkerHandler(WorkOrderAssignmentService service)
+    : MediatR.IRequestHandler<ReassignWorkOrderToWorkerCommand, WorkOrderView>
+{
+    /// <inheritdoc />
+    public Task<WorkOrderView> Handle(
+        ReassignWorkOrderToWorkerCommand request,
+        CancellationToken cancellationToken)
+        => service.ReassignToWorkerAsync(request, cancellationToken);
+}
+
+/// <summary>Обработчик переназначения на часть бригады с новым главным.</summary>
+/// <param name="service">Сервис назначения.</param>
+public sealed class ReassignWorkOrderToTeamMembersHandler(WorkOrderAssignmentService service)
+    : MediatR.IRequestHandler<ReassignWorkOrderToTeamMembersCommand, WorkOrderView>
+{
+    /// <inheritdoc />
+    public Task<WorkOrderView> Handle(
+        ReassignWorkOrderToTeamMembersCommand request,
+        CancellationToken cancellationToken)
+        => service.ReassignToTeamMembersAsync(request, cancellationToken);
+}
+
+/// <summary>Обработчик переназначения на всю бригаду.</summary>
+/// <param name="service">Сервис назначения.</param>
+public sealed class ReassignWorkOrderToWholeCrewHandler(WorkOrderAssignmentService service)
+    : MediatR.IRequestHandler<ReassignWorkOrderToWholeCrewCommand, WorkOrderView>
+{
+    /// <inheritdoc />
+    public Task<WorkOrderView> Handle(
+        ReassignWorkOrderToWholeCrewCommand request,
+        CancellationToken cancellationToken)
+        => service.ReassignToWholeCrewAsync(request, cancellationToken);
 }

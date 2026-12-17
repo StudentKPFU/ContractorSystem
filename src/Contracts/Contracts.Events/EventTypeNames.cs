@@ -31,6 +31,9 @@ public static class EventTypeNames
     /// <summary>Наряд назначен всей бригаде.</summary>
     public const string WorkOrderAssignedToWholeCrew = "WorkOrderAssignedToWholeCrew";
 
+    /// <summary>Диспетчер изменил состав исполнителей наряда.</summary>
+    public const string WorkOrderWorkersReassigned = "WorkOrderWorkersReassigned";
+
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
 

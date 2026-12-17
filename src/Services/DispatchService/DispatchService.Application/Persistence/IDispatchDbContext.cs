@@ -1,5 +1,6 @@
 using DispatchService.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DispatchService.Application.Persistence;
 
@@ -34,4 +35,9 @@ public interface IDispatchDbContext
 
     /// <summary>Очищает отслеживаемые изменения после конфликта.</summary>
     void ClearChangeTracker();
+
+    /// <summary>Открывает явную транзакцию.</summary>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Транзакция контекста.</returns>
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
 }

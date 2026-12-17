@@ -20,6 +20,7 @@ public sealed class EventTopicResolver : IEventTopicResolver
         [EventTypeNames.WorkOrderAssignedToWorker] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkOrderAssignedToTeamMembers] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkOrderAssignedToWholeCrew] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderWorkersReassigned] = Topics.WorkOrderEvents,
         [EventTypeNames.CatalogVersionPublished] = Topics.NsiCatalogEvents,
         [EventTypeNames.AttachmentUploaded] = Topics.AttachmentEvents,
     };
