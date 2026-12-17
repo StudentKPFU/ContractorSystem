@@ -13,7 +13,7 @@ public sealed record StartWorkCommand(
     Guid ActorId,
     Guid OrganizationId,
     string ActorRole,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderStateResult>;
 
 /// <summary>Команда отправки отчёта о выполнении работ.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -30,4 +30,4 @@ public sealed record SubmitWorkCompletionCommand(
     string ActorRole,
     IReadOnlyCollection<Guid> AttachmentIds,
     string? Note,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderCompletionResult>;

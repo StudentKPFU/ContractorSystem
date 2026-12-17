@@ -15,7 +15,7 @@ public sealed record AcceptWorkCompletionCommand(
     Guid ActorId,
     Guid OrganizationId,
     string ActorRole,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderCompletionResult>;
 
 /// <summary>Команда отклонения отчёта о выполнении.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -32,4 +32,4 @@ public sealed record RejectWorkCompletionCommand(
     Guid OrganizationId,
     string ActorRole,
     string Comment,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderCompletionResult>;

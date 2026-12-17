@@ -56,7 +56,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "Worker"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderStateResult>();
         Assert.Equal("InProgress", body!.Status);
 
         var stored = await LoadWorkOrderAsync(workOrderId);
@@ -183,14 +183,9 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
-        Assert.Equal("CompletionReview", body!.Status);
-        Assert.NotNull(body.Completion);
-        Assert.Equal("Submitted", body.Completion!.Status);
-        Assert.Equal("Работы выполнены", body.Completion.Note);
-        Assert.Equal(
-            new[] { firstAttachment, secondAttachment }.OrderBy(id => id),
-            body.Completion.AttachmentIds);
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        Assert.Equal("CompletionReview", body!.WorkOrderStatus);
+        Assert.Equal("Submitted", body.CompletionStatus);
 
         var stored = await LoadWorkOrderAsync(workOrderId);
         Assert.Equal(WorkOrderStatus.CompletionReview, stored.Status);
@@ -199,6 +194,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
         Assert.Equal(2, completion.Attachments.Count);
         Assert.Equal(actorId, completion.SubmittedBy);
         Assert.Null(completion.LeadWorkerId);
+        Assert.Equal("Работы выполнены", completion.Note);
 
         var envelope = await GetSingleEventAsync<WorkCompletionSubmittedV1>(workOrderId);
         Assert.Equal(workOrderId, envelope.Payload.WorkOrderId);
@@ -223,8 +219,8 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = (string?)null })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
-        Assert.Equal(leadId, body!.Completion!.LeadWorkerId);
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        Assert.Equal("CompletionReview", body!.WorkOrderStatus);
 
         var envelope = await GetSingleEventAsync<WorkCompletionSubmittedV1>(workOrderId);
         Assert.Equal(leadId, envelope.Payload.LeadWorkerId);

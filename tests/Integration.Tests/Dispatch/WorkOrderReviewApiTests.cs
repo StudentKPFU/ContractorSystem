@@ -56,14 +56,12 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
             "Dispatcher");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
-        Assert.Equal("Closed", body!.Status);
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        Assert.Equal("Closed", body!.WorkOrderStatus);
         Assert.Equal("Resolved", body.CloseReason);
         Assert.NotNull(body.ClosedAt);
-        Assert.NotNull(body.ResolvedAt);
-        Assert.Equal("Accepted", body.Completion!.Status);
-        Assert.Equal(reviewerId, body.Completion.ReviewedBy);
-        Assert.Equal("Completed", body.Assignment!.Status);
+        Assert.Equal("Accepted", body.CompletionStatus);
+        Assert.Equal(reviewerId, body.ReviewedBy);
 
         var stored = await LoadWorkOrderAsync(seed.WorkOrderId);
         Assert.Equal(WorkOrderStatus.Closed, stored.Status);
@@ -116,12 +114,11 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
             JsonContent.Create(new { comment = "  Не приложен акт  " }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
-        Assert.Equal("InProgress", body!.Status);
-        Assert.Equal("Rejected", body.Completion!.Status);
-        Assert.Equal("Не приложен акт", body.Completion.RejectionComment);
-        Assert.Equal(reviewerId, body.Completion.ReviewedBy);
-        Assert.Equal("Assigned", body.Assignment!.Status);
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        Assert.Equal("InProgress", body!.WorkOrderStatus);
+        Assert.Equal("Rejected", body.CompletionStatus);
+        Assert.Equal("Не приложен акт", body.RejectionComment);
+        Assert.Equal(reviewerId, body.ReviewedBy);
 
         var stored = await LoadWorkOrderAsync(seed.WorkOrderId);
         Assert.Equal(WorkOrderStatus.InProgress, stored.Status);
@@ -339,8 +336,8 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
             "Worker",
             JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Акт приложен" }));
         Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
-        var submittedBody = await submitted.Content.ReadFromJsonAsync<WorkOrderView>();
-        var newCompletionId = submittedBody!.Completion!.Id;
+        var submittedBody = await submitted.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        var newCompletionId = submittedBody!.CompletionId;
 
         var accepted = await SendAsync(
             seed.WorkOrderId,
@@ -349,10 +346,10 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
             "Dispatcher");
 
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
-        var body = await accepted.Content.ReadFromJsonAsync<WorkOrderView>();
-        Assert.Equal("Closed", body!.Status);
-        Assert.Equal("Accepted", body.Completion!.Status);
-        Assert.Equal(newCompletionId, body.Completion.Id);
+        var body = await accepted.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
+        Assert.Equal("Closed", body!.WorkOrderStatus);
+        Assert.Equal("Accepted", body.CompletionStatus);
+        Assert.Equal(newCompletionId, body.CompletionId);
         Assert.Equal(2, (await LoadWorkOrderAsync(seed.WorkOrderId)).Completions.Count);
     }
 

@@ -27,7 +27,7 @@ public sealed class WorkOrdersController(
     /// <param name="workOrderId">Идентификатор наряда.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/accept")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderStateResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -73,7 +73,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Причина отказа.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/reject")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderStateResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -136,7 +136,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Исполнитель.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/worker")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -200,7 +200,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Бригада, состав и главный.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/team-members")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -267,7 +267,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Бригада.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/whole-crew")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -331,7 +331,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Новый исполнитель.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/reassign/worker")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -395,7 +395,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Новая бригада, состав и главный.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/reassign/team-members")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -462,7 +462,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Новая бригада.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/assignments/reassign/whole-crew")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderAssignmentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -526,7 +526,7 @@ public sealed class WorkOrdersController(
     /// <param name="completionId">Идентификатор отчёта.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/completions/{completionId:guid}/accept")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderCompletionResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -581,7 +581,7 @@ public sealed class WorkOrdersController(
     /// <param name="request">Причина отклонения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/completions/{completionId:guid}/reject")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderCompletionResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

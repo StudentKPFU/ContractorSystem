@@ -58,7 +58,7 @@ public sealed class WorkOrderAssignmentApiTests(PostgresFixture postgres) : IAsy
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderAssignmentResult>();
         Assert.NotNull(body);
         Assert.NotNull(body.Assignment);
         Assert.Equal("Worker", body.Assignment.TargetKind);
@@ -143,7 +143,7 @@ public sealed class WorkOrderAssignmentApiTests(PostgresFixture postgres) : IAsy
             })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderAssignmentResult>();
         Assert.NotNull(body?.Assignment);
         Assert.Equal("TeamMembers", body.Assignment.TargetKind);
         Assert.Equal(teamId, body.Assignment.TeamId);
@@ -180,7 +180,7 @@ public sealed class WorkOrderAssignmentApiTests(PostgresFixture postgres) : IAsy
             })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderAssignmentResult>();
         Assert.NotNull(body?.Assignment);
         Assert.Equal(3, body.Assignment.Workers.Count);
         Assert.Equal("LeadWorker", body.Assignment.Workers.Single(worker => worker.WorkerId == leadId).Role);
@@ -208,7 +208,7 @@ public sealed class WorkOrderAssignmentApiTests(PostgresFixture postgres) : IAsy
             })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderAssignmentResult>();
         Assert.NotNull(body?.Assignment);
         var worker = Assert.Single(body.Assignment.Workers);
         Assert.Equal(leadId, worker.WorkerId);
@@ -255,7 +255,7 @@ public sealed class WorkOrderAssignmentApiTests(PostgresFixture postgres) : IAsy
             JsonContent.Create(new { teamId })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderAssignmentResult>();
         Assert.NotNull(body?.Assignment);
         Assert.Equal("WholeCrew", body.Assignment.TargetKind);
         Assert.Equal(3, body.Assignment.Workers.Count);

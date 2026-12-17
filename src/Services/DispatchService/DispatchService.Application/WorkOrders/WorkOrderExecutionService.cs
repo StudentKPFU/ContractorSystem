@@ -22,8 +22,8 @@ public sealed class WorkOrderExecutionService(
     /// <summary>Начинает работы по наряду.</summary>
     /// <param name="request">Команда начала работ.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда в состоянии InProgress.</returns>
-    public Task<WorkOrderView> StartWorkAsync(
+    /// <returns>Результат перехода наряда в InProgress.</returns>
+    public Task<WorkOrderStateResult> StartWorkAsync(
         StartWorkCommand request,
         CancellationToken cancellationToken)
     {
@@ -37,8 +37,8 @@ public sealed class WorkOrderExecutionService(
     /// <summary>Отправляет отчёт о выполнении работ.</summary>
     /// <param name="request">Команда отправки отчёта.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда в состоянии CompletionReview.</returns>
-    public Task<WorkOrderView> SubmitCompletionAsync(
+    /// <returns>Результат отправки отчёта о выполнении.</returns>
+    public Task<WorkOrderCompletionResult> SubmitCompletionAsync(
         SubmitWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -49,7 +49,7 @@ public sealed class WorkOrderExecutionService(
             cancellationToken);
     }
 
-    private async Task<WorkOrderView> StartWorkCoreAsync(
+    private async Task<WorkOrderStateResult> StartWorkCoreAsync(
         StartWorkCommand request,
         CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class WorkOrderExecutionService(
 
         if (workOrder.Status == WorkOrderStatus.InProgress)
         {
-            return WorkOrderViewMapper.Map(workOrder);
+            return WorkOrderCommandResultMapper.MapState(workOrder);
         }
 
         var startedAt = DateTimeOffset.UtcNow.TruncateToMicroseconds();
@@ -96,10 +96,10 @@ public sealed class WorkOrderExecutionService(
         Enqueue(payload, request.ActorId, request.ActorRole, request.CorrelationId, workOrder, startedAt);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapState(workOrder);
     }
 
-    private async Task<WorkOrderView> SubmitCompletionCoreAsync(
+    private async Task<WorkOrderCompletionResult> SubmitCompletionCoreAsync(
         SubmitWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -129,7 +129,7 @@ public sealed class WorkOrderExecutionService(
                     note,
                     attachmentIds))
             {
-                return WorkOrderViewMapper.Map(workOrder);
+                return WorkOrderCommandResultMapper.MapLatestCompletion(workOrder);
             }
 
             throw new WorkOrderStateConflictException(
@@ -167,11 +167,11 @@ public sealed class WorkOrderExecutionService(
         Enqueue(payload, request.ActorId, request.ActorRole, request.CorrelationId, workOrder, submittedAt);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
     }
 
-    private async Task<WorkOrderView> ExecuteWithRetryAsync(
-        Func<CancellationToken, Task<WorkOrderView>> operation,
+    private async Task<TResult> ExecuteWithRetryAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
@@ -311,10 +311,10 @@ public sealed class WorkOrderExecutionService(
 /// <summary>Обработчик начала работ.</summary>
 /// <param name="service">Сервис выполнения действий.</param>
 public sealed class StartWorkHandler(WorkOrderExecutionService service)
-    : MediatR.IRequestHandler<StartWorkCommand, WorkOrderView>
+    : MediatR.IRequestHandler<StartWorkCommand, WorkOrderStateResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderStateResult> Handle(
         StartWorkCommand request,
         CancellationToken cancellationToken)
         => service.StartWorkAsync(request, cancellationToken);
@@ -323,10 +323,10 @@ public sealed class StartWorkHandler(WorkOrderExecutionService service)
 /// <summary>Обработчик отправки отчёта о выполнении.</summary>
 /// <param name="service">Сервис выполнения действий.</param>
 public sealed class SubmitWorkCompletionHandler(WorkOrderExecutionService service)
-    : MediatR.IRequestHandler<SubmitWorkCompletionCommand, WorkOrderView>
+    : MediatR.IRequestHandler<SubmitWorkCompletionCommand, WorkOrderCompletionResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderCompletionResult> Handle(
         SubmitWorkCompletionCommand request,
         CancellationToken cancellationToken)
         => service.SubmitCompletionAsync(request, cancellationToken);

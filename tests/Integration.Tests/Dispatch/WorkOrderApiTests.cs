@@ -140,15 +140,12 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderStateResult>();
 
         Assert.NotNull(body);
         Assert.Equal("Accepted", body.Status);
-        Assert.Equal(actorId, body.AcceptedBy);
-        Assert.NotNull(body.AcceptedAt);
-        Assert.NotNull(body.SlaInterval);
-        Assert.Null(body.SlaInterval.StopReason);
-        Assert.Null(body.SlaInterval.StoppedAt);
+        Assert.Null(body.ManualReviewReason);
+        Assert.Null(body.RejectionReason);
 
         var stored = await LoadWorkOrderAsync(workOrderId);
 
@@ -202,15 +199,11 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var body = await response.Content.ReadFromJsonAsync<WorkOrderStateResult>();
 
         Assert.NotNull(body);
         Assert.Equal("ManualReview", body.Status);
-        Assert.Equal(actorId, body.RejectedBy);
         Assert.Equal("Не наш профиль.", body.RejectionReason);
-        Assert.NotNull(body.SlaInterval);
-        Assert.Equal("ManualReview", body.SlaInterval.StopReason);
-        Assert.NotNull(body.SlaInterval.StoppedAt);
 
         var stored = await LoadWorkOrderAsync(workOrderId);
 
