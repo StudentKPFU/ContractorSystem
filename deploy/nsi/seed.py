@@ -151,6 +151,7 @@ def build_sql(env):
     team_sql = []
     member_sql = []
     employee_rows = []
+    lead_worker_uids = {'ald-worker-02'}
     by_uid = {}
     for entry in employees:
         employee_uid = entry.get('uid', [''])[0]
@@ -164,20 +165,28 @@ def build_sql(env):
             # Сотрудники без организации в каталоге (например, администрация города) в NSI не проецируются.
             continue
         role = title if title in ('Dispatcher', 'Worker', 'Foreman') else 'Other'
+        can_be_lead = role in ('Foreman', 'Dispatcher') or employee_uid in lead_worker_uids
         employee_rows.append(
             'INSERT INTO employee (id, organization_id, display_name, role, can_be_lead, status,'
             ' valid_from, updated_at) VALUES ('
             f"{sql_text(entry['entryUUID'][0])},"
             f" {sql_text(department or uid('org:ald'))},"
             f" {sql_text(entry.get('cn', [employee_uid])[0])}, {sql_text(role)},"
-            f" {'true' if role in ('Foreman', 'Dispatcher') else 'false'}, 'Active', now(), now())"
+            f" {'true' if can_be_lead else 'false'}, 'Active', now(), now())"
             ' ON CONFLICT (id) DO UPDATE SET organization_id = EXCLUDED.organization_id,'
-            ' role = EXCLUDED.role, display_name = EXCLUDED.display_name;')
+            ' role = EXCLUDED.role, display_name = EXCLUDED.display_name,'
+            ' can_be_lead = EXCLUDED.can_be_lead;')
 
     teams = [
         ('ald-1', 'ald', 'Бригада АЛД №1', by_uid.get('ald-foreman-01'),
          [by_uid.get('ald-foreman-01'), by_uid.get('ald-worker-01')]),
         ('water-1', 'water', 'Бригада Водоканала №1', None, [by_uid.get('water-worker-01')]),
+        ('ald-2', 'ald', 'Бригада АЛД №2', by_uid.get('ald-foreman-02'),
+         [by_uid.get('ald-foreman-02'), by_uid.get('ald-worker-02'), by_uid.get('ald-worker-03'),
+          by_uid.get('ald-worker-04'), by_uid.get('ald-worker-05'), by_uid.get('ald-worker-06')]),
+        ('water-2', 'water', 'Бригада Водоканала №2', by_uid.get('water-foreman-02'),
+         [by_uid.get('water-foreman-02'), by_uid.get('water-worker-02'), by_uid.get('water-worker-03'),
+          by_uid.get('water-worker-04'), by_uid.get('water-worker-05')]),
     ]
     for slug, org_code, name, foreman, members in teams:
         members = [member for member in members if member]

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/sla-violation-detected.schema.json",
+  "title": "SlaViolationDetected v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "SlaViolationDetected"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "violationId",
+            "workOrderId",
+            "slaIntervalId",
+            "contractorId",
+            "breachType",
+            "deadlineAt",
+            "detectedAt",
+            "overdueMinutes"
+          ],
+          "properties": {
+            "violationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slaIntervalId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contractorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "breachType": {
+              "enum": [
+                "Reaction",
+                "Resolution"
+              ]
+            },
+            "deadlineAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "detectedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "overdueMinutes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

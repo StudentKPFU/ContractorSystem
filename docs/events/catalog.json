@@ -302,7 +302,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции маршрутизации",
-      "notes": "SLA запускается одновременно с назначением; активный интервал фиксируется в WORK_ORDER.activeSlaIntervalId"
+      "notes": "SLA запускается одновременно с назначением; активный интервал определяется по SLA_INTERVAL.stopped_at IS NULL"
     },
     {
       "topic": "work-order.events",
@@ -563,84 +563,30 @@
     {
       "topic": "work-order.events",
       "publisher": "Dispatch Service",
-      "name": "WorkOrderResolved",
-      "eventVersion": 1,
-      "description": "Диспетчер принял результат, наряд выполнен",
-      "fields": {
-        "workOrderId": "uuid",
-        "incidentId": "uuid",
-        "resolvedBy": "uuid",
-        "resolvedAt": "timestamp",
-        "attachmentIds": "uuid[]"
-      },
-      "partitionKey": "workOrderId",
-      "consumers": [
-        {
-          "Incident Service": "перевести инцидент в AwaitingResident"
-        },
-        {
-          "Notify Service": "уведомить жителя"
-        },
-        {
-          "Audit Service": "журнал"
-        }
-      ],
-      "producedWhen": "COMMIT транзакции принятия отчёта",
-      "notes": "Текущий SLA-интервал останавливается; наряд ожидает подтверждения жителя или окна 7 дней"
-    },
-    {
-      "topic": "work-order.events",
-      "publisher": "Dispatch Service",
       "name": "WorkOrderClosed",
       "eventVersion": 1,
-      "description": "Наряд окончательно закрыт",
+      "description": "Наряд закрыт после принятия отчёта или по другому итогу (отмена, переназначение)",
       "fields": {
         "workOrderId": "uuid",
         "incidentId": "uuid",
+        "incidentIds": "uuid[] — все связанные инциденты: primary и duplicate",
         "closedAt": "timestamp",
-        "closeReason": "string: ResolvedAndConfirmed | AdminDecision | Reassigned | Cancelled"
+        "closedBy": "uuid|null",
+        "closeReason": "string: Resolved | Cancelled | Reassigned",
+        "attachmentIds": "uuid[] — доказательства принятой работы",
+        "completionId": "uuid|null"
       },
       "partitionKey": "workOrderId",
       "consumers": [
         {
-          "Incident Service": "открыть окно 7 дней или закрыть инцидент"
+          "Incident Service": "при Resolved открыть окно 7 дней каждому жителю по incidentIds; при Cancelled/Reassigned окно не открывать"
         },
         {
           "Audit Service": "журнал"
         }
       ],
-      "producedWhen": "COMMIT транзакции закрытия",
-      "notes": "Триггер для INCIDENT_COMPLAINT_WINDOW в Incident Service"
-    },
-    {
-      "topic": "work-order.events",
-      "publisher": "Dispatch Service",
-      "name": "WorkOrderReopenedForRework",
-      "eventVersion": 1,
-      "description": "Наряд возвращён в работу после претензии жителя",
-      "fields": {
-        "workOrderId": "uuid",
-        "incidentId": "uuid",
-        "reopenedBy": "uuid",
-        "newSlaInterval": {
-          "intervalIndex": "int",
-          "startedAt": "timestamp",
-          "resolutionDeadline": "timestamp"
-        },
-        "residentComment": "string|null",
-        "reopenedAt": "timestamp"
-      },
-      "partitionKey": "workOrderId",
-      "consumers": [
-        {
-          "Notify Service": "уведомить исполнителей и УК"
-        },
-        {
-          "Audit Service": "журнал"
-        }
-      ],
-      "producedWhen": "COMMIT транзакции возврата в работу",
-      "notes": "Новый SLA-интервал с нуля; счётчик reopenCount устарел, порядок восстанавливается по интервалам"
+      "producedWhen": "COMMIT принятия отчёта в W-10 или COMMIT другого закрытия наряда",
+      "notes": "Одно событие на WorkOrder, даже при нескольких инцидентах. Для Resolved W-10 уже закрывает наряд и запускает решение жителей; IncidentClosed закрывает каждый инцидент отдельно. WorkOrderResolved не публикуется. При отказе жителя создаётся новый WorkOrder по ADR-007, а не reopen старого."
     },
     {
       "topic": "work-order.events",
@@ -659,16 +605,13 @@
         "overdueMinutes": "int (snapshot)"
       },
       "partitionKey": "workOrderId",
-      "consumers": [
-        {
-          "Billing Service": "начислить штраф по условиям договора"
-        },
-        {
-          "Audit Service": "журнал"
-        }
-      ],
-      "producedWhen": "COMMIT транзакции SLA-сканера",
-      "notes": "Поле billingEventId убрано: Billing сам решает, применять ли нарушение по договору"
+    "consumers": [
+      {
+        "Audit Service": "журнал"
+      }
+    ],
+    "producedWhen": "COMMIT транзакции SLA-сканера",
+    "notes": "На один интервал создаётся не более одного нарушения; если пропущены оба срока, фиксируется Reaction. Поля события — снапшот на момент обнаружения."
     },
     {
       "topic": "work-order.events",
@@ -837,8 +780,7 @@
       "fields": {
         "attachmentId": "uuid",
         "ownerId": "uuid",
-        "tenantId": "uuid",
-        "objectKey": "string",
+        "tenantId": "uuid|null",
         "contentType": "string",
         "sizeBytes": "bigint",
         "uploadedAt": "timestamp"

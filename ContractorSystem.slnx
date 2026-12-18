@@ -6,6 +6,7 @@
     <Project Path="src/Client/Client/Client.csproj" />
   </Folder>
   <Folder Name="/Contracts/">
+    <Project Path="src/Contracts/Contracts.Common/Contracts.Common.csproj" />
     <Project Path="src/Contracts/Contracts.Events/Contracts.Events.csproj" />
     <Project Path="src/Contracts/Contracts.Messaging/Contracts.Messaging.csproj" />
     <Project Path="src/Contracts/Contracts.Nsi/Contracts.Nsi.csproj" />

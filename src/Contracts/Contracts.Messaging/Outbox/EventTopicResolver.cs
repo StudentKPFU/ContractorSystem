@@ -15,7 +15,19 @@ public sealed class EventTopicResolver : IEventTopicResolver
     {
         [EventTypeNames.IncidentCreated] = Topics.IncidentEvents,
         [EventTypeNames.WorkOrderAssigned] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderAccepted] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderRejectedByContractor] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderAssignedToWorker] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderAssignedToTeamMembers] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderAssignedToWholeCrew] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderWorkersReassigned] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkStarted] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkCompletionSubmitted] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkCompletionRejected] = Topics.WorkOrderEvents,
+        [EventTypeNames.WorkOrderClosed] = Topics.WorkOrderEvents,
+        [EventTypeNames.SlaViolationDetected] = Topics.WorkOrderEvents,
         [EventTypeNames.CatalogVersionPublished] = Topics.NsiCatalogEvents,
+        [EventTypeNames.AttachmentUploaded] = Topics.AttachmentEvents,
     };
 
     /// <inheritdoc />

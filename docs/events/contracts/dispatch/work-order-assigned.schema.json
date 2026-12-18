@@ -20,6 +20,7 @@
           "required": [
             "workOrderId",
             "incidentId",
+            "primaryIncidentId",
             "contractorId",
             "projectionVersion",
             "assignedAt"

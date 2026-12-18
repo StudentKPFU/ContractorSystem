@@ -42,4 +42,7 @@
 | [017](017-notifications-signalr-email.md) | Уведомления: SignalR и email | Принято |
 | [018](018-single-kafka-broker-mvp.md) | Один брокер Kafka в MVP | Принято |
 | [019](019-unified-outbox-aggregate-contract.md) | Единый контракт Outbox: aggregateType и aggregateId | Принято |
-| [020](020-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |
+| [020](020-work-order-closure-and-resident-decision.md) | Закрытие наряда и решение жителей | Принято |
+| [021](021-role-based-work-order-lists.md) | Ролевые списки нарядов и карточка | Принято |
+| [022](022-command-responses-without-full-card.md) | Ответы команд не возвращают полную карточку наряда | Принято |
+| [023](023-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |

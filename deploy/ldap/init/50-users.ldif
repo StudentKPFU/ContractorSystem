@@ -123,6 +123,149 @@ title: Worker
 mail: water-worker-01@contractor.local
 userPassword: Contractor!2026
 
+dn: uid=ald-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-foreman-02
+cn: Бригадир АЛД №2
+sn: АЛД
+employeeNumber: ald
+title: Foreman
+mail: ald-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=ald-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-02
+cn: Старший исполнитель АЛД
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=ald-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-03
+cn: Исполнитель АЛД №2
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=ald-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-04
+cn: Исполнитель АЛД №3
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=ald-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-05
+cn: Исполнитель АЛД №4
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-05@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=ald-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: ald-worker-06
+cn: Исполнитель АЛД №5
+sn: АЛД
+employeeNumber: ald
+title: Worker
+mail: ald-worker-06@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-foreman-02
+cn: Бригадир Водоканала №2
+sn: Водоканал
+employeeNumber: water
+title: Foreman
+mail: water-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-02
+cn: Исполнитель Водоканала №2
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-03
+cn: Исполнитель Водоканала №3
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-04
+cn: Исполнитель Водоканала №4
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-05
+cn: Исполнитель Водоканала №5
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-05@contractor.local
+userPassword: Contractor!2026
+
 dn: uid=city-admin-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
 objectClass: organizationalPerson

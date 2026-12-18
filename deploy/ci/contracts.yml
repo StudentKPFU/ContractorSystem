@@ -15,7 +15,6 @@ consumers:
     - notify-consumer
   work-order.events:
     - audit-consumer
-    - billing-consumer
     - incident-consumer
     - notify-consumer
   billing.events:
@@ -88,25 +87,24 @@ events:
       - dispatch/work-order-assigned.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderAccepted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-accepted.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderRejectedByContractor
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-rejected-by-contractor.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderReassigned
@@ -115,106 +113,87 @@ events:
     schemas:
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderAssignedToWorker
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-worker.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderAssignedToTeamMembers
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-team-members.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderAssignedToWholeCrew
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-assigned-to-whole-crew.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkStarted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-started.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkCompletionSubmitted
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-completion-submitted.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkCompletionRejected
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-completion-rejected.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderWorkersReassigned
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-workers-reassigned.schema.json
     consumers:
       - audit
-      - billing
-      - incident
-      - notify
-  - event: WorkOrderResolved
-    topic: work-order.events
-    implemented: false
-    schemas:
-    consumers:
-      - audit
-      - billing
       - incident
       - notify
   - event: WorkOrderClosed
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/work-order-closed.schema.json
     consumers:
       - audit
-      - billing
-      - incident
-      - notify
-  - event: WorkOrderReopenedForRework
-    topic: work-order.events
-    implemented: false
-    schemas:
-    consumers:
-      - audit
-      - billing
       - incident
       - notify
   - event: SlaViolationDetected
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/sla-violation-detected.schema.json
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: ManualReviewDecisionRecorded
@@ -223,7 +202,6 @@ events:
     schemas:
     consumers:
       - audit
-      - billing
       - incident
       - notify
   - event: PenaltyIssued
@@ -263,8 +241,9 @@ events:
       - notify
   - event: AttachmentUploaded
     topic: attachment.events
-    implemented: false
+    implemented: true
     schemas:
+      - attachment/attachment-uploaded.schema.json
     consumers:
       - audit
       - filestorage

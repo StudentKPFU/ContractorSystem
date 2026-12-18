@@ -8,12 +8,14 @@ namespace DispatchService.Application.Routing;
 /// <param name="FacilityId">Объект, по которому принято решение.</param>
 /// <param name="ProjectionVersion">Версия каталога, по которой принято решение.</param>
 /// <param name="Reason">Причина ручного разбора или пояснение к выбору.</param>
+/// <param name="CityCode">Город объекта, по которому выполнена маршрутизация.</param>
 public sealed record RoutingDecision(
     bool IsRouted,
     Guid? ContractorId,
     Guid? FacilityId,
     long ProjectionVersion,
-    string Reason);
+    string Reason,
+    string? CityCode = null);
 
 /// <summary>
 /// Подбирает ответственную организацию по координатам, категории и виду объекта.

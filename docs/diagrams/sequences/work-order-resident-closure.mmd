@@ -17,17 +17,18 @@ sequenceDiagram
 
     Note over R,S3: 2D. Подтверждение жителя, возврат на доработку или спор с оценкой
     Note over APP,AUTH: Один клиент, разные интерфейсы по роли. Право подтверждения проверяется по авторизованному жителю-заявителю
+    Note over DIS,INC: Актуальные правила: WorkOrderClosed несёт все incidentIds; отказ жителя создаёт новый WorkOrder (ADR-007/020). Ниже ветки reopen старого наряда оставлены только как исторический контекст.
 
-    DIS->>K: WorkOrderResolved(workOrderId, incidentId, evidenceIds, resolvedAt)
-    K-->>INC: Получить результат завершённого наряда
-    INC->>INC: Перевести Incident в AwaitingResidentConfirmation
+    DIS->>K: WorkOrderClosed(workOrderId, incidentIds,<br/>closeReason=Resolved, attachmentIds, closedBy)
+    K-->>INC: Получить результат закрытого наряда для каждого incidentId
+    INC->>INC: Перевести Incident в AwaitingResident
     INC->>K: IncidentAwaitingConfirmation(incidentId, residentId, evidenceIds)
     K-->>NOT: Уведомить жителя о завершении работ
     NOT-->>APP: Показать уведомление
     R->>APP: Открывает итог работ
     APP->>GW: GET /incidents/{incidentId}/resolution
     GW->>INC: Проверить заявителя и получить состояние Incident
-    INC-->>GW: AwaitingResidentConfirmation и evidenceIds
+    INC-->>GW: AwaitingResident и evidenceIds
     GW->>FS: Запросить защищённые ссылки на доказательства
     FS->>S3: Создать краткоживущие read URL
     S3-->>FS: Подписанные URL
@@ -49,11 +50,11 @@ sequenceDiagram
         R->>APP: Отклоняет результат, указывает что осталось неисправным
         APP->>GW: RejectResolution(incidentId, residentComment)
         GW->>INC: Проверить право заявителя и сохранить замечание
-        INC->>K: ResidentRejectedResolution(incidentId, workOrderId,<br/>residentId, residentComment, occurredAt)
+        INC->>K: ResidentDecisionReceived(incidentId, residentId,<br/>decision=Rejected, comment, decidedAt)
         K-->>AUD: Аудит отклонения и комментария жителя
-        K-->>DIS: Событие возврата Work Order на доработку
-        DIS->>DIS: Возобновить тот же Work Order для той же исходной УК<br/>Открыть новый SLA-интервал с нуля<br/>Сохранить предыдущий интервал в истории
-        DIS->>K: WorkOrderReopenedForRework(workOrderId, incidentId,<br/>newSlaStartedAt, newSlaDeadline, residentComment)
+        K-->>DIS: Событие претензии жителя
+        DIS->>DIS: Создать новый Work Order для исходной УК по ADR-007<br/>Открыть новый SLA; старый наряд остаётся Closed/Resolved
+        DIS->>K: WorkOrderAssigned(newWorkOrderId, incidentId, newSlaInterval)
         K-->>NOT: Уведомить исходную УК и назначенных исполнителей
         NOT-->>APP: Показать «Требует доработки» сотрудникам<br/>Жителю/мэрии показать общий статус «В работе»
 
@@ -64,7 +65,7 @@ sequenceDiagram
             DIS->>K: WorkOrderReturnedToWorker(workOrderId, workerId,<br/>newSlaDeadline, residentComment)
             K-->>NOT: Уведомить исполнителя
             NOT-->>APP: Добавить задачу в список исполнителя
-            APP-->>W: Тот же Work Order и комментарий жителя
+            APP-->>W: Новый Work Order и комментарий жителя
             Note over W,DIS: Исполнитель повторяет ремонт и отправляет новый акт/фото.<br/>Далее процесс снова проходит через проверку диспетчера и жителя
 
         else Диспетчер считает повторную претензию необоснованной

@@ -7,6 +7,17 @@
 | `event-envelope.schema.json` | [docs/events/contracts/event-envelope.schema.json](../docs/events/contracts/event-envelope.schema.json) |
 | `incident/incident-created.schema.json` | [docs/events/contracts/incident/incident-created.schema.json](../docs/events/contracts/incident/incident-created.schema.json) |
 | `dispatch/work-order-assigned.schema.json` | [docs/events/contracts/dispatch/work-order-assigned.schema.json](../docs/events/contracts/dispatch/work-order-assigned.schema.json) |
+| `dispatch/work-order-accepted.schema.json` | [docs/events/contracts/dispatch/work-order-accepted.schema.json](../docs/events/contracts/dispatch/work-order-accepted.schema.json) |
+| `dispatch/work-order-rejected-by-contractor.schema.json` | [docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json](../docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json) |
+| `dispatch/work-order-assigned-to-worker.schema.json` | [docs/events/contracts/dispatch/work-order-assigned-to-worker.schema.json](../docs/events/contracts/dispatch/work-order-assigned-to-worker.schema.json) |
+| `dispatch/work-order-assigned-to-team-members.schema.json` | [docs/events/contracts/dispatch/work-order-assigned-to-team-members.schema.json](../docs/events/contracts/dispatch/work-order-assigned-to-team-members.schema.json) |
+| `dispatch/work-order-assigned-to-whole-crew.schema.json` | [docs/events/contracts/dispatch/work-order-assigned-to-whole-crew.schema.json](../docs/events/contracts/dispatch/work-order-assigned-to-whole-crew.schema.json) |
+| `dispatch/work-order-workers-reassigned.schema.json` | [docs/events/contracts/dispatch/work-order-workers-reassigned.schema.json](../docs/events/contracts/dispatch/work-order-workers-reassigned.schema.json) |
+| `dispatch/work-started.schema.json` | [docs/events/contracts/dispatch/work-started.schema.json](../docs/events/contracts/dispatch/work-started.schema.json) |
+| `dispatch/work-completion-submitted.schema.json` | [docs/events/contracts/dispatch/work-completion-submitted.schema.json](../docs/events/contracts/dispatch/work-completion-submitted.schema.json) |
+| `dispatch/work-completion-rejected.schema.json` | [docs/events/contracts/dispatch/work-completion-rejected.schema.json](../docs/events/contracts/dispatch/work-completion-rejected.schema.json) |
+| `dispatch/work-order-closed.schema.json` | [docs/events/contracts/dispatch/work-order-closed.schema.json](../docs/events/contracts/dispatch/work-order-closed.schema.json) |
+| `dispatch/sla-violation-detected.schema.json` | [docs/events/contracts/dispatch/sla-violation-detected.schema.json](../docs/events/contracts/dispatch/sla-violation-detected.schema.json) |
 
 Раскладка каталогов повторяет `$id` схем: конверт с `$id` `…/contracts/event-envelope.schema.json`
 лежит в корне, событие с `$id` `…/contracts/incident/incident-created.schema.json` — в `incident/`.

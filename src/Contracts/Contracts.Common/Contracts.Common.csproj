@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Общие примитивы, не зависящие от сервисов, EF и ASP.NET -->
+  <PropertyGroup>
+    <RootNamespace>Contracts.Common</RootNamespace>
+    <AssemblyName>Contracts.Common</AssemblyName>
+  </PropertyGroup>
+</Project>

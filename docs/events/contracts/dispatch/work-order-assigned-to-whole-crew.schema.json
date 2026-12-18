@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/work-order-assigned-to-whole-crew.schema.json",
+  "title": "WorkOrderAssignedToWholeCrew v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "WorkOrderAssignedToWholeCrew"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "workOrderId",
+            "contractorId",
+            "teamId",
+            "foremanId",
+            "workerIds",
+            "assignedAt"
+          ],
+          "properties": {
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contractorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "teamId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "foremanId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "workerIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "assignedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

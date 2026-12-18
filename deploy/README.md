@@ -81,7 +81,7 @@ Audit Service читает шесть обычных бизнес-топиков
 `AuditKafka__BootstrapServers=localhost:9092`. Параметр `ClickHouse__Password`
 должен совпадать с `CLICKHOUSE_PASSWORD` из `deploy/.env`.
 
-Для поиска через шлюз запустите API на `http://localhost:5107`. Маршрут
+Для поиска через шлюз запустите API на `http://localhost:5108`. Маршрут
 `GET /api/audit/events?aggregateType=Report&aggregateId=<id>&limit=100` доступен только
 CityAdmin. Ответ содержит `events` и `nextCursor`; передайте курсор в параметре
 `cursor` для следующей страницы. Без курсора выдача начинается с первого события.
@@ -93,6 +93,10 @@ realm `contractor` и `contractor-api`). `/health` проверяет ClickHouse
 
 Отдельный init-контейнер создаёт приватный bucket `attachments` (имя задаётся `MINIO_BUCKET`).
 Консоль администратора и API доступны из браузера; учётные данные — `MINIO_ROOT_USER` и `MINIO_ROOT_PASSWORD`.
+
+Браузер загружает и скачивает вложения напрямую из MinIO, поэтому для него настроен CORS:
+`MINIO_API_CORS_ALLOW_ORIGIN` (по умолчанию `*` только для локальной разработки; на стенде задайте
+конкретный origin). Подробнее — [File Storage Service](../src/Services/FileStorageService/README.md).
 
 ## Keycloak и OpenLDAP
 
@@ -241,6 +245,11 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
 
 Порядок: `auth`-профиль → `./deploy/keycloak/sync-roles.sh` (нужна роль CityAdmin) →
 запустить NSI → `./deploy/nsi/seed.py`.
+
+Seed также добавляет бригады `ald-2` (6 человек) и `water-2` (5 человек) для проверки
+назначения состава. Существующие `ald-1` и `water-1` не меняются. У `ald-worker-02`
+выставлен `CanBeLead`, чтобы проверить назначение части бригады с главным, отличным
+от штатного бригадира.
 
 ## Kafka
 

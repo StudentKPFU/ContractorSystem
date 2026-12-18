@@ -22,6 +22,22 @@ public class WorkOrderAssignedContractTests
     }
 
     [Fact]
+    public void SerializedEvent_WithSlaInterval_MatchesSchema()
+    {
+        var json = EventSerializer.Serialize(CreateEnvelope(FullPayload()));
+
+        TestContracts.AssertValid(Schema, json);
+
+        using var document = JsonDocument.Parse(json);
+        var interval = document.RootElement.GetProperty("payload").GetProperty("slaInterval");
+
+        Assert.Equal(1, interval.GetProperty("intervalIndex").GetInt32());
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 7, 13, 0, 0, TimeSpan.Zero),
+            interval.GetProperty("reactionDeadline").GetDateTimeOffset());
+    }
+
+    [Fact]
     public void SerializedEvent_WithoutOptionalFields_MatchesSchema()
     {
         // assetId, categoryCode и координаты необязательны; сериализатор опускает null-поля.
@@ -31,6 +47,7 @@ public class WorkOrderAssignedContractTests
             CategoryCode = null,
             Latitude = null,
             Longitude = null,
+            SlaInterval = null,
         };
 
         var json = EventSerializer.Serialize(CreateEnvelope(payload));
@@ -97,6 +114,7 @@ public class WorkOrderAssignedContractTests
         {
             WorkOrderId = Guid.CreateVersion7(),
             IncidentId = Guid.CreateVersion7(),
+            PrimaryIncidentId = Guid.CreateVersion7(),
             CategoryCode = "WATER",
             AssetId = Guid.CreateVersion7(),
             Latitude = 55.75,
@@ -104,5 +122,12 @@ public class WorkOrderAssignedContractTests
             ContractorId = Guid.CreateVersion7(),
             ProjectionVersion = 1,
             AssignedAt = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero),
+            SlaInterval = new WorkOrderSlaIntervalV1
+            {
+                IntervalIndex = 1,
+                SlaRuleId = Guid.CreateVersion7(),
+                ReactionDeadline = new DateTimeOffset(2026, 12, 7, 13, 0, 0, TimeSpan.Zero),
+                ResolutionDeadline = new DateTimeOffset(2026, 12, 7, 20, 0, 0, TimeSpan.Zero),
+            },
         };
 }

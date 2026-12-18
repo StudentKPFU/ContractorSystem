@@ -6,7 +6,9 @@ using Contracts.Messaging;
 using Contracts.Messaging.Kafka;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Routing;
+using DispatchService.Application.Sla;
 using DispatchService.Infrastructure.Routing;
+using DispatchService.Infrastructure.Sla;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -34,6 +36,7 @@ namespace Integration.Tests.EndToEnd;
 public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, KafkaFixture kafka) : IAsyncLifetime
 {
     private static readonly Guid StubContractorId = Guid.Parse("018f0000-0000-7000-8000-000000000010");
+    private static readonly Guid SlaRuleId = Guid.Parse("018f0000-0000-7000-8000-000000000030");
 
     private readonly string _groupId = $"skeleton-consumer-{Guid.CreateVersion7():N}";
     private readonly List<IHostedService> _dispatchServices = [];
@@ -129,8 +132,12 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
         Assert.Equal(1, assigned.EventVersion);
         Assert.Equal(workOrder.Id, assigned.Payload.WorkOrderId);
         Assert.Equal(body.IncidentId, assigned.Payload.IncidentId);
+        Assert.Equal(body.IncidentId, assigned.Payload.PrimaryIncidentId);
         Assert.Equal(StubContractorId, assigned.Payload.ContractorId);
         Assert.Equal(WorkOrderStatus.Assigned, workOrder.Status);
+        Assert.Equal("PERM", workOrder.CityCode);
+        Assert.NotNull(assigned.Payload.SlaInterval);
+        Assert.Equal(workOrder.AssignedAt.AddMinutes(60), assigned.Payload.SlaInterval!.ReactionDeadline);
 
         // Одна цепочка: тот же correlationId, что пришёл в HTTP-заголовке, и causationId первого события.
         Assert.Equal(correlationId, assigned.CorrelationId);
@@ -159,6 +166,7 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
         services.AddOutbox<DispatchDbContext>(configuration);
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
         services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
+        services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
         services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
@@ -188,6 +196,10 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
             $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'WATER', now() - interval '1 hour', {StubContractorId}, 0, null) on conflict do nothing");
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"insert into projection_state (scope, version, checksum, synced_at, row_count) values ('Facilities', 1, 'test', now(), 1) on conflict (scope) do update set version = 1");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into category_projection (code, name, parent_code, default_priority, duplicate_window_hours, duplicate_radius_meters, is_active) values ('WATER', 'Вода', null, 'Normal', 24, 150, true) on conflict (code) do nothing");
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"insert into sla_rule_projection (id, category_code, city_code, priority, reaction_minutes, resolution_minutes, is_active) values ({SlaRuleId}, 'WATER', 'PERM', 'Normal', 60, 480, true) on conflict (id) do nothing");
     }
 
     private async Task<WorkOrder> WaitForWorkOrderAsync(Guid incidentId)

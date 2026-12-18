@@ -22,6 +22,9 @@ public sealed class WorkOrderTests
         Assert.Equal(Now, workOrder.UpdatedAt);
         Assert.Equal(Now, workOrder.AssignedAt);
         Assert.NotEqual(Guid.Empty, workOrder.Id);
+        Assert.Equal("PERM", workOrder.CityCode);
+        Assert.Single(workOrder.SlaIntervals);
+        Assert.NotNull(workOrder.ActiveSlaInterval);
     }
 
     [Fact]
@@ -34,11 +37,14 @@ public sealed class WorkOrderTests
         var workOrder = WorkOrder.Assign(
             primaryIncidentId: incidentId,
             categoryCode: "HEATING",
+            cityCode: "PERM",
             assetId: assetId,
             latitude: 55.75,
             longitude: 37.61,
             contractorId: contractorId,
             projectionVersion: 3,
+            slaPlan: CreatePlan(),
+            triggerEventId: Guid.CreateVersion7(),
             now: Now);
 
         Assert.Equal(incidentId, workOrder.PrimaryIncidentId);
@@ -48,7 +54,144 @@ public sealed class WorkOrderTests
         Assert.Equal(37.61, workOrder.Longitude);
         Assert.Equal(contractorId, workOrder.ContractorId);
         Assert.Equal(3, workOrder.ProjectionVersion);
+        Assert.Equal("PERM", workOrder.CityCode);
         Assert.NotEqual(incidentId, workOrder.Id);
+    }
+
+    [Fact]
+    public void Assign_StartsInitialSlaInterval()
+    {
+        var triggerEventId = Guid.CreateVersion7();
+        var plan = CreatePlan();
+
+        var workOrder = WorkOrder.Assign(
+            primaryIncidentId: Guid.CreateVersion7(),
+            categoryCode: "WATER",
+            cityCode: "PERM",
+            assetId: null,
+            latitude: 55.75,
+            longitude: 37.61,
+            contractorId: Guid.CreateVersion7(),
+            projectionVersion: 1,
+            slaPlan: plan,
+            triggerEventId: triggerEventId,
+            now: Now);
+
+        var interval = Assert.Single(workOrder.SlaIntervals);
+
+        Assert.Same(interval, workOrder.ActiveSlaInterval);
+        Assert.Equal(1, interval.IntervalIndex);
+        Assert.Equal(plan.SlaRuleId, interval.SlaRuleId);
+        Assert.Equal("Normal", interval.Priority);
+        Assert.Equal(triggerEventId, interval.TriggerEventId);
+        Assert.Equal(Now, interval.StartedAt);
+        Assert.Equal(Now.AddMinutes(60), interval.ReactionDeadline);
+        Assert.Equal(Now.AddMinutes(480), interval.ResolutionDeadline);
+        Assert.Null(interval.StoppedAt);
+        Assert.Null(interval.StopReason);
+    }
+
+    [Fact]
+    public void CreateForManualReview_StoresReasonWithoutSlaInterval()
+    {
+        var workOrder = WorkOrder.CreateForManualReview(
+            primaryIncidentId: Guid.CreateVersion7(),
+            categoryCode: "WATER",
+            cityCode: null,
+            assetId: null,
+            latitude: 55.75,
+            longitude: 37.61,
+            projectionVersion: 1,
+            reason: "Нет ответственного объекта.",
+            now: Now);
+
+        Assert.Equal(WorkOrderStatus.ManualReview, workOrder.Status);
+        Assert.Null(workOrder.CityCode);
+        Assert.Equal("Нет ответственного объекта.", workOrder.ManualReviewReason);
+        Assert.Empty(workOrder.SlaIntervals);
+        Assert.Null(workOrder.ActiveSlaInterval);
+    }
+
+    [Fact]
+    public void Accept_ChangesStatusAndKeepsSlaActive()
+    {
+        var workOrder = CreateWorkOrder();
+        var actorId = Guid.CreateVersion7();
+        var acceptedAt = Now.AddMinutes(5);
+
+        workOrder.Accept(actorId, acceptedAt);
+
+        Assert.Equal(WorkOrderStatus.Accepted, workOrder.Status);
+        Assert.Equal(acceptedAt, workOrder.AcceptedAt);
+        Assert.Equal(actorId, workOrder.AcceptedBy);
+        Assert.Equal(acceptedAt, workOrder.UpdatedAt);
+        Assert.Equal(1, workOrder.Version);
+        Assert.NotNull(workOrder.ActiveSlaInterval);
+        Assert.True(workOrder.ActiveSlaInterval!.IsActive);
+        Assert.Null(workOrder.ActiveSlaInterval.StoppedAt);
+        Assert.Equal(acceptedAt, workOrder.ActiveSlaInterval.ReactionMetAt);
+    }
+
+    [Fact]
+    public void RejectByContractor_StopsSlaAndMovesToManualReview()
+    {
+        var workOrder = CreateWorkOrder();
+        var actorId = Guid.CreateVersion7();
+        var rejectedAt = Now.AddMinutes(10);
+
+        workOrder.RejectByContractor(actorId, "Не наш профиль.", rejectedAt);
+
+        Assert.Equal(WorkOrderStatus.ManualReview, workOrder.Status);
+        Assert.Equal(rejectedAt, workOrder.RejectedAt);
+        Assert.Equal(actorId, workOrder.RejectedBy);
+        Assert.Equal("Не наш профиль.", workOrder.RejectionReason);
+        Assert.Null(workOrder.ManualReviewReason);
+        Assert.Equal(rejectedAt, workOrder.UpdatedAt);
+        Assert.Equal(1, workOrder.Version);
+        var interval = Assert.Single(workOrder.SlaIntervals);
+        Assert.False(interval.IsActive);
+        Assert.Equal(rejectedAt, interval.StoppedAt);
+        Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
+        Assert.Null(interval.ReactionMetAt);
+    }
+
+    [Fact]
+    public void Accept_AfterReject_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.RejectByContractor(Guid.CreateVersion7(), "Причина", Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void Accept_Twice_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.Accept(Guid.CreateVersion7(), Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void RejectByContractor_Twice_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+        workOrder.RejectByContractor(Guid.CreateVersion7(), "Причина", Now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.RejectByContractor(Guid.CreateVersion7(), "Другая причина", Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void RejectByContractor_WithoutReason_Throws()
+    {
+        var workOrder = CreateWorkOrder();
+
+        Assert.Throws<ArgumentException>(
+            () => workOrder.RejectByContractor(Guid.CreateVersion7(), " ", Now));
     }
 
     [Fact]
@@ -140,10 +283,20 @@ public sealed class WorkOrderTests
         => WorkOrder.Assign(
             primaryIncidentId: incidentId ?? Guid.CreateVersion7(),
             categoryCode: categoryCode,
+            cityCode: "PERM",
             assetId: null,
             latitude: latitude,
             longitude: longitude,
             contractorId: contractorId ?? Guid.CreateVersion7(),
             projectionVersion: projectionVersion,
+            slaPlan: CreatePlan(),
+            triggerEventId: Guid.CreateVersion7(),
             now: Now);
+
+    private static SlaPlan CreatePlan()
+        => new(
+            SlaRuleId: Guid.CreateVersion7(),
+            Priority: "Normal",
+            ReactionMinutes: 60,
+            ResolutionMinutes: 480);
 }

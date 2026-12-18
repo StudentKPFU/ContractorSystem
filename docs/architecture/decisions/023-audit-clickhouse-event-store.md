@@ -1,4 +1,4 @@
-# ADR-020. ClickHouse как журнал Audit Service
+# ADR-023. ClickHouse как журнал Audit Service
 
 Статус: Принято  
 Дата: 2026-12-09

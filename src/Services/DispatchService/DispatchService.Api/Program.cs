@@ -3,15 +3,28 @@ using Contracts.Events.Catalog;
 using Contracts.Events.Incident;
 using Contracts.Messaging;
 using Contracts.Messaging.Kafka;
+using DispatchService.Api.Middleware;
+using DispatchService.Api.Security;
+using DispatchService.Application.Abstractions;
+using DispatchService.Application.Assignments;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
 using DispatchService.Application.Routing;
+using DispatchService.Application.Sla;
+using DispatchService.Application.WorkOrders;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
+using DispatchService.Infrastructure.Assignments;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
+using DispatchService.Infrastructure.Sla;
+using DispatchService.Infrastructure.WorkOrders;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 namespace DispatchService.Api;
 
@@ -41,11 +54,28 @@ public sealed class Program
             options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite());
         });
 
-        // Обработчики прикладного слоя видят только DbSet-ы и не могут закоммитить транзакцию.
+        // Прикладные обработчики видят DbSet-ы и сами сохраняют изменения.
         builder.Services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
 
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
+        builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        builder.Services.AddOptions<SlaScannerOptions>()
+            .Bind(builder.Configuration.GetSection(SlaScannerOptions.SectionName))
+            .Validate(options => options.PollInterval > TimeSpan.Zero, "SlaScanner:PollInterval must be positive.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<SlaViolationScanner>();
+        builder.Services.AddHostedService<SlaViolationScannerService>();
+        builder.Services.AddScoped<IWorkOrderReadQuery, WorkOrderReadQuery>();
+        builder.Services.AddScoped<IWorkOrderDisplayQuery, WorkOrderDisplayQuery>();
+        builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
+        builder.Services.AddScoped<WorkOrderAssignmentService>();
+        builder.Services.AddScoped<WorkOrderExecutionService>();
+        builder.Services.AddScoped<WorkOrderReviewService>();
+        builder.Services.AddMediatR(configuration =>
+        {
+            configuration.RegisterServicesFromAssembly(typeof(AcceptWorkOrderHandler).Assembly);
+        });
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 
@@ -57,7 +87,7 @@ public sealed class Program
 
         builder.Services.AddSingleton(provider => Grpc.Net.Client.GrpcChannel.ForAddress(
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<NsiOptions>>().Value.GrpcAddress));
-        builder.Services.AddSingleton(provider => new Contracts.Nsi.Grpc.CatalogService.CatalogServiceClient(
+        builder.Services.AddSingleton(provider => new global::Contracts.Nsi.Grpc.CatalogService.CatalogServiceClient(
             provider.GetRequiredService<Grpc.Net.Client.GrpcChannel>()));
         builder.Services.AddScoped<INsiSnapshotClient, GrpcNsiSnapshotClient>();
         builder.Services.AddScoped<INsiProjectionSynchronizer, NsiProjectionSynchronizer>();
@@ -65,6 +95,49 @@ public sealed class Program
 
         builder.Services.AddEventHandler<CatalogVersionPublishedV1, CatalogVersionPublishedHandler>();
 
+        // Токен выпускает Keycloak; сервис проверяет подпись, издателя и audience сам,
+        // чтобы вызов мимо шлюза не проходил как доверенный.
+        var keycloakAuthority = builder.Configuration["Keycloak:Authority"]
+            ?? throw new InvalidOperationException("Не задан Keycloak:Authority.");
+
+        builder.Services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = keycloakAuthority;
+                options.Audience = builder.Configuration["Keycloak:Audience"];
+                options.RequireHttpsMetadata = false;
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    NameClaimType = "preferred_username",
+                    RoleClaimType = "roles",
+                };
+            });
+
+        builder.Services.AddAuthorization();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+
+        // Ошибки валидации модели тоже отдаём как problem+json с correlationId.
+        builder.Services.Configure<ApiBehaviorOptions>(options =>
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var problem = new ValidationProblemDetails(context.ModelState)
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Ошибка валидации запроса",
+                };
+
+                problem.Extensions["correlationId"] = CorrelationContext.Current;
+
+                return new BadRequestObjectResult(problem)
+                {
+                    ContentTypes = { "application/problem+json" },
+                };
+            });
 
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
@@ -84,12 +157,18 @@ public sealed class Program
             }
         }
 
+        app.UseMiddleware<CorrelationMiddleware>();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
         }
 
         app.MapHealthChecks("/health");
+        app.MapControllers();
         app.Run();
     }
 }
