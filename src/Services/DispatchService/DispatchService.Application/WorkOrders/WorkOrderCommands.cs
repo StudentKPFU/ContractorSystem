@@ -13,7 +13,7 @@ public sealed record AcceptWorkOrderCommand(
     Guid ActorId,
     Guid OrganizationId,
     string ActorRole,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderStateResult>;
 
 /// <summary>Команда отказа организации от наряда.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -28,4 +28,4 @@ public sealed record RejectWorkOrderCommand(
     Guid OrganizationId,
     string ActorRole,
     string Reason,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderStateResult>;

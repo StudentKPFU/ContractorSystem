@@ -15,7 +15,7 @@ public sealed record ReassignWorkOrderToWorkerCommand(
     Guid OrganizationId,
     string ActorRole,
     Guid WorkerId,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderAssignmentResult>;
 
 /// <summary>Команда переназначения наряда на часть бригады с новым главным.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -34,7 +34,7 @@ public sealed record ReassignWorkOrderToTeamMembersCommand(
     Guid TeamId,
     IReadOnlyList<Guid> WorkerIds,
     Guid LeadWorkerId,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderAssignmentResult>;
 
 /// <summary>Команда переназначения наряда на всю бригаду.</summary>
 /// <param name="WorkOrderId">Идентификатор наряда.</param>
@@ -49,4 +49,4 @@ public sealed record ReassignWorkOrderToWholeCrewCommand(
     Guid OrganizationId,
     string ActorRole,
     Guid TeamId,
-    Guid CorrelationId) : IRequest<WorkOrderView>;
+    Guid CorrelationId) : IRequest<WorkOrderAssignmentResult>;

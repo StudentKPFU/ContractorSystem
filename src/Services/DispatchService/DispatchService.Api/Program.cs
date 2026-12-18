@@ -19,6 +19,7 @@ using DispatchService.Infrastructure.Assignments;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
 using DispatchService.Infrastructure.Sla;
+using DispatchService.Infrastructure.WorkOrders;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -59,7 +60,8 @@ public sealed class Program
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
-        builder.Services.AddScoped<IWorkOrderQuery, GetWorkOrderHandler>();
+        builder.Services.AddScoped<IWorkOrderReadQuery, WorkOrderReadQuery>();
+        builder.Services.AddScoped<IWorkOrderDisplayQuery, WorkOrderDisplayQuery>();
         builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
         builder.Services.AddScoped<WorkOrderAssignmentService>();
         builder.Services.AddScoped<WorkOrderExecutionService>();

@@ -29,15 +29,15 @@ public sealed class WorkOrderAssignmentService(
     /// <summary>Назначает наряд одному исполнителю.</summary>
     /// <param name="request">Команда назначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с активным назначением.</returns>
-    public Task<WorkOrderView> AssignToWorkerAsync(
+    /// <returns>Результат назначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> AssignToWorkerAsync(
         AssignWorkOrderToWorkerCommand request,
         CancellationToken cancellationToken)
         => ExecuteWithRetryAsync(
             token => AssignToWorkerCoreAsync(request, token),
             cancellationToken);
 
-    private async Task<WorkOrderView> AssignToWorkerCoreAsync(
+    private async Task<WorkOrderAssignmentResult> AssignToWorkerCoreAsync(
         AssignWorkOrderToWorkerCommand request,
         CancellationToken cancellationToken)
     {
@@ -54,7 +54,7 @@ public sealed class WorkOrderAssignmentService(
         if (workOrder.CurrentAssignment is { } active)
         {
             return IsSameWorkerAssignment(active, request.WorkerId)
-                ? WorkOrderViewMapper.Map(workOrder)
+                ? WorkOrderCommandResultMapper.MapAssignment(workOrder)
                 : throw new WorkOrderStateConflictException(
                     "У наряда уже есть активное назначение с другим составом.");
         }
@@ -81,21 +81,21 @@ public sealed class WorkOrderAssignmentService(
         Enqueue(payload, request, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapAssignment(workOrder);
     }
 
     /// <summary>Назначает наряд части бригады с главным.</summary>
     /// <param name="request">Команда назначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с активным назначением.</returns>
-    public Task<WorkOrderView> AssignToTeamMembersAsync(
+    /// <returns>Результат назначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> AssignToTeamMembersAsync(
         AssignWorkOrderToTeamMembersCommand request,
         CancellationToken cancellationToken)
         => ExecuteWithRetryAsync(
             token => AssignToTeamMembersCoreAsync(request, token),
             cancellationToken);
 
-    private async Task<WorkOrderView> AssignToTeamMembersCoreAsync(
+    private async Task<WorkOrderAssignmentResult> AssignToTeamMembersCoreAsync(
         AssignWorkOrderToTeamMembersCommand request,
         CancellationToken cancellationToken)
     {
@@ -128,7 +128,7 @@ public sealed class WorkOrderAssignmentService(
         if (workOrder.CurrentAssignment is { } active)
         {
             return IsSameTeamMembersAssignment(active, request.TeamId, workerIds, request.LeadWorkerId)
-                ? WorkOrderViewMapper.Map(workOrder)
+                ? WorkOrderCommandResultMapper.MapAssignment(workOrder)
                 : throw new WorkOrderStateConflictException(
                     "У наряда уже есть активное назначение с другим составом.");
         }
@@ -158,21 +158,21 @@ public sealed class WorkOrderAssignmentService(
         Enqueue(payload, request, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapAssignment(workOrder);
     }
 
     /// <summary>Назначает наряд всей бригаде со штатным бригадиром.</summary>
     /// <param name="request">Команда назначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с активным назначением.</returns>
-    public Task<WorkOrderView> AssignToWholeCrewAsync(
+    /// <returns>Результат назначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> AssignToWholeCrewAsync(
         AssignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
         => ExecuteWithRetryAsync(
             token => AssignToWholeCrewCoreAsync(request, token),
             cancellationToken);
 
-    private async Task<WorkOrderView> AssignToWholeCrewCoreAsync(
+    private async Task<WorkOrderAssignmentResult> AssignToWholeCrewCoreAsync(
         AssignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
     {
@@ -189,7 +189,7 @@ public sealed class WorkOrderAssignmentService(
         if (workOrder.CurrentAssignment is { } active)
         {
             return IsSameWholeCrewAssignment(active, request.TeamId)
-                ? WorkOrderViewMapper.Map(workOrder)
+                ? WorkOrderCommandResultMapper.MapAssignment(workOrder)
                 : throw new WorkOrderStateConflictException(
                     "У наряда уже есть активное назначение с другим составом.");
         }
@@ -222,14 +222,14 @@ public sealed class WorkOrderAssignmentService(
         Enqueue(payload, request, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapAssignment(workOrder);
     }
 
     /// <summary>Переназначает наряд другому исполнителю.</summary>
     /// <param name="request">Команда переназначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с новым активным назначением.</returns>
-    public Task<WorkOrderView> ReassignToWorkerAsync(
+    /// <returns>Результат переназначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> ReassignToWorkerAsync(
         ReassignWorkOrderToWorkerCommand request,
         CancellationToken cancellationToken)
     {
@@ -257,8 +257,8 @@ public sealed class WorkOrderAssignmentService(
     /// <summary>Переназначает наряд на часть бригады с новым главным.</summary>
     /// <param name="request">Команда переназначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с новым активным назначением.</returns>
-    public Task<WorkOrderView> ReassignToTeamMembersAsync(
+    /// <returns>Результат переназначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> ReassignToTeamMembersAsync(
         ReassignWorkOrderToTeamMembersCommand request,
         CancellationToken cancellationToken)
     {
@@ -302,8 +302,8 @@ public sealed class WorkOrderAssignmentService(
     /// <summary>Переназначает наряд на всю бригаду.</summary>
     /// <param name="request">Команда переназначения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда с новым активным назначением.</returns>
-    public Task<WorkOrderView> ReassignToWholeCrewAsync(
+    /// <returns>Результат переназначения исполнителей.</returns>
+    public Task<WorkOrderAssignmentResult> ReassignToWholeCrewAsync(
         ReassignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
     {
@@ -328,7 +328,7 @@ public sealed class WorkOrderAssignmentService(
             cancellationToken);
     }
 
-    private async Task<WorkOrderView> ReassignAsync(
+    private async Task<WorkOrderAssignmentResult> ReassignAsync(
         Guid workOrderId,
         ReassignmentComposition composition,
         Guid actorId,
@@ -350,7 +350,7 @@ public sealed class WorkOrderAssignmentService(
 
             if (IsSameComposition(current, composition))
             {
-                return WorkOrderViewMapper.Map(workOrder);
+                return WorkOrderCommandResultMapper.MapAssignment(workOrder);
             }
 
             if (originalAssignmentId is null)
@@ -385,7 +385,7 @@ public sealed class WorkOrderAssignmentService(
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
 
-                return WorkOrderViewMapper.Map(workOrder);
+                return WorkOrderCommandResultMapper.MapAssignment(workOrder);
             }
             catch (Exception exception) when (IsRetryableConflict(exception))
             {
@@ -474,8 +474,8 @@ public sealed class WorkOrderAssignmentService(
     private static bool IsRetryableConflict(Exception exception)
         => exception is DbUpdateConcurrencyException || IsUniqueConflict(exception);
 
-    private async Task<WorkOrderView> ExecuteWithRetryAsync(
-        Func<CancellationToken, Task<WorkOrderView>> operation,
+    private async Task<WorkOrderAssignmentResult> ExecuteWithRetryAsync(
+        Func<CancellationToken, Task<WorkOrderAssignmentResult>> operation,
         CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
@@ -764,10 +764,10 @@ public sealed class WorkOrderAssignmentService(
 /// <summary>Обработчик назначения одному исполнителю.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class AssignWorkOrderToWorkerHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<AssignWorkOrderToWorkerCommand, WorkOrderView>
+    : MediatR.IRequestHandler<AssignWorkOrderToWorkerCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         AssignWorkOrderToWorkerCommand request,
         CancellationToken cancellationToken)
         => service.AssignToWorkerAsync(request, cancellationToken);
@@ -776,10 +776,10 @@ public sealed class AssignWorkOrderToWorkerHandler(WorkOrderAssignmentService se
 /// <summary>Обработчик назначения части бригады с главным.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class AssignWorkOrderToTeamMembersHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<AssignWorkOrderToTeamMembersCommand, WorkOrderView>
+    : MediatR.IRequestHandler<AssignWorkOrderToTeamMembersCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         AssignWorkOrderToTeamMembersCommand request,
         CancellationToken cancellationToken)
         => service.AssignToTeamMembersAsync(request, cancellationToken);
@@ -788,10 +788,10 @@ public sealed class AssignWorkOrderToTeamMembersHandler(WorkOrderAssignmentServi
 /// <summary>Обработчик назначения всей бригаде.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class AssignWorkOrderToWholeCrewHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<AssignWorkOrderToWholeCrewCommand, WorkOrderView>
+    : MediatR.IRequestHandler<AssignWorkOrderToWholeCrewCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         AssignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
         => service.AssignToWholeCrewAsync(request, cancellationToken);
@@ -800,10 +800,10 @@ public sealed class AssignWorkOrderToWholeCrewHandler(WorkOrderAssignmentService
 /// <summary>Обработчик переназначения другому исполнителю.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class ReassignWorkOrderToWorkerHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<ReassignWorkOrderToWorkerCommand, WorkOrderView>
+    : MediatR.IRequestHandler<ReassignWorkOrderToWorkerCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         ReassignWorkOrderToWorkerCommand request,
         CancellationToken cancellationToken)
         => service.ReassignToWorkerAsync(request, cancellationToken);
@@ -812,10 +812,10 @@ public sealed class ReassignWorkOrderToWorkerHandler(WorkOrderAssignmentService 
 /// <summary>Обработчик переназначения на часть бригады с новым главным.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class ReassignWorkOrderToTeamMembersHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<ReassignWorkOrderToTeamMembersCommand, WorkOrderView>
+    : MediatR.IRequestHandler<ReassignWorkOrderToTeamMembersCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         ReassignWorkOrderToTeamMembersCommand request,
         CancellationToken cancellationToken)
         => service.ReassignToTeamMembersAsync(request, cancellationToken);
@@ -824,10 +824,10 @@ public sealed class ReassignWorkOrderToTeamMembersHandler(WorkOrderAssignmentSer
 /// <summary>Обработчик переназначения на всю бригаду.</summary>
 /// <param name="service">Сервис назначения.</param>
 public sealed class ReassignWorkOrderToWholeCrewHandler(WorkOrderAssignmentService service)
-    : MediatR.IRequestHandler<ReassignWorkOrderToWholeCrewCommand, WorkOrderView>
+    : MediatR.IRequestHandler<ReassignWorkOrderToWholeCrewCommand, WorkOrderAssignmentResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderAssignmentResult> Handle(
         ReassignWorkOrderToWholeCrewCommand request,
         CancellationToken cancellationToken)
         => service.ReassignToWholeCrewAsync(request, cancellationToken);

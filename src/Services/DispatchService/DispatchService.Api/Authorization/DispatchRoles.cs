@@ -11,4 +11,7 @@ public static class DispatchRoles
 
     /// <summary>Штатный бригадир.</summary>
     public const string Foreman = "Foreman";
+
+    /// <summary>Администрация города.</summary>
+    public const string CityAdmin = "CityAdmin";
 }

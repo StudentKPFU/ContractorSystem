@@ -20,8 +20,8 @@ public sealed class WorkOrderReviewService(
     /// <summary>Принимает отчёт о выполнении и закрывает наряд.</summary>
     /// <param name="request">Команда принятия.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка закрытого наряда.</returns>
-    public Task<WorkOrderView> AcceptCompletionAsync(
+    /// <returns>Результат принятия отчёта.</returns>
+    public Task<WorkOrderCompletionResult> AcceptCompletionAsync(
         AcceptWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -39,8 +39,8 @@ public sealed class WorkOrderReviewService(
     /// <summary>Отклоняет отчёт о выполнении и возвращает наряд в работу.</summary>
     /// <param name="request">Команда отклонения.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
-    /// <returns>Карточка наряда в работе.</returns>
-    public Task<WorkOrderView> RejectCompletionAsync(
+    /// <returns>Результат отклонения отчёта.</returns>
+    public Task<WorkOrderCompletionResult> RejectCompletionAsync(
         RejectWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -55,7 +55,7 @@ public sealed class WorkOrderReviewService(
             cancellationToken);
     }
 
-    private async Task<WorkOrderView> AcceptCompletionCoreAsync(
+    private async Task<WorkOrderCompletionResult> AcceptCompletionCoreAsync(
         AcceptWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -68,7 +68,7 @@ public sealed class WorkOrderReviewService(
             && workOrder.CloseReason == WorkOrderCloseReason.Resolved
             && isLatest)
         {
-            return WorkOrderViewMapper.Map(workOrder);
+            return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
         }
 
         if (completion.Status != WorkCompletionStatus.Submitted
@@ -104,10 +104,10 @@ public sealed class WorkOrderReviewService(
         Enqueue(payload, request.ActorId, request.ActorRole, request.CorrelationId, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
     }
 
-    private async Task<WorkOrderView> RejectCompletionCoreAsync(
+    private async Task<WorkOrderCompletionResult> RejectCompletionCoreAsync(
         RejectWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
@@ -125,7 +125,7 @@ public sealed class WorkOrderReviewService(
             && workOrder.Status == WorkOrderStatus.InProgress
             && isLatest)
         {
-            return WorkOrderViewMapper.Map(workOrder);
+            return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
         }
 
         if (completion.Status != WorkCompletionStatus.Submitted
@@ -151,11 +151,11 @@ public sealed class WorkOrderReviewService(
         Enqueue(payload, request.ActorId, request.ActorRole, request.CorrelationId, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
     }
 
-    private async Task<WorkOrderView> ExecuteReviewAsync(
-        Func<Task<WorkOrderView>> operation,
+    private async Task<WorkOrderCompletionResult> ExecuteReviewAsync(
+        Func<Task<WorkOrderCompletionResult>> operation,
         Guid workOrderId,
         Guid completionId,
         Guid organizationId,
@@ -180,7 +180,7 @@ public sealed class WorkOrderReviewService(
                 && workOrder.CloseReason == WorkOrderCloseReason.Resolved
                 && isLatest)
             {
-                return WorkOrderViewMapper.Map(workOrder);
+                return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
             }
 
             if (!accept
@@ -188,7 +188,7 @@ public sealed class WorkOrderReviewService(
                 && workOrder.Status == WorkOrderStatus.InProgress
                 && isLatest)
             {
-                return WorkOrderViewMapper.Map(workOrder);
+                return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
             }
 
             throw new WorkOrderStateConflictException(
@@ -268,10 +268,10 @@ public sealed class WorkOrderReviewService(
 /// <summary>Обработчик принятия отчёта о выполнении.</summary>
 /// <param name="service">Сервис проверки отчётов.</param>
 public sealed class AcceptWorkCompletionHandler(WorkOrderReviewService service)
-    : MediatR.IRequestHandler<AcceptWorkCompletionCommand, WorkOrderView>
+    : MediatR.IRequestHandler<AcceptWorkCompletionCommand, WorkOrderCompletionResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderCompletionResult> Handle(
         AcceptWorkCompletionCommand request,
         CancellationToken cancellationToken)
         => service.AcceptCompletionAsync(request, cancellationToken);
@@ -280,10 +280,10 @@ public sealed class AcceptWorkCompletionHandler(WorkOrderReviewService service)
 /// <summary>Обработчик отклонения отчёта о выполнении.</summary>
 /// <param name="service">Сервис проверки отчётов.</param>
 public sealed class RejectWorkCompletionHandler(WorkOrderReviewService service)
-    : MediatR.IRequestHandler<RejectWorkCompletionCommand, WorkOrderView>
+    : MediatR.IRequestHandler<RejectWorkCompletionCommand, WorkOrderCompletionResult>
 {
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderCompletionResult> Handle(
         RejectWorkCompletionCommand request,
         CancellationToken cancellationToken)
         => service.RejectCompletionAsync(request, cancellationToken);

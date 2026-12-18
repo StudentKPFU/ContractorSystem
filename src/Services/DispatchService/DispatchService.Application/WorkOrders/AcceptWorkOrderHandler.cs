@@ -16,17 +16,17 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
 public sealed class AcceptWorkOrderHandler(
     IDispatchDbContext dbContext,
-    IOutboxWriter outbox) : IRequestHandler<AcceptWorkOrderCommand, WorkOrderView>
+    IOutboxWriter outbox) : IRequestHandler<AcceptWorkOrderCommand, WorkOrderStateResult>
 {
     private const int MaxAttempts = 2;
 
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderStateResult> Handle(
         AcceptWorkOrderCommand request,
         CancellationToken cancellationToken)
         => ExecuteWithRetryAsync(request, cancellationToken);
 
-    private async Task<WorkOrderView> ExecuteWithRetryAsync(
+    private async Task<WorkOrderStateResult> ExecuteWithRetryAsync(
         AcceptWorkOrderCommand request,
         CancellationToken cancellationToken)
     {
@@ -52,7 +52,7 @@ public sealed class AcceptWorkOrderHandler(
         throw new WorkOrderStateConflictException("Не удалось сохранить изменения после конфликта конкурентности.");
     }
 
-    private async Task<WorkOrderView> HandleCoreAsync(
+    private async Task<WorkOrderStateResult> HandleCoreAsync(
         AcceptWorkOrderCommand request,
         CancellationToken cancellationToken)
     {
@@ -64,7 +64,7 @@ public sealed class AcceptWorkOrderHandler(
 
         if (workOrder.Status == WorkOrderStatus.Accepted)
         {
-            return WorkOrderViewMapper.Map(workOrder);
+            return WorkOrderCommandResultMapper.MapState(workOrder);
         }
 
         if (workOrder.Status != WorkOrderStatus.Assigned)
@@ -100,7 +100,7 @@ public sealed class AcceptWorkOrderHandler(
         outbox.Enqueue(envelope, AggregateTypes.WorkOrder, workOrder.Id.ToString());
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapState(workOrder);
     }
 
     private async Task<WorkOrder> LoadAsync(Guid workOrderId, CancellationToken cancellationToken)

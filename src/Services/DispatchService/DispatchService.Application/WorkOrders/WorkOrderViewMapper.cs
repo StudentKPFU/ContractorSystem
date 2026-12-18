@@ -82,6 +82,7 @@ public static class WorkOrderViewMapper
                     completion.ReviewedBy,
                     completion.RejectionComment,
                     completion.ReviewedAt)
-                : null);
+                : null,
+            AddressText: workOrder.AddressText);
     }
 }

@@ -17,17 +17,17 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
 public sealed class RejectWorkOrderHandler(
     IDispatchDbContext dbContext,
-    IOutboxWriter outbox) : IRequestHandler<RejectWorkOrderCommand, WorkOrderView>
+    IOutboxWriter outbox) : IRequestHandler<RejectWorkOrderCommand, WorkOrderStateResult>
 {
     private const int MaxAttempts = 2;
 
     /// <inheritdoc />
-    public Task<WorkOrderView> Handle(
+    public Task<WorkOrderStateResult> Handle(
         RejectWorkOrderCommand request,
         CancellationToken cancellationToken)
         => ExecuteWithRetryAsync(request, cancellationToken);
 
-    private async Task<WorkOrderView> ExecuteWithRetryAsync(
+    private async Task<WorkOrderStateResult> ExecuteWithRetryAsync(
         RejectWorkOrderCommand request,
         CancellationToken cancellationToken)
     {
@@ -53,7 +53,7 @@ public sealed class RejectWorkOrderHandler(
         throw new WorkOrderStateConflictException("Не удалось сохранить изменения после конфликта конкурентности.");
     }
 
-    private async Task<WorkOrderView> HandleCoreAsync(
+    private async Task<WorkOrderStateResult> HandleCoreAsync(
         RejectWorkOrderCommand request,
         CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class RejectWorkOrderHandler(
 
         if (workOrder.Status == WorkOrderStatus.ManualReview && workOrder.RejectedAt is not null)
         {
-            return WorkOrderViewMapper.Map(workOrder);
+            return WorkOrderCommandResultMapper.MapState(workOrder);
         }
 
         if (workOrder.Status != WorkOrderStatus.Assigned)
@@ -112,7 +112,7 @@ public sealed class RejectWorkOrderHandler(
         outbox.Enqueue(envelope, AggregateTypes.WorkOrder, workOrder.Id.ToString());
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return WorkOrderViewMapper.Map(workOrder);
+        return WorkOrderCommandResultMapper.MapState(workOrder);
     }
 
     private async Task<WorkOrder> LoadAsync(Guid workOrderId, CancellationToken cancellationToken)

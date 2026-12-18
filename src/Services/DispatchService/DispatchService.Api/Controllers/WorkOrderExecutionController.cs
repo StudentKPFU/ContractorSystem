@@ -29,7 +29,7 @@ public sealed class WorkOrderExecutionController(
     /// <param name="workOrderId">Идентификатор наряда.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/start")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderStateResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -81,7 +81,7 @@ public sealed class WorkOrderExecutionController(
     /// <param name="request">Вложения и комментарий.</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     [HttpPost("{workOrderId:guid}/completions")]
-    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WorkOrderCompletionResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

@@ -27,6 +27,8 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="SlaInterval">Активный или последний интервал SLA.</param>
 /// <param name="Assignment">Текущее назначение исполнителей, если оно уже создано.</param>
 /// <param name="Completion">Последний отчёт о выполнении, если он уже отправлен.</param>
+/// <param name="AddressText">Адрес инцидента — снимок наряда.</param>
+/// <param name="ContractorName">Отображаемое название организации; заполняется read-запросом карточки.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -53,7 +55,9 @@ public sealed record WorkOrderView(
     string? CloseReason,
     SlaIntervalView? SlaInterval,
     WorkOrderAssignmentView? Assignment = null,
-    WorkOrderCompletionView? Completion = null);
+    WorkOrderCompletionView? Completion = null,
+    string? AddressText = null,
+    string? ContractorName = null);
 
 /// <summary>Текущее назначение исполнителей в карточке наряда.</summary>
 /// <param name="Id">Идентификатор назначения.</param>
@@ -61,6 +65,7 @@ public sealed record WorkOrderView(
 /// <param name="TargetKind">Способ назначения.</param>
 /// <param name="TeamId">Бригада, если назначение выполнено по бригаде.</param>
 /// <param name="AssignedAt">Момент назначения.</param>
+/// <param name="TeamName">Отображаемое название бригады; заполняется read-запросом карточки.</param>
 /// <param name="Workers">Назначенные исполнители и их роли.</param>
 public sealed record WorkOrderAssignmentView(
     Guid Id,
@@ -68,12 +73,17 @@ public sealed record WorkOrderAssignmentView(
     string TargetKind,
     Guid? TeamId,
     DateTimeOffset AssignedAt,
-    IReadOnlyList<WorkOrderAssignmentWorkerView> Workers);
+    IReadOnlyList<WorkOrderAssignmentWorkerView> Workers,
+    string? TeamName = null);
 
 /// <summary>Исполнитель в текущем назначении.</summary>
 /// <param name="WorkerId">Идентификатор сотрудника.</param>
 /// <param name="Role">Роль в назначении.</param>
-public sealed record WorkOrderAssignmentWorkerView(Guid WorkerId, string Role);
+/// <param name="DisplayName">Отображаемое имя; заполняется read-запросом карточки.</param>
+public sealed record WorkOrderAssignmentWorkerView(
+    Guid WorkerId,
+    string Role,
+    string? DisplayName = null);
 
 /// <summary>Последний отчёт о выполнении в карточке наряда.</summary>
 /// <param name="Id">Идентификатор отчёта.</param>
