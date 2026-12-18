@@ -162,6 +162,7 @@ public sealed class OutboxPublisher<TContext>(
                 [
                     new Header("eventId", message.EventId.ToByteArray()),
                     new Header("eventType", Encoding.UTF8.GetBytes(message.EventType)),
+                    new Header("aggregateType", Encoding.UTF8.GetBytes(message.AggregateType)),
                 ],
             },
             cancellationToken);

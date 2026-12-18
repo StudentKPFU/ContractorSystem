@@ -23,7 +23,7 @@
 |---|---|---|
 | `id` | `bigint` PK | Порядок вставки, основа порядка публикации |
 | `eventId` | `uuid` UK | Ключ идемпотентности события, генерируется при создании конверта |
-| `aggregateType` | `string` | Тип агрегата из `AggregateTypes`: `Incident`, `Report`, `WorkOrder`, `Penalty`, `Attachment`, `Notification`, `CatalogScope` |
+| `aggregateType` | `string` | Тип агрегата из `AggregateTypes`: `Incident`, `Report`, `WorkOrder`, `Penalty`, `Invoice`, `Attachment`, `Notification`, `CatalogScope` |
 | `aggregateId` | `string` | Идентификатор агрегата, ключ партиционирования Kafka |
 | `eventType` | `string` | Имя события из каталога |
 | `eventVersion` | `int` | Версия контракта события |
@@ -48,6 +48,8 @@ NSI придумывать идентификатор на каждую публ
 по партициям — порядок версий был бы потерян, и потребитель мог бы применить старую версию после новой.
 
 Для NSI агрегатом считается справочник, поэтому тип агрегата — `CatalogScope`, а не версия каталога.
+
+События выставления и оплаты счёта используют тип `Invoice` и ключ `invoiceId`.
 
 ### Разделение eventId и aggregateId
 

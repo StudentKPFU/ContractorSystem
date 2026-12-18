@@ -1,6 +1,6 @@
 # Локальное окружение
 
-Инфраструктура MVP для локальной разработки: базы данных, Kafka, MinIO и по профилям —
+Инфраструктура MVP для локальной разработки: базы данных, ClickHouse, Kafka, MinIO и по профилям —
 Keycloak с OpenLDAP, Mailpit, Redis. Сами .NET-сервисы здесь не запускаются: их
 поднимают вручную из IDE или через `dotnet run`, а к контейнерам они подключаются по `localhost`.
 
@@ -10,11 +10,11 @@ Keycloak с OpenLDAP, Mailpit, Redis. Сами .NET-сервисы здесь н
 # 1. Шаблон переменных окружения
 cp deploy/.env.example deploy/.env
 
-# 2. Основной профиль: 7 баз PostgreSQL, Kafka, MinIO
-docker compose -f deploy/docker-compose.yml up -d
+# 2. Основной профиль: 6 баз PostgreSQL, ClickHouse, Kafka, MinIO
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
 
 # 3. Проверить состояние
-docker compose -f deploy/docker-compose.yml ps
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml ps
 ```
 
 `deploy/.env` в `.gitignore`: пароли в нём не коммитятся. Значения по умолчанию
@@ -24,20 +24,20 @@ docker compose -f deploy/docker-compose.yml ps
 
 | Профиль | Что поднимает | Когда нужен |
 |---|---|---|
-| `core` (по умолчанию) | PostgreSQL ×7, Kafka, MinIO | Всегда: сквозной скелет, маршрутизация, SLA |
+| `core` (по умолчанию) | PostgreSQL ×6, ClickHouse, Kafka, MinIO | Всегда: сквозной скелет, маршрутизация, SLA, журнал аудита |
 | `auth` | Keycloak, OpenLDAP | Вход и роли (S-02, UI-01) |
 | `mail` | Mailpit | Email-уведомления (U-03) |
 | `cache` | Redis | В MVP не используется, зарезервирован |
 
 ```bash
-docker compose -f deploy/docker-compose.yml --profile auth up -d
-docker compose -f deploy/docker-compose.yml --profile auth --profile mail up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth --profile mail up -d
 ```
 
 ## Подключение сервисов
 
-Каждому сервису соответствует своя база в собственных контейнере и томе.
-Пользователь базы совпадает с именем сервиса, пароль — переменная `*_DB_PASSWORD` из `deploy/.env`.
+Каждому сервису соответствует своё хранилище в отдельном контейнере и томе.
+Пароли PostgreSQL-пользователей задаются переменными `*_DB_PASSWORD` из `deploy/.env`.
 
 | Сервис | База | Пользователь | Контейнер |
 |---|---|---|---|
@@ -46,7 +46,6 @@ docker compose -f deploy/docker-compose.yml --profile auth --profile mail up -d
 | NSI (PostGIS) | `nsi_db` | `nsi_service` | `cs-postgres-nsi` |
 | Billing | `billing_db` | `billing_service` | `cs-postgres-billing` |
 | File Storage | `filestorage_db` | `filestorage_service` | `cs-postgres-filestorage` |
-| Audit | `audit_db` | `audit_service` | `cs-postgres-audit` |
 | Notify | `notify_db` | `notify_service` | `cs-postgres-notify` |
 
 Строка подключения для сервиса из IDE, например для Incident:
@@ -58,6 +57,37 @@ Host=localhost;Port=5433;Database=incident_db;Username=incident_service;Password
 PostGIS установлен в базах Dispatch и NSI — остальным сервисам геометрии не нужны.
 PostgreSQL на хосте в контейнеры не входит: для внешних подключений к базам используются
 внешние порты (например, 5433 у Incident), а не 5432 — этот порт может быть занят локальным PostgreSQL.
+
+## ClickHouse — Audit Service
+
+ClickHouse хранит журнал событий Audit Service. По умолчанию доступны HTTP на `8123`
+и native protocol на `9002`; внутри сети Compose сервис доступен как `clickhouse:8123`
+и `clickhouse:9000`. Пользователь и пароль берутся из `CLICKHOUSE_USER` и
+`CLICKHOUSE_PASSWORD`. DDL таблиц находится в
+[`clickhouse/init/001-audit.sql`](clickhouse/init/001-audit.sql) и применяется при
+первой инициализации пустого тома `clickhouse-data`.
+
+Схема использует append-only `MergeTree`: физические повторы события сохраняются,
+а выдача должна логически дедуплицировать их по `event_id` и отдельно обнаруживать
+повторы с несовпадающим SHA-256. Kafka остаётся источником offsets consumer group Audit.
+
+Для тома, созданного до добавления индекса `event_id_bloom`, один раз примените
+[`clickhouse/migrations/002-event-id-index.sql`](clickhouse/migrations/002-event-id-index.sql)
+к базе `audit`. Материализация индекса обрабатывает существующие части таблицы в фоне.
+
+Audit Service читает шесть обычных бизнес-топиков группы `audit`; DLQ в журнал не входят.
+Для запуска API локально задайте `ClickHouse__BaseUrl=http://localhost:8123/`,
+`ClickHouse__Username`, `ClickHouse__Password` и при необходимости
+`AuditKafka__BootstrapServers=localhost:9092`. Параметр `ClickHouse__Password`
+должен совпадать с `CLICKHOUSE_PASSWORD` из `deploy/.env`.
+
+Для поиска через шлюз запустите API на `http://localhost:5108`. Маршрут
+`GET /api/audit/events?aggregateType=Report&aggregateId=<id>&limit=100` доступен только
+CityAdmin. Ответ содержит `events` и `nextCursor`; передайте курсор в параметре
+`cursor` для следующей страницы. Без курсора выдача начинается с первого события.
+API проверяет JWT с `Keycloak:Authority` и `Keycloak:Audience` (по умолчанию локальный
+realm `contractor` и `contractor-api`). `/health` проверяет ClickHouse и Kafka,
+`/health/live` проверяет доступность процесса.
 
 ## MinIO
 
@@ -138,7 +168,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
 ### Веб-интерфейсы для разработки (профиль `tools`)
 
 ```bash
-docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
 ```
 
 | Интерфейс | Адрес | Что смотреть |
@@ -234,10 +264,10 @@ Seed также добавляет бригады `ald-2` (6 человек) и 
 
 ```bash
 # Остановить, данные сохранить
-docker compose -f deploy/docker-compose.yml down
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml down
 
 # Остановить и удалить данные всех томов (базы, Kafka, MinIO, LDAP)
-docker compose -f deploy/docker-compose.yml --profile auth --profile mail --profile cache down -v
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth --profile mail --profile cache down -v
 ```
 
 `down -v` удаляет базы и загруженные файлы — после него всё создаётся заново.

@@ -45,3 +45,4 @@
 | [020](020-work-order-closure-and-resident-decision.md) | Закрытие наряда и решение жителей | Принято |
 | [021](021-role-based-work-order-lists.md) | Ролевые списки нарядов и карточка | Принято |
 | [022](022-command-responses-without-full-card.md) | Ответы команд не возвращают полную карточку наряда | Принято |
+| [023](023-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |

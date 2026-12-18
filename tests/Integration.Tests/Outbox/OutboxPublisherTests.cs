@@ -68,6 +68,8 @@ public sealed class OutboxPublisherTests(PostgresFixture postgres, KafkaFixture 
 
         Assert.NotNull(received);
         Assert.Contains(EventTypeNames.IncidentCreated, received.Message.Value, StringComparison.Ordinal);
+        Assert.Equal(AggregateTypes.Incident, System.Text.Encoding.UTF8.GetString(
+            received.Message.Headers.GetLastBytes("aggregateType")));
     }
 
     [Fact]

@@ -21,6 +21,9 @@ public static class AggregateTypes
     /// <summary>Штраф.</summary>
     public const string Penalty = "Penalty";
 
+    /// <summary>Счёт по штрафам.</summary>
+    public const string Invoice = "Invoice";
+
     /// <summary>Вложение.</summary>
     public const string Attachment = "Attachment";
 
