@@ -60,6 +60,48 @@ public sealed class SlaIntervalTests
             () => interval.Stop(SlaStopReason.Resolved, StartedAt.AddMinutes(-1)));
     }
 
+    [Fact]
+    public void MarkReactionMet_RecordsTimeWithoutStopping()
+    {
+        var interval = CreateInterval();
+        var metAt = StartedAt.AddMinutes(5);
+
+        interval.MarkReactionMet(metAt);
+
+        Assert.Equal(metAt, interval.ReactionMetAt);
+        Assert.True(interval.IsActive);
+        Assert.Null(interval.StoppedAt);
+    }
+
+    [Fact]
+    public void MarkReactionMet_BeforeStart_Throws()
+    {
+        var interval = CreateInterval();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => interval.MarkReactionMet(StartedAt.AddMinutes(-1)));
+    }
+
+    [Fact]
+    public void MarkReactionMet_Twice_Throws()
+    {
+        var interval = CreateInterval();
+        interval.MarkReactionMet(StartedAt.AddMinutes(5));
+
+        Assert.Throws<InvalidOperationException>(
+            () => interval.MarkReactionMet(StartedAt.AddMinutes(6)));
+    }
+
+    [Fact]
+    public void MarkReactionMet_AfterStop_Throws()
+    {
+        var interval = CreateInterval();
+        interval.Stop(SlaStopReason.ManualReview, StartedAt.AddMinutes(5));
+
+        Assert.Throws<InvalidOperationException>(
+            () => interval.MarkReactionMet(StartedAt.AddMinutes(6)));
+    }
+
     private static SlaInterval CreateInterval(int reactionMinutes = 60, int resolutionMinutes = 480)
         => SlaInterval.Start(
             workOrderId: Guid.CreateVersion7(),

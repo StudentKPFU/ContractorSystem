@@ -3,6 +3,7 @@ using Contracts.Messaging.Inbox;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
+using DispatchService.Infrastructure.Sla;
 using DispatchService.Infrastructure.Persistence.Configurations;
 using DispatchService.Infrastructure.Projections;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,12 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
     /// <summary>Интервалы SLA нарядов.</summary>
     public DbSet<SlaInterval> SlaIntervals => Set<SlaInterval>();
+
+    /// <summary>Зафиксированные нарушения SLA.</summary>
+    public DbSet<SlaViolation> SlaViolations => Set<SlaViolation>();
+
+    /// <summary>Позиции фоновых сканеров SLA.</summary>
+    public DbSet<SlaScanCursor> SlaScanCursors => Set<SlaScanCursor>();
 
     /// <summary>Назначения исполнителей.</summary>
     public DbSet<WorkOrderAssignment> WorkOrderAssignments => Set<WorkOrderAssignment>();
@@ -108,6 +115,8 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
         modelBuilder.ApplyConfiguration(new WorkOrderConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderIncidentConfiguration());
         modelBuilder.ApplyConfiguration(new SlaIntervalConfiguration());
+        modelBuilder.ApplyConfiguration(new SlaViolationConfiguration());
+        modelBuilder.ApplyConfiguration(new SlaScanCursorConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderAssignmentConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderWorkerConfiguration());
         modelBuilder.ApplyConfiguration(new WorkCompletionConfiguration());

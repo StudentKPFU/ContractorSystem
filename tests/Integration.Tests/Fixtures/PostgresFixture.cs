@@ -14,6 +14,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
         .WithImage("imresamu/postgis:17-3.5")
+        // Каждый тестовый класс оставляет свой пул Npgsql; лимита в 100 соединений
+        // на весь набор уже не хватает.
+        .WithCommand("-c", "max_connections=300")
         .Build();
 
     /// <summary>Строка подключения к поднятой базе.</summary>

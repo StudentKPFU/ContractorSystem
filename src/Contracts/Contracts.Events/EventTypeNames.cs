@@ -46,6 +46,9 @@ public static class EventTypeNames
     /// <summary>Наряд закрыт.</summary>
     public const string WorkOrderClosed = "WorkOrderClosed";
 
+    /// <summary>Зафиксировано нарушение SLA.</summary>
+    public const string SlaViolationDetected = "SlaViolationDetected";
+
     /// <summary>Опубликована новая версия справочника NSI.</summary>
     public const string CatalogVersionPublished = "CatalogVersionPublished";
 

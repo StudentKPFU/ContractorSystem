@@ -60,6 +60,12 @@ public sealed class Program
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        builder.Services.AddOptions<SlaScannerOptions>()
+            .Bind(builder.Configuration.GetSection(SlaScannerOptions.SectionName))
+            .Validate(options => options.PollInterval > TimeSpan.Zero, "SlaScanner:PollInterval must be positive.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<SlaViolationScanner>();
+        builder.Services.AddHostedService<SlaViolationScannerService>();
         builder.Services.AddScoped<IWorkOrderReadQuery, WorkOrderReadQuery>();
         builder.Services.AddScoped<IWorkOrderDisplayQuery, WorkOrderDisplayQuery>();
         builder.Services.AddScoped<IAssigneeRosterQuery, AssigneeRosterQuery>();
