@@ -1,4 +1,5 @@
 using Confluent.Kafka;
+using System.Text;
 using AuditService.Infrastructure.ClickHouse;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -83,6 +84,9 @@ public sealed class AuditKafkaConsumer(
         var rawValue = result.Message.Value ?? [];
         var partition = checked((uint)result.Partition.Value);
         var offset = checked((ulong)result.Offset.Value);
+        var aggregateTypeBytes = result.Message.Headers?.LastOrDefault(header => header.Key == "aggregateType")?.GetValueBytes();
+        var aggregateType = aggregateTypeBytes is { Length: > 0 and <= 512 }
+            ? Encoding.UTF8.GetString(aggregateTypeBytes) : null;
 
         var isValid = AuditEnvelopeParser.TryParse(
             rawValue,
@@ -91,7 +95,8 @@ public sealed class AuditKafkaConsumer(
             offset,
             result.Message.Key,
             out var eventRow,
-            out var parseError);
+            out var parseError,
+            aggregateType);
 
         while (true)
         {

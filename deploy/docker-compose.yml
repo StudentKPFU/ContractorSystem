@@ -11,9 +11,9 @@
 #   cache               — Redis. В MVP не используется, зарезервирован.
 #
 # Примеры пуска:
-#   docker compose -f deploy/docker-compose.yml up -d
-#   docker compose -f deploy/docker-compose.yml --profile auth up -d
-#   docker compose -f deploy/docker-compose.yml --profile auth --profile mail up -d
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth up -d
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth --profile mail up -d
 #
 # Перед первым запуском: cp deploy/.env.example deploy/.env
 
@@ -210,7 +210,7 @@ services:
 
   # ── Kafka UI (профиль tools): просмотр топиков, партиций и сообщений ──────
   # Только для разработки: поднимается по требованию и в обычный запуск не входит.
-  #   docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui
+  #   docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile tools up -d kafka-ui
 
   kafka-ui:
     image: ${KAFKA_UI_IMAGE:-kafbat/kafka-ui:latest}

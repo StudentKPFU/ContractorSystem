@@ -44,8 +44,8 @@
 
 ```bash
 cp deploy/.env.example deploy/.env
-docker compose -f deploy/docker-compose.yml up -d              # базы, Kafka, MinIO
-docker compose -f deploy/docker-compose.yml --profile auth up -d   # + Keycloak, OpenLDAP
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d              # базы, ClickHouse, Kafka, MinIO
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth up -d   # + Keycloak, OpenLDAP
 ```
 
 Сами сервисы на этом этапе запускаются вручную (из IDE или `dotnet run`) и подключаются к контейнерам через `localhost`.

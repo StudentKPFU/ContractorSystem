@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS audit.event_store
     actor_role Nullable(String),
     tenant_id Nullable(UUID),
     raw_envelope String,
-    raw_sha256 FixedString(64)
+    raw_sha256 FixedString(64),
+    INDEX event_id_bloom event_id TYPE bloom_filter(0.01) GRANULARITY 4
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMM(ingested_at)

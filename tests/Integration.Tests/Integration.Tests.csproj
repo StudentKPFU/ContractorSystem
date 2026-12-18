@@ -22,5 +22,7 @@
     <ProjectReference Include="..\..\src\Services\DispatchService\DispatchService.Infrastructure\DispatchService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\IncidentService\IncidentService.Api\IncidentService.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\NSIService\NSIService.Infrastructure\NSIService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\AuditService\AuditService.Infrastructure\AuditService.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\AuditService\AuditService.Api\AuditService.Api.csproj" />
   </ItemGroup>
 </Project>

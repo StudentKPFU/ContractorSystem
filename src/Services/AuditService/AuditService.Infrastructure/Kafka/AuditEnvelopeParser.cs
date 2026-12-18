@@ -14,7 +14,8 @@ internal static class AuditEnvelopeParser
         ulong offset,
         string? kafkaKey,
         out AuditEventRow? row,
-        out string error)
+        out string error,
+        string? aggregateType = null)
     {
         row = null;
         error = string.Empty;
@@ -61,7 +62,8 @@ internal static class AuditEnvelopeParser
                 topic,
                 partition,
                 offset,
-                ResolveAggregateType(eventType),
+                !string.IsNullOrWhiteSpace(aggregateType) && aggregateType.Length <= 128
+                    ? aggregateType : ResolveAggregateType(eventType),
                 kafkaKey,
                 eventType,
                 checked((uint)eventVersion),
@@ -86,8 +88,8 @@ internal static class AuditEnvelopeParser
     private static string ResolveAggregateType(string eventType)
         => eventType switch
         {
-            "ReportCreated" => "Report",
-            "IncidentCreated" or "IncidentRejected" or "IncidentStatusChanged"
+            "ReportCreated" or "IncidentRejected" => "Report",
+            "IncidentCreated" or "IncidentStatusChanged"
                 or "ResidentDecisionReceived" or "IncidentClosed" => "Incident",
             "WorkOrderAssigned" or "WorkOrderAccepted" or "WorkOrderRejectedByContractor"
                 or "WorkOrderReassigned" or "WorkOrderAssignedToWorker"
@@ -96,12 +98,12 @@ internal static class AuditEnvelopeParser
                 or "WorkOrderWorkersReassigned" or "WorkOrderResolved" or "WorkOrderClosed"
                 or "WorkOrderReopenedForRework" or "SlaViolationDetected"
                 or "ManualReviewDecisionRecorded" => "WorkOrder",
-            "PenaltyIssued" or "PenaltyDisputed" or "PenaltyResolved"
-                or "InvoiceIssued" or "InvoicePaymentRegistered" => "Penalty",
+            "PenaltyIssued" or "PenaltyDisputed" or "PenaltyResolved" => "Penalty",
+            "InvoiceIssued" or "InvoicePaymentRegistered" => "Invoice",
             "AttachmentUploaded" or "AttachmentScanCompleted" or "AttachmentOrphanDetected" => "Attachment",
             "NotificationDelivered" or "NotificationFailed" => "Notification",
             "CatalogVersionPublished" or "FacilityResponsibilityChanged" => "CatalogScope",
-            _ => string.Empty,
+            _ => "Unknown",
         };
 
     private static bool TryRequiredGuid(JsonElement root, string name, out Guid value)
@@ -109,7 +111,8 @@ internal static class AuditEnvelopeParser
         value = Guid.Empty;
         return root.TryGetProperty(name, out var element)
                && element.ValueKind == JsonValueKind.String
-               && element.TryGetGuid(out value);
+               && element.TryGetGuid(out value)
+               && value != Guid.Empty;
     }
 
     private static bool TryRequiredString(JsonElement root, string name, out string value)
@@ -128,6 +131,7 @@ internal static class AuditEnvelopeParser
     {
         value = 0;
         return root.TryGetProperty(name, out var element)
+               && element.ValueKind == JsonValueKind.Number
                && element.TryGetInt32(out value)
                && value > 0;
     }
@@ -137,7 +141,9 @@ internal static class AuditEnvelopeParser
         value = default;
         return root.TryGetProperty(name, out var element)
                && element.ValueKind == JsonValueKind.String
-               && element.TryGetDateTimeOffset(out value);
+               && element.TryGetDateTimeOffset(out value)
+               && value >= new DateTimeOffset(1900, 1, 1, 0, 0, 0, TimeSpan.Zero)
+               && value < new DateTimeOffset(2300, 1, 1, 0, 0, 0, TimeSpan.Zero);
     }
 
     private static bool TryOptionalGuid(JsonElement root, string name, out Guid? value)

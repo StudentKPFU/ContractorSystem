@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+
 namespace AuditService.Api;
 
 /// <summary>
@@ -8,6 +11,26 @@ public static class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+
+        var authority = builder.Configuration["Keycloak:Authority"]
+            ?? throw new InvalidOperationException("Keycloak:Authority is required.");
+        var audience = builder.Configuration["Keycloak:Audience"]
+            ?? throw new InvalidOperationException("Keycloak:Audience is required.");
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.Authority = authority;
+                options.Audience = audience;
+                options.RequireHttpsMetadata = !builder.Environment.IsDevelopment() && !new Uri(authority).IsLoopback;
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    NameClaimType = "preferred_username",
+                    RoleClaimType = "roles",
+                };
+            });
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("CityAdmin", policy => policy.RequireAuthenticatedUser().RequireRole("CityAdmin"));
 
         builder.Services
             .AddOptions<AuditService.Infrastructure.ClickHouse.ClickHouseOptions>()
@@ -28,10 +51,12 @@ public static class Program
             .ValidateOnStart();
 
         builder.Services.AddHttpClient<AuditService.Infrastructure.ClickHouse.ClickHouseEventStoreWriter>();
+        builder.Services.AddHttpClient<AuditService.Infrastructure.ClickHouse.ClickHouseAuditHistoryReader>();
         builder.Services.AddHostedService<AuditService.Infrastructure.Kafka.AuditKafkaConsumer>();
 
         builder.Services.AddOpenApi();
-        builder.Services.AddHealthChecks();
+        builder.Services.AddHealthChecks()
+            .AddCheck<AuditDependencyHealthCheck>("audit-dependencies");
 
         var app = builder.Build();
 
@@ -40,7 +65,14 @@ public static class Program
             app.MapOpenApi();
         }
 
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapAuditHistory();
         app.MapHealthChecks("/health");
+        app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+        {
+            Predicate = _ => false,
+        });
         app.Run();
     }
 }

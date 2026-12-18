@@ -11,10 +11,10 @@ Keycloak с OpenLDAP, Mailpit, Redis. Сами .NET-сервисы здесь н
 cp deploy/.env.example deploy/.env
 
 # 2. Основной профиль: 6 баз PostgreSQL, ClickHouse, Kafka, MinIO
-docker compose -f deploy/docker-compose.yml up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
 
 # 3. Проверить состояние
-docker compose -f deploy/docker-compose.yml ps
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml ps
 ```
 
 `deploy/.env` в `.gitignore`: пароли в нём не коммитятся. Значения по умолчанию
@@ -30,8 +30,8 @@ docker compose -f deploy/docker-compose.yml ps
 | `cache` | Redis | В MVP не используется, зарезервирован |
 
 ```bash
-docker compose -f deploy/docker-compose.yml --profile auth up -d
-docker compose -f deploy/docker-compose.yml --profile auth --profile mail up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth --profile mail up -d
 ```
 
 ## Подключение сервисов
@@ -71,11 +71,23 @@ ClickHouse хранит журнал событий Audit Service. По умол
 а выдача должна логически дедуплицировать их по `event_id` и отдельно обнаруживать
 повторы с несовпадающим SHA-256. Kafka остаётся источником offsets consumer group Audit.
 
+Для тома, созданного до добавления индекса `event_id_bloom`, один раз примените
+[`clickhouse/migrations/002-event-id-index.sql`](clickhouse/migrations/002-event-id-index.sql)
+к базе `audit`. Материализация индекса обрабатывает существующие части таблицы в фоне.
+
 Audit Service читает шесть обычных бизнес-топиков группы `audit`; DLQ в журнал не входят.
 Для запуска API локально задайте `ClickHouse__BaseUrl=http://localhost:8123/`,
 `ClickHouse__Username`, `ClickHouse__Password` и при необходимости
 `AuditKafka__BootstrapServers=localhost:9092`. Параметр `ClickHouse__Password`
 должен совпадать с `CLICKHOUSE_PASSWORD` из `deploy/.env`.
+
+Для поиска через шлюз запустите API на `http://localhost:5107`. Маршрут
+`GET /api/audit/events?aggregateType=Report&aggregateId=<id>&limit=100` доступен только
+CityAdmin. Ответ содержит `events` и `nextCursor`; передайте курсор в параметре
+`cursor` для следующей страницы. Без курсора выдача начинается с первого события.
+API проверяет JWT с `Keycloak:Authority` и `Keycloak:Audience` (по умолчанию локальный
+realm `contractor` и `contractor-api`). `/health` проверяет ClickHouse и Kafka,
+`/health/live` проверяет доступность процесса.
 
 ## MinIO
 
@@ -152,7 +164,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \
 ### Веб-интерфейсы для разработки (профиль `tools`)
 
 ```bash
-docker compose -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile tools up -d kafka-ui phpldapadmin
 ```
 
 | Интерфейс | Адрес | Что смотреть |
@@ -243,10 +255,10 @@ docker exec cs-openldap ldapsearch -x -H ldap://localhost \
 
 ```bash
 # Остановить, данные сохранить
-docker compose -f deploy/docker-compose.yml down
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml down
 
 # Остановить и удалить данные всех томов (базы, Kafka, MinIO, LDAP)
-docker compose -f deploy/docker-compose.yml --profile auth --profile mail --profile cache down -v
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml --profile auth --profile mail --profile cache down -v
 ```
 
 `down -v` удаляет базы и загруженные файлы — после него всё создаётся заново.
