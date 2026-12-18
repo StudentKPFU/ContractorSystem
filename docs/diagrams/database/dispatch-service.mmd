@@ -133,6 +133,7 @@ erDiagram
         timestamp startedAt
         timestamp reactionDeadline
         timestamp resolutionDeadline
+        timestamp reactionMetAt "момент принятия наряда; null, пока реакции нет"
         timestamp stoppedAt
         string stopReason "ManualReview | Resolved | WorkOrderClosed | Reassigned"
     }
@@ -146,7 +147,6 @@ erDiagram
         timestamp deadlineAt
         timestamp detectedAt
         int overdueMinutes "snapshot на момент обнаружения"
-        string status "Reported | Waived"
     }
 
     WORK_ORDER_ASSIGNMENT {
@@ -298,6 +298,6 @@ erDiagram
 
     SLA_SCAN_CURSOR {
         string scannerName PK
-        timestamp lastScannedDeadline
+        timestamp lastScannedDeadline "верхняя граница обработанного окна, null до первого цикла"
         timestamp updatedAt
     }

@@ -39,6 +39,7 @@ public sealed class SlaIntervalConfiguration : IEntityTypeConfiguration<SlaInter
         builder.Property(interval => interval.StoppedAt).HasColumnName("stopped_at");
         builder.Property(interval => interval.StopReason)
             .HasColumnName("stop_reason").HasConversion<string>().HasMaxLength(32);
+        builder.Property(interval => interval.ReactionMetAt).HasColumnName("reaction_met_at");
 
         builder
             .HasIndex(interval => new { interval.WorkOrderId, interval.IntervalIndex })

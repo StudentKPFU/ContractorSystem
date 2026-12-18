@@ -129,6 +129,7 @@ public sealed class WorkOrderTests
         Assert.NotNull(workOrder.ActiveSlaInterval);
         Assert.True(workOrder.ActiveSlaInterval!.IsActive);
         Assert.Null(workOrder.ActiveSlaInterval.StoppedAt);
+        Assert.Equal(acceptedAt, workOrder.ActiveSlaInterval.ReactionMetAt);
     }
 
     [Fact]
@@ -151,6 +152,7 @@ public sealed class WorkOrderTests
         Assert.False(interval.IsActive);
         Assert.Equal(rejectedAt, interval.StoppedAt);
         Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
+        Assert.Null(interval.ReactionMetAt);
     }
 
     [Fact]

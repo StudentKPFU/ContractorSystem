@@ -605,16 +605,13 @@
         "overdueMinutes": "int (snapshot)"
       },
       "partitionKey": "workOrderId",
-      "consumers": [
-        {
-          "Billing Service": "начислить штраф по условиям договора"
-        },
-        {
-          "Audit Service": "журнал"
-        }
-      ],
-      "producedWhen": "COMMIT транзакции SLA-сканера",
-      "notes": "Поле billingEventId убрано: Billing сам решает, применять ли нарушение по договору"
+    "consumers": [
+      {
+        "Audit Service": "журнал"
+      }
+    ],
+    "producedWhen": "COMMIT транзакции SLA-сканера",
+    "notes": "На один интервал создаётся не более одного нарушения; если пропущены оба срока, фиксируется Reaction. Поля события — снапшот на момент обнаружения."
     },
     {
       "topic": "work-order.events",

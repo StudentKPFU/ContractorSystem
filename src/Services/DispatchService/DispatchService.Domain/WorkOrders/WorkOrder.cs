@@ -160,6 +160,7 @@ public sealed class WorkOrder
                 $"У назначенного наряда {Id} отсутствует активный интервал SLA.");
         }
 
+        ActiveSlaInterval.MarkReactionMet(now);
         Status = WorkOrderStatus.Accepted;
         AcceptedAt = now;
         AcceptedBy = acceptedBy;

@@ -47,6 +47,9 @@ public sealed class SlaInterval
     /// <summary>Причина остановки; <c>null</c> для активного интервала.</summary>
     public SlaStopReason? StopReason { get; private set; }
 
+    /// <summary>Момент принятия наряда организацией; <c>null</c>, пока реакция не выполнена.</summary>
+    public DateTimeOffset? ReactionMetAt { get; private set; }
+
     /// <summary>Признак того, что интервал ещё активен.</summary>
     public bool IsActive => StoppedAt is null;
 
@@ -88,6 +91,36 @@ public sealed class SlaInterval
             ReactionDeadline = startedAt.AddMinutes(plan.ReactionMinutes),
             ResolutionDeadline = startedAt.AddMinutes(plan.ResolutionMinutes),
         };
+    }
+
+    /// <summary>
+    /// Фиксирует принятие наряда организацией. Не останавливает интервал: срок устранения
+    /// продолжает течь до принятия результата работ.
+    /// </summary>
+    /// <param name="metAt">Момент принятия наряда.</param>
+    /// <exception cref="InvalidOperationException">Интервал остановлен или реакция уже зафиксирована.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Момент раньше запуска интервала.</exception>
+    public void MarkReactionMet(DateTimeOffset metAt)
+    {
+        if (!IsActive)
+        {
+            throw new InvalidOperationException("Интервал SLA уже остановлен.");
+        }
+
+        if (ReactionMetAt is not null)
+        {
+            throw new InvalidOperationException("Реакция по интервалу SLA уже зафиксирована.");
+        }
+
+        if (metAt < StartedAt)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(metAt),
+                metAt,
+                "Момент реакции не может быть раньше запуска интервала.");
+        }
+
+        ReactionMetAt = metAt;
     }
 
     /// <summary>

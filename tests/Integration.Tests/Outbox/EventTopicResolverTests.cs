@@ -21,6 +21,7 @@ public sealed class EventTopicResolverTests
     [InlineData(EventTypeNames.WorkCompletionSubmitted)]
     [InlineData(EventTypeNames.WorkCompletionRejected)]
     [InlineData(EventTypeNames.WorkOrderClosed)]
+    [InlineData(EventTypeNames.SlaViolationDetected)]
     public void Resolve_WorkOrderEvent_ReturnsWorkOrderTopic(string eventType)
     {
         var resolver = new EventTopicResolver();

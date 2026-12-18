@@ -17,6 +17,7 @@
 | `dispatch/work-completion-submitted.schema.json` | [docs/events/contracts/dispatch/work-completion-submitted.schema.json](../docs/events/contracts/dispatch/work-completion-submitted.schema.json) |
 | `dispatch/work-completion-rejected.schema.json` | [docs/events/contracts/dispatch/work-completion-rejected.schema.json](../docs/events/contracts/dispatch/work-completion-rejected.schema.json) |
 | `dispatch/work-order-closed.schema.json` | [docs/events/contracts/dispatch/work-order-closed.schema.json](../docs/events/contracts/dispatch/work-order-closed.schema.json) |
+| `dispatch/sla-violation-detected.schema.json` | [docs/events/contracts/dispatch/sla-violation-detected.schema.json](../docs/events/contracts/dispatch/sla-violation-detected.schema.json) |
 
 Раскладка каталогов повторяет `$id` схем: конверт с `$id` `…/contracts/event-envelope.schema.json`
 лежит в корне, событие с `$id` `…/contracts/incident/incident-created.schema.json` — в `incident/`.
