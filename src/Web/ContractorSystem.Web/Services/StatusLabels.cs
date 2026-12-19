@@ -58,4 +58,38 @@ public static class StatusLabels
         "AdminDecision" => "Решение администрации",
         _ => reason ?? "—",
     };
+
+    /// <summary>Подпись состояния окна подтверждения.</summary>
+    /// <param name="status">Значение статуса окна из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string ComplaintWindow(string status) => status switch
+    {
+        "Open" => "Ожидает решения",
+        "Confirmed" => "Подтверждено",
+        "Rejected" => "Заявлена претензия",
+        "Expired" => "Истекло",
+        _ => status,
+    };
+
+    /// <summary>Цвет состояния окна подтверждения для бейджа.</summary>
+    /// <param name="status">Значение статуса окна из API.</param>
+    /// <returns>Цвет MudBlazor.</returns>
+    public static Color ComplaintWindowColor(string status) => status switch
+    {
+        "Open" => Color.Warning,
+        "Confirmed" => Color.Success,
+        "Rejected" => Color.Error,
+        "Expired" => Color.Default,
+        _ => Color.Default,
+    };
+
+    /// <summary>Подпись решения жителя.</summary>
+    /// <param name="decision">Значение решения из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string ResidentDecision(string decision) => decision switch
+    {
+        "Confirmed" => "Устранение подтверждено",
+        "Rejected" => "Заявлена претензия",
+        _ => decision,
+    };
 }
