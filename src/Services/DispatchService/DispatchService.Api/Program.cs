@@ -10,6 +10,7 @@ using DispatchService.Application.Assignments;
 using DispatchService.Application.Catalog;
 using DispatchService.Application.Complaints;
 using DispatchService.Application.Incidents;
+using DispatchService.Application.ManualReviews;
 using DispatchService.Application.Projections;
 using DispatchService.Application.Routing;
 using DispatchService.Application.Sla;
@@ -18,6 +19,7 @@ using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
 using DispatchService.Infrastructure.Assignments;
 using DispatchService.Infrastructure.Incidents;
+using DispatchService.Infrastructure.ManualReviews;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
 using DispatchService.Infrastructure.Sla;
@@ -76,6 +78,9 @@ public sealed class Program
         builder.Services.AddScoped<WorkOrderAssignmentService>();
         builder.Services.AddScoped<WorkOrderExecutionService>();
         builder.Services.AddScoped<WorkOrderReviewService>();
+        builder.Services.AddScoped<IManualReviewReadQuery, ManualReviewReadQuery>();
+        builder.Services.AddScoped<ManualReviewService>();
+        builder.Services.AddScoped<IManualReviewContractorDirectory, ManualReviewContractorDirectory>();
         builder.Services.AddMediatR(configuration =>
         {
             configuration.RegisterServicesFromAssembly(typeof(AcceptWorkOrderHandler).Assembly);

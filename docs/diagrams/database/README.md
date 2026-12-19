@@ -30,7 +30,7 @@
 
 ## Отдельные замечания
 
-- **Dispatch:** отдельного `activeSlaIntervalId` нет: активный интервал определяется по `SLA_INTERVAL.stopped_at IS NULL` и частичному уникальному индексу. `RESIDENT_COMPLAINT` хранит исходные данные претензии, а `WORK_ORDER.sourceComplaintId` отмечает созданный по ней наряд. Таблица `MANUAL_REVIEW` появится вместе с административной частью C-07/C-08.
+- **Dispatch:** отдельного `activeSlaIntervalId` нет: активный интервал определяется по `SLA_INTERVAL.stopped_at IS NULL` и частичному уникальному индексу. `RESIDENT_COMPLAINT` хранит исходные данные претензии, а `WORK_ORDER.sourceComplaintId` отмечает созданный по ней наряд. `MANUAL_REVIEW` хранит причину, вид и решение мэрии; открытый разбор на наряд не более одного.
 - **NSI:** `FACILITY` — плоский справочник без иерархии, мягкая ссылка `parentRefId` только для отображения.
 - **Incident:** о нарядах не знает; `INCIDENT_COMPLAINT_WINDOW.sourceWorkOrderId` — лишь идентификатор для аудита.
 - **Audit:** собственный `OUTBOX` не нужен — сервис только читает Kafka. ClickHouse DDL — в `deploy/clickhouse/init/001-audit.sql`; поиск по агрегату использует сортировочный ключ `(aggregate_type, aggregate_id, occurred_at, event_id)`. Kafka group offsets не копируются в базу. Повторы с одинаковым `event_id` физически сохраняются; запросы сворачивают их логически и должны выявлять расхождения `raw_sha256`.

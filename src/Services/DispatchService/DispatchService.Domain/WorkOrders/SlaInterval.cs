@@ -147,4 +147,14 @@ public sealed class SlaInterval
         StoppedAt = stoppedAt;
         StopReason = reason;
     }
+
+    /// <summary>Восстанавливает параметры норматива для нового интервала.</summary>
+    /// <returns>Норматив, рассчитанный по срокам этого интервала.</returns>
+    public SlaPlan RestorePlan()
+    {
+        var reactionMinutes = (int)Math.Round((ReactionDeadline - StartedAt).TotalMinutes);
+        var resolutionMinutes = (int)Math.Round((ResolutionDeadline - StartedAt).TotalMinutes);
+
+        return new SlaPlan(SlaRuleId, Priority, reactionMinutes, resolutionMinutes);
+    }
 }

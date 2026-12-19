@@ -3,6 +3,7 @@ using Contracts.Events;
 using Contracts.Events.WorkOrder;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Persistence;
+using DispatchService.Domain.Reviews;
 using DispatchService.Domain.WorkOrders;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -90,6 +91,28 @@ public sealed class RejectWorkOrderHandler(
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
         workOrder.RejectByContractor(request.ActorId, reason, now);
 
+        var kind = workOrder.SourceComplaintId is null
+            ? ManualReviewKind.ContractorRejected
+            : ManualReviewKind.ResidentDispute;
+        string? residentComment = null;
+        if (workOrder.SourceComplaintId is { } complaintId)
+        {
+            residentComment = await dbContext.ResidentComplaints
+                .AsNoTracking()
+                .Where(complaint => complaint.Id == complaintId)
+                .Select(complaint => complaint.Comment)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        var manualReview = ManualReview.Open(
+            workOrder.Id,
+            workOrder.PrimaryIncidentId,
+            kind,
+            reason,
+            residentComment,
+            now);
+        dbContext.ManualReviews.Add(manualReview);
+
         var payload = new WorkOrderRejectedByContractorV1
         {
             WorkOrderId = workOrder.Id,
@@ -110,6 +133,27 @@ public sealed class RejectWorkOrderHandler(
         };
 
         outbox.Enqueue(envelope, AggregateTypes.WorkOrder, workOrder.Id.ToString());
+
+        var opened = EventEnvelope<ManualReviewOpenedV1>.Create(
+                new ManualReviewOpenedV1
+                {
+                    ManualReviewId = manualReview.Id,
+                    WorkOrderId = workOrder.Id,
+                    IncidentId = workOrder.PrimaryIncidentId,
+                    Kind = manualReview.Kind.ToString(),
+                    Reason = manualReview.Reason,
+                    CreatedAt = manualReview.CreatedAt,
+                },
+                request.CorrelationId,
+                now)
+            with
+        {
+            ActorId = request.ActorId,
+            ActorRole = request.ActorRole,
+            TenantId = workOrder.ContractorId,
+            CausationId = envelope.EventId,
+        };
+        outbox.Enqueue(opened, AggregateTypes.WorkOrder, workOrder.Id.ToString());
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return WorkOrderCommandResultMapper.MapState(workOrder);

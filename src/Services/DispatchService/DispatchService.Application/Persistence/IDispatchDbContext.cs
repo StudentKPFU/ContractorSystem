@@ -1,4 +1,5 @@
 using DispatchService.Domain.Complaints;
+using DispatchService.Domain.Reviews;
 using DispatchService.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -22,8 +23,14 @@ public interface IDispatchDbContext
     /// <summary>Связи нарядов с инцидентами.</summary>
     DbSet<WorkOrderIncident> WorkOrderIncidents { get; }
 
+    /// <summary>Интервалы SLA нарядов.</summary>
+    DbSet<SlaInterval> SlaIntervals { get; }
+
     /// <summary>Претензии жителей к результатам работ.</summary>
     DbSet<ResidentComplaint> ResidentComplaints { get; }
+
+    /// <summary>Ручные разборы нарядов мэрией.</summary>
+    DbSet<ManualReview> ManualReviews { get; }
 
     /// <summary>Назначения исполнителей.</summary>
     DbSet<WorkOrderAssignment> WorkOrderAssignments { get; }
