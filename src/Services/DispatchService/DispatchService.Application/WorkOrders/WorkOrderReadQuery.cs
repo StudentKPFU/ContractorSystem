@@ -33,7 +33,7 @@ public sealed class WorkOrderReadQuery(
         var query = BuildQuery(filter, actor, scope, now);
         var (Items, TotalCount, TotalPages) = await LoadPageAsync(query, filter, scope, actor, page, pageSize, cancellationToken);
         var items = Items.Select(row => MapListItem(row, now)).ToList();
-        await FillOrganizationNamesAsync(items, cancellationToken);
+        await FillDisplayNamesAsync(Items, items, cancellationToken);
 
         return new PagedResult<WorkOrderListItem>(
             items,
@@ -80,7 +80,7 @@ public sealed class WorkOrderReadQuery(
         var query = BuildQuery(filter, actor, scope, now);
         var (Items, TotalCount, TotalPages) = await LoadPageAsync(query, filter, scope, actor, page, pageSize, cancellationToken);
         var items = Items.Select(row => MapListItem(row, now)).ToList();
-        await FillOrganizationNamesAsync(items, cancellationToken);
+        await FillDisplayNamesAsync(Items, items, cancellationToken);
 
         return new PagedResult<WorkOrderListItem>(
             items,
@@ -111,11 +111,29 @@ public sealed class WorkOrderReadQuery(
         EnsureCardAccess(workOrder, actor);
 
         var view = WorkOrderViewMapper.Map(workOrder);
-        var workerIds = view.Assignment?.Workers.Select(worker => worker.WorkerId).ToArray() ?? [];
+        var assignments = view.Assignments ?? [];
+        var completions = view.Completions ?? [];
+        var workerIds = assignments
+            .SelectMany(assignment => assignment.Workers)
+            .Select(worker => worker.WorkerId)
+            .Concat(completions.SelectMany(completion =>
+                new[]
+                {
+                    completion.SubmittedBy,
+                    completion.LeadWorkerId ?? Guid.Empty,
+                    completion.ReviewedBy ?? Guid.Empty,
+                }.Where(id => id != Guid.Empty)))
+            .Distinct()
+            .ToArray();
         var workerNames = await displayQuery.GetWorkerNamesAsync(workerIds, cancellationToken);
-        var teamNames = view.Assignment?.TeamId is { } teamId
-            ? await displayQuery.GetTeamNamesAsync([teamId], cancellationToken)
-            : new Dictionary<Guid, string>();
+        var teamIds = assignments
+            .Where(assignment => assignment.TeamId is not null)
+            .Select(assignment => assignment.TeamId!.Value)
+            .Distinct()
+            .ToArray();
+        var teamNames = teamIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await displayQuery.GetTeamNamesAsync(teamIds, cancellationToken);
         var organizationNames = await displayQuery.GetOrganizationNamesAsync(
             [workOrder.ContractorId],
             cancellationToken);
@@ -133,26 +151,85 @@ public sealed class WorkOrderReadQuery(
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
+        WorkOrderAssignmentView EnrichAssignment(WorkOrderAssignmentView assignment)
+            => assignment with
+            {
+                TeamName = assignment.TeamId is { } assignmentTeamId
+                    ? teamNames.GetValueOrDefault(assignmentTeamId)
+                    : null,
+                Workers =
+                [
+                    .. assignment.Workers.Select(worker => worker with
+                    {
+                        DisplayName = workerNames.GetValueOrDefault(worker.WorkerId),
+                    }),
+                ],
+            };
+
+        var enrichedAssignments = assignments.Select(EnrichAssignment).ToArray();
+        var enrichedCompletions = completions
+            .Select(completion => completion with
+            {
+                SubmittedByName = NameOrNull(workerNames, completion.SubmittedBy),
+                LeadWorkerName = completion.LeadWorkerId is { } leadWorkerId
+                    ? NameOrNull(workerNames, leadWorkerId)
+                    : null,
+                ReviewedByName = completion.ReviewedBy is { } reviewedBy
+                    ? NameOrNull(workerNames, reviewedBy)
+                    : null,
+            })
+            .ToArray();
+
         return view with
         {
             ContractorName = organizationNames.GetValueOrDefault(workOrder.ContractorId),
             Complaint = complaint,
             Assignment = view.Assignment is null
                 ? null
-                : view.Assignment with
-                {
-                    TeamName = view.Assignment.TeamId is { } assignmentTeamId
-                        ? teamNames.GetValueOrDefault(assignmentTeamId)
-                        : null,
-                    Workers =
-                    [
-                        .. view.Assignment.Workers.Select(worker => worker with
-                        {
-                            DisplayName = workerNames.GetValueOrDefault(worker.WorkerId),
-                        }),
-                    ],
-                },
+                : enrichedAssignments.FirstOrDefault(assignment => assignment.Id == view.Assignment.Id)
+                    ?? EnrichAssignment(view.Assignment),
+            Assignments = enrichedAssignments,
+            Completions = enrichedCompletions,
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<WorkOrderSummary> GetDispatcherSummaryAsync(
+        WorkOrderActor actor,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (actor.Role != WorkOrderActorRole.Dispatcher)
+        {
+            throw new WorkOrderValidationException("Счётчики очереди доступны только Dispatcher.");
+        }
+
+        if (actor.OrganizationId is not { } organizationId)
+        {
+            throw new WorkOrderValidationException("Организация сотрудника не определена.");
+        }
+
+        var counts = await dbContext.WorkOrders
+            .AsNoTracking()
+            .Where(workOrder => workOrder.ContractorId == organizationId)
+            .GroupBy(workOrder => workOrder.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+
+        var acceptance = counts
+            .Where(item => item.Status == WorkOrderStatus.Assigned)
+            .Sum(item => item.Count);
+        var history = counts
+            .Where(item => item.Status == WorkOrderStatus.Closed)
+            .Sum(item => item.Count);
+        var all = counts.Sum(item => item.Count);
+
+        return new WorkOrderSummary(
+            Active: all - history,
+            Acceptance: acceptance,
+            History: history,
+            All: all);
     }
 
     private static (int Page, int PageSize, WorkOrderListScope Scope) Validate(
@@ -471,7 +548,7 @@ public sealed class WorkOrderReadQuery(
         var defaultSort = scope switch
         {
             WorkOrderListScope.Acceptance => WorkOrderListSort.ReactionDeadline,
-            WorkOrderListScope.Active => WorkOrderListSort.ResolutionDeadline,
+            WorkOrderListScope.Active => WorkOrderListSort.ReactionDeadline,
             WorkOrderListScope.History => WorkOrderListSort.ClosedAt,
             WorkOrderListScope.All => WorkOrderListSort.UpdatedAt,
             _ => throw new WorkOrderValidationException("Неизвестная область списка."),
@@ -565,6 +642,7 @@ public sealed class WorkOrderReadQuery(
                     assignment.Status == WorkOrderAssignmentStatus.Completed)
                 .ThenByDescending(assignment => assignment.ClosedAt)
                 .Select(assignment => new AssignmentRow(
+                    assignment.Id,
                     assignment.Status,
                     assignment.TargetKind,
                     assignment.TeamId,
@@ -587,7 +665,8 @@ public sealed class WorkOrderReadQuery(
                 .Select(worker => (WorkOrderWorkerRole?)worker.Role)
                 .FirstOrDefault());
 
-    private async Task FillOrganizationNamesAsync(
+    private async Task FillDisplayNamesAsync(
+        IReadOnlyList<WorkOrderListRow> rows,
         List<WorkOrderListItem> items,
         CancellationToken cancellationToken)
     {
@@ -597,16 +676,94 @@ public sealed class WorkOrderReadQuery(
         }
 
         var organizationIds = items.Select(item => item.ContractorId).Distinct().ToArray();
-        var names = await displayQuery.GetOrganizationNamesAsync(organizationIds, cancellationToken);
+        var organizationNames = await displayQuery.GetOrganizationNamesAsync(organizationIds, cancellationToken);
+
+        var assignmentIds = rows
+            .Where(row => row.Assignment is not null)
+            .Select(row => row.Assignment!.Id)
+            .Distinct()
+            .ToArray();
+        var teamIds = rows
+            .Where(row => row.Assignment?.TeamId is not null)
+            .Select(row => row.Assignment!.TeamId!.Value)
+            .Distinct()
+            .ToArray();
+
+        IReadOnlyList<WorkerRoleRow> workerRows = [];
+        if (assignmentIds.Length > 0)
+        {
+            workerRows = await (
+                    from assignment in dbContext.WorkOrderAssignments.AsNoTracking()
+                    where assignmentIds.Contains(assignment.Id)
+                    from worker in assignment.Workers
+                    select new WorkerRoleRow(
+                        assignment.Id,
+                        worker.WorkerId,
+                        worker.Role))
+                .ToListAsync(cancellationToken);
+        }
+
+        var workerIds = workerRows
+            .Select(row => row.WorkerId)
+            .Distinct()
+            .ToArray();
+        var workerNames = await displayQuery.GetWorkerNamesAsync(workerIds, cancellationToken);
+        var teamNames = teamIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await displayQuery.GetTeamNamesAsync(teamIds, cancellationToken);
+
+        var namesByAssignment = workerRows
+            .GroupBy(row => row.AssignmentId)
+            .ToDictionary(
+                group => group.Key,
+                group =>
+                {
+                    return group
+                        .OrderBy(row => RoleOrder(row.Role))
+                        .ThenBy(row => row.WorkerId)
+                        .Select(row => workerNames.GetValueOrDefault(row.WorkerId))
+                        .Where(name => name is not null)
+                        .Select(name => name!)
+                        .ToArray();
+                });
+
         for (var index = 0; index < items.Count; index++)
         {
             var item = items[index];
-            if (names.TryGetValue(item.ContractorId, out var name))
+            var rowAssignment = rows[index].Assignment;
+            var assignment = item.Assignment;
+
+            if (assignment is not null && rowAssignment is not null)
             {
-                items[index] = item with { ContractorName = name };
+                IReadOnlyList<string> workerNamesForAssignment =
+                    namesByAssignment.TryGetValue(rowAssignment.Id, out var names) ? names : [];
+                assignment = assignment with
+                {
+                    TeamName = rowAssignment.TeamId is { } teamId
+                        ? teamNames.GetValueOrDefault(teamId)
+                        : null,
+                    WorkerNames = workerNamesForAssignment,
+                };
             }
+
+            items[index] = item with
+            {
+                ContractorName = organizationNames.GetValueOrDefault(item.ContractorId) ?? item.ContractorName,
+                Assignment = assignment,
+            };
         }
     }
+
+    private static int RoleOrder(WorkOrderWorkerRole role)
+        => role switch
+        {
+            WorkOrderWorkerRole.Foreman => 0,
+            WorkOrderWorkerRole.LeadWorker => 1,
+            _ => 2,
+        };
+
+    private static string? NameOrNull(IReadOnlyDictionary<Guid, string> names, Guid id)
+        => names.TryGetValue(id, out var name) ? name : null;
 
     private static WorkOrderListItem MapListItem(WorkOrderListRow row, DateTimeOffset now)
         => new(
@@ -720,7 +877,13 @@ public sealed class WorkOrderReadQuery(
         DateTimeOffset? StoppedAt,
         SlaStopReason? StopReason);
 
+    private sealed record WorkerRoleRow(
+        Guid AssignmentId,
+        Guid WorkerId,
+        WorkOrderWorkerRole Role);
+
     private sealed record AssignmentRow(
+        Guid Id,
         WorkOrderAssignmentStatus Status,
         WorkOrderAssignmentTargetKind TargetKind,
         Guid? TeamId,

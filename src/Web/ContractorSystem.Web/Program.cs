@@ -14,6 +14,8 @@ builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.H
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<FileUploadService>();
+builder.Services.AddScoped<WorkOrderService>();
+builder.Services.AddScoped<WorkOrderActionsService>();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthService>();

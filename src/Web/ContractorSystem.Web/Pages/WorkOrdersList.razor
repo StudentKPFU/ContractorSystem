@@ -1,0 +1,500 @@
+@page "/work-orders"
+@attribute [Authorize(Roles = AppRoles.Dispatcher)]
+@implements IDisposable
+@inject WorkOrderService WorkOrders
+@inject CatalogService Catalog
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Очередь нарядов</MudText>
+    <div class="row-actions">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReloadAsync"
+                   Disabled="@_loading" StartIcon="@Icons.Material.Filled.Refresh">Обновить</MudButton>
+    </div>
+</div>
+
+<div class="scope-row">
+    @foreach (var option in ScopeOptions)
+    {
+        <MudButton Variant="@(option.Value == _scope ? Variant.Filled : Variant.Outlined)"
+                   Color="Color.Primary" Size="Size.Small"
+                   OnClick="() => SelectScopeAsync(option.Value)">
+            @ScopeLabel(option)
+        </MudButton>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <div class="filter-grid">
+        <MudTextField T="string" Label="Поиск" Placeholder="Номер наряда, инцидент или адрес"
+                      @bind-Value="_search" OnKeyUp="OnSearchKeyUpAsync" Clearable="true" />
+        <MudSelect T="string" Label="Категория" Value="_categoryCode"
+                   ValueChanged="OnCategoryChangedAsync" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">Все категории</MudSelectItem>
+            @foreach (var category in _categories)
+            {
+                <MudSelectItem T="string" Value="@category.Code">@category.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" Label="Статусы" MultiSelection="true"
+                   SelectedValues="_selectedStatuses" SelectedValuesChanged="OnStatusesChangedAsync"
+                   Dense="true" Clearable="true">
+            @foreach (var status in Statuses)
+            {
+                <MudSelectItem T="string" Value="@status">@StatusLabels.WorkOrder(status)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" Label="Назначение" Value="_assignmentState"
+                   ValueChanged="OnAssignmentStateChangedAsync" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">Любое</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Unassigned")">@StatusLabels.AssignmentFilter("Unassigned")</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Assigned")">@StatusLabels.AssignmentFilter("Assigned")</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Completed")">@StatusLabels.AssignmentFilter("Completed")</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" Label="Сортировка" Value="_sort"
+                   ValueChanged="OnSortChangedAsync" Dense="true">
+            @foreach (var option in SortOptions)
+            {
+                <MudSelectItem T="string" Value="@option.Value">@option.Label</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="string" Label="Порядок" Value="_order"
+                   ValueChanged="OnOrderChangedAsync" Dense="true">
+            @foreach (var option in OrderOptions)
+            {
+                <MudSelectItem T="string" Value="@option.Value">@option.Label</MudSelectItem>
+            }
+        </MudSelect>
+        <div class="filter-actions">
+            <MudSwitch T="bool" Value="_overdue" ValueChanged="OnOverdueChangedAsync"
+                       Label="Только просроченные" Color="Color.Error" />
+        </div>
+    </div>
+    <div class="row-actions mt-2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                   OnClick="ReloadAsync" StartIcon="@Icons.Material.Filled.Search">Найти</MudButton>
+        <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                   OnClick="ResetFiltersAsync">Сбросить фильтры</MudButton>
+    </div>
+</MudPaper>
+
+<MudDataGrid @ref="_grid" T="WorkOrderListItemDto" ServerData="LoadServerData" Dense="true" Hover="true"
+             SortMode="SortMode.None">
+    <Columns>
+        <TemplateColumn Title="Создано" Sortable="false">
+            <CellTemplate>@context.Item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Категория" Sortable="false">
+            <CellTemplate>@CategoryName(context.Item.CategoryCode)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Адрес" Sortable="false">
+            <CellTemplate>@(context.Item.AddressText ?? "—")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Статус" Sortable="false">
+            <CellTemplate>
+                <div>
+                    <MudChip T="string" Size="Size.Small" Color="@StatusLabels.WorkOrderColor(context.Item.Status)">
+                        @StatusLabels.WorkOrder(context.Item.Status)
+                    </MudChip>
+                </div>
+                @if (context.Item.IsResidentComplaint)
+                {
+                    <div class="mt-1">
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Претензия</MudChip>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(context.Item.ManualReviewReason))
+                {
+                    <MudText Typo="Typo.caption">@context.Item.ManualReviewReason</MudText>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="SLA" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.Sla is { } sla)
+                {
+                    <div>
+                        <MudText Typo="Typo.caption">Реакция: @sla.ReactionDeadline.ToString("dd.MM HH:mm")</MudText>
+                    </div>
+                    <div>
+                        <MudText Typo="Typo.caption">Устранение: @sla.ResolutionDeadline.ToString("dd.MM HH:mm")</MudText>
+                    </div>
+                    @if (sla.IsOverdue)
+                    {
+                        <div class="mt-1">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error">Просрочен</MudChip>
+                        </div>
+                    }
+                    else if (sla.StoppedAt is not null)
+                    {
+                        <div>
+                            <MudText Typo="Typo.caption">SLA остановлен: @StatusLabels.SlaStopReason(sla.StopReason)</MudText>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Назначение" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.Assignment is { } assignment)
+                {
+                    <div>
+                        <MudText Typo="Typo.caption">@StatusLabels.AssignmentStatus(assignment.State)</MudText>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(assignment.TeamName))
+                    {
+                        <div>
+                            <MudText Typo="Typo.caption">Бригада: @assignment.TeamName</MudText>
+                        </div>
+                    }
+                    <div>
+                        <MudText Typo="Typo.caption">@AssignmentNames(assignment)</MudText>
+                    </div>
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Последний отчёт" Sortable="false">
+            <CellTemplate>
+                @if (context.Item.LatestCompletionStatus is { } completionStatus)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@StatusLabels.CompletionColor(completionStatus)">
+                        @StatusLabels.Completion(completionStatus)
+                    </MudChip>
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" Sortable="false">
+            <CellTemplate>
+                <MudButton Variant="Variant.Text" Color="Color.Primary"
+                           Href="@($"/work-orders/{context.Item.Id}")">Открыть</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText Class="pa-4">Нарядов по выбранным условиям нет.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="WorkOrderListItemDto" PageSizeOptions="@(new[] { 10, 20, 50 })"
+                          RowsPerPageString="Строк на странице:"
+                          InfoFormat="{first_item}–{last_item} из {all_items}"
+                          AllItemsText="{all_items} всего" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private static readonly (string Value, string Label)[] ScopeOptions =
+    [
+        ("active", "Активные"),
+        ("acceptance", "Требуют принятия"),
+        ("history", "История"),
+        ("all", "Все"),
+    ];
+
+    private static readonly string[] Statuses =
+    [
+        "Assigned",
+        "Accepted",
+        "InProgress",
+        "CompletionReview",
+        "Resolved",
+        "Closed",
+        "ManualReview",
+    ];
+
+    private static readonly (string Value, string Label)[] SortOptions =
+    [
+        ("", "По умолчанию"),
+        ("ReactionDeadline", "Срок реакции"),
+        ("ResolutionDeadline", "Срок устранения"),
+        ("UpdatedAt", "Обновлено"),
+        ("CreatedAt", "Создано"),
+        ("ClosedAt", "Закрыто"),
+    ];
+
+    private static readonly (string Value, string Label)[] OrderOptions =
+    [
+        ("", "По умолчанию"),
+        ("asc", "По возрастанию"),
+        ("desc", "По убыванию"),
+    ];
+
+    private MudDataGrid<WorkOrderListItemDto>? _grid;
+    private WorkOrderSummaryDto? _summary;
+    private IReadOnlyList<CategoryItem> _categories = [];
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private string _scope = "active";
+    private string _search = string.Empty;
+    private string? _categoryCode;
+    private IReadOnlyCollection<string> _selectedStatuses = [];
+    private bool _overdue;
+    private string? _assignmentState;
+    private string? _sort;
+    private string? _order;
+    private bool _loading;
+    private string? _error;
+    private CancellationTokenSource? _pollingCts;
+
+    /// <summary>Область очереди из query-параметра маршрута.</summary>
+    [SupplyParameterFromQuery(Name = "scope")]
+    public string? Scope { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Scope)
+            && ScopeOptions.Any(option => option.Value == Scope.ToLowerInvariant()))
+        {
+            _scope = Scope.ToLowerInvariant();
+        }
+
+        await LoadCatalogAsync();
+        await LoadSummaryAsync();
+
+        _pollingCts = new CancellationTokenSource();
+        _ = PollAsync(_pollingCts.Token);
+    }
+
+    private async Task LoadCatalogAsync()
+    {
+        try
+        {
+            _categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = _categories.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Названия категорий не критичны для очереди: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Названия категорий не критичны для очереди: покажем код.
+        }
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        try
+        {
+            _summary = await WorkOrders.GetSummaryAsync();
+        }
+        catch (ApiException)
+        {
+            // Счётчики вкладок не критичны: список загружается отдельно.
+        }
+        catch (HttpRequestException)
+        {
+            // Счётчики вкладок не критичны: список загружается отдельно.
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(SilentRefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Компонент закрыт или заменён.
+        }
+    }
+
+    private async Task SilentRefreshAsync()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+
+        await LoadSummaryAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ReloadAsync()
+    {
+        _error = null;
+
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+
+        await LoadSummaryAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SelectScopeAsync(string scope)
+    {
+        if (_scope == scope)
+        {
+            return;
+        }
+
+        _scope = scope;
+        await ReloadAsync();
+    }
+
+    private async Task OnSearchKeyUpAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private async Task OnCategoryChangedAsync(string? value)
+    {
+        _categoryCode = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnStatusesChangedAsync(IReadOnlyCollection<string>? values)
+    {
+        _selectedStatuses = values ?? [];
+        await ReloadAsync();
+    }
+
+    private async Task OnOverdueChangedAsync(bool value)
+    {
+        _overdue = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnAssignmentStateChangedAsync(string? value)
+    {
+        _assignmentState = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnSortChangedAsync(string? value)
+    {
+        _sort = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnOrderChangedAsync(string? value)
+    {
+        _order = value;
+        await ReloadAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _search = string.Empty;
+        _categoryCode = null;
+        _selectedStatuses = [];
+        _overdue = false;
+        _assignmentState = null;
+        _sort = null;
+        _order = null;
+        await ReloadAsync();
+    }
+
+    private async Task<GridData<WorkOrderListItemDto>> LoadServerData(
+        GridState<WorkOrderListItemDto> state,
+        CancellationToken cancellationToken)
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            var statuses = _selectedStatuses.ToArray();
+            var query = new WorkOrderListQuery(
+                Scope: _scope,
+                Statuses: statuses.Length == 0 ? null : statuses,
+                CategoryCode: NullIfWhiteSpace(_categoryCode),
+                Overdue: _overdue ? true : null,
+                AssignmentState: NullIfWhiteSpace(_assignmentState),
+                Search: NullIfWhiteSpace(_search),
+                Sort: NullIfWhiteSpace(_sort),
+                Order: NullIfWhiteSpace(_order),
+                Page: state.Page + 1,
+                PageSize: state.PageSize > 0 ? state.PageSize : 20);
+
+            var result = await WorkOrders.GetListAsync(query, cancellationToken);
+
+            return new GridData<WorkOrderListItemDto>
+            {
+                Items = result.Items,
+                TotalItems = result.TotalCount,
+            };
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить очередь нарядов: нет соединения с сервером.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+
+        return new GridData<WorkOrderListItemDto> { Items = [], TotalItems = 0 };
+    }
+
+    private string ScopeLabel((string Value, string Label) option)
+    {
+        var count = _summary is null ? null : ScopeCount(option.Value);
+        return count is null ? option.Label : $"{option.Label} ({count})";
+    }
+
+    private int? ScopeCount(string scope)
+        => _summary is null
+            ? null
+            : scope switch
+            {
+                "active" => _summary.Active,
+                "acceptance" => _summary.Acceptance,
+                "history" => _summary.History,
+                "all" => _summary.All,
+                _ => null,
+            };
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private static string AssignmentNames(WorkOrderAssignmentListItemDto assignment)
+        => assignment.WorkerNames is { Count: > 0 }
+            ? string.Join(", ", assignment.WorkerNames)
+            : "Исполнители не указаны";
+
+    private static string? NullIfWhiteSpace(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+    }
+}

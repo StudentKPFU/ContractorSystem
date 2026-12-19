@@ -92,4 +92,136 @@ public static class StatusLabels
         "Rejected" => "Заявлена претензия",
         _ => decision,
     };
+
+    /// <summary>Подпись статуса наряда.</summary>
+    /// <param name="status">Значение статуса из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string WorkOrder(string status) => status switch
+    {
+        "Assigned" => "Назначен организации",
+        "Accepted" => "Принят организацией",
+        "InProgress" => "В работе",
+        "CompletionReview" => "Проверка отчёта",
+        "Resolved" => "Устранён",
+        "Closed" => "Закрыт",
+        "ManualReview" => "Ручной разбор",
+        _ => status,
+    };
+
+    /// <summary>Цвет статуса наряда для бейджа.</summary>
+    /// <param name="status">Значение статуса из API.</param>
+    /// <returns>Цвет MudBlazor.</returns>
+    public static Color WorkOrderColor(string status) => status switch
+    {
+        "Assigned" => Color.Warning,
+        "Accepted" => Color.Primary,
+        "InProgress" => Color.Info,
+        "CompletionReview" => Color.Warning,
+        "Resolved" => Color.Success,
+        "Closed" => Color.Success,
+        "ManualReview" => Color.Error,
+        _ => Color.Default,
+    };
+
+    /// <summary>Подпись причины закрытия наряда.</summary>
+    /// <param name="reason">Значение причины из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string WorkOrderCloseReason(string? reason) => reason switch
+    {
+        "Resolved" => "Работы выполнены и приняты",
+        "Reassigned" => "Переназначен другому подрядчику",
+        "Cancelled" => "Отменён",
+        _ => reason ?? "—",
+    };
+
+    /// <summary>Подпись состояния назначения.</summary>
+    /// <param name="status">Значение состояния из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string AssignmentStatus(string status) => status switch
+    {
+        "Assigned" => "Активно",
+        "Completed" => "Завершено",
+        "Superseded" => "Заменено",
+        "Cancelled" => "Отменено",
+        _ => status,
+    };
+
+    /// <summary>Подпись способа назначения.</summary>
+    /// <param name="kind">Значение способа из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string AssignmentKind(string kind) => kind switch
+    {
+        "Worker" => "Один исполнитель",
+        "TeamMembers" => "Часть бригады",
+        "WholeCrew" => "Вся бригада",
+        _ => kind,
+    };
+
+    /// <summary>Подпись роли исполнителя в назначении.</summary>
+    /// <param name="role">Значение роли из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string WorkerRole(string role) => role switch
+    {
+        "Worker" => "Исполнитель",
+        "LeadWorker" => "Главный",
+        "Foreman" => "Бригадир",
+        _ => role,
+    };
+
+    /// <summary>Подпись состояния отчёта о выполнении.</summary>
+    /// <param name="status">Значение состояния из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string Completion(string status) => status switch
+    {
+        "Submitted" => "На проверке",
+        "Accepted" => "Принят",
+        "Rejected" => "Отклонён",
+        _ => status,
+    };
+
+    /// <summary>Цвет состояния отчёта о выполнении.</summary>
+    /// <param name="status">Значение состояния из API.</param>
+    /// <returns>Цвет MudBlazor.</returns>
+    public static Color CompletionColor(string status) => status switch
+    {
+        "Submitted" => Color.Warning,
+        "Accepted" => Color.Success,
+        "Rejected" => Color.Error,
+        _ => Color.Default,
+    };
+
+    /// <summary>Подпись причины остановки SLA.</summary>
+    /// <param name="reason">Значение причины из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string SlaStopReason(string? reason) => reason switch
+    {
+        "ManualReview" => "Ручной разбор",
+        "Resolved" => "Результат работ принят",
+        "WorkOrderClosed" => "Наряд закрыт",
+        "Reassigned" => "Переназначен",
+        _ => reason ?? "—",
+    };
+
+    /// <summary>Подпись области очереди нарядов.</summary>
+    /// <param name="scope">Значение области из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string WorkOrderScope(string scope) => scope switch
+    {
+        "active" => "Активные",
+        "acceptance" => "Требуют принятия",
+        "history" => "История",
+        "all" => "Все",
+        _ => scope,
+    };
+
+    /// <summary>Подпись фильтра состояния назначения.</summary>
+    /// <param name="state">Значение фильтра из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string AssignmentFilter(string? state) => state switch
+    {
+        "Unassigned" => "Без назначения",
+        "Assigned" => "Назначено",
+        "Completed" => "Завершено",
+        _ => "Любое",
+    };
 }

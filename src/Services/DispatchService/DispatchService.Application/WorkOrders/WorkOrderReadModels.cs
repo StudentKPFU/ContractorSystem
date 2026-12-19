@@ -180,9 +180,29 @@ public sealed record WorkOrderSlaListItem(
     bool IsOverdue);
 
 /// <summary>Сводка текущего/последнего назначения в списке Dispatcher/CityAdmin.</summary>
+/// <param name="State">Состояние назначения.</param>
+/// <param name="WorkerCount">Число назначенных исполнителей.</param>
+/// <param name="LeadWorkerId">Главный назначенной группы.</param>
+/// <param name="TeamId">Бригада, если назначение по бригаде.</param>
+/// <param name="AssignedAt">Момент назначения.</param>
+/// <param name="TeamName">Название бригады; заполняется read-запросом списка.</param>
+/// <param name="WorkerNames">ФИО исполнителей; заполняется read-запросом списка.</param>
 public sealed record WorkOrderAssignmentListItem(
     string State,
     int WorkerCount,
     Guid? LeadWorkerId,
     Guid? TeamId,
-    DateTimeOffset AssignedAt);
+    DateTimeOffset AssignedAt,
+    string? TeamName = null,
+    IReadOnlyList<string>? WorkerNames = null);
+
+/// <summary>Счётчики вкладок очереди нарядов Dispatcher.</summary>
+/// <param name="Active">Наряды организации, кроме закрытых.</param>
+/// <param name="Acceptance">Наряды в состоянии Assigned, ожидающие принятия.</param>
+/// <param name="History">Закрытые наряды организации.</param>
+/// <param name="All">Все наряды организации.</param>
+public sealed record WorkOrderSummary(
+    int Active,
+    int Acceptance,
+    int History,
+    int All);

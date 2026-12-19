@@ -1,0 +1,428 @@
+@inject WorkOrderService WorkOrders
+@inject WorkOrderActionsService Actions
+
+@if (_loadingOptions)
+{
+    <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+}
+else if (!string.IsNullOrEmpty(_optionsError))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-2">@_optionsError</MudAlert>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+               OnClick="() => LoadOptionsAsync(prefill: true)">Повторить загрузку</MudButton>
+}
+else if (_options is not null)
+{
+    <MudSelect T="string" Label="Способ назначения" Value="_mode"
+               ValueChanged="OnModeChanged" Dense="true" Class="mb-2">
+        <MudSelectItem T="string" Value="@("Worker")">@StatusLabels.AssignmentKind("Worker")</MudSelectItem>
+        <MudSelectItem T="string" Value="@("TeamMembers")">@StatusLabels.AssignmentKind("TeamMembers")</MudSelectItem>
+        <MudSelectItem T="string" Value="@("WholeCrew")">@StatusLabels.AssignmentKind("WholeCrew")</MudSelectItem>
+    </MudSelect>
+
+    @if (_mode == "Worker")
+    {
+        @if (_options.Workers.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-2">
+                В организации нет активных исполнителей с ролью Worker или Foreman.
+            </MudAlert>
+        }
+        else
+        {
+            <MudSelect T="AssignmentWorkerOptionDto" Label="Исполнитель"
+                       Value="_selectedWorker" ValueChanged="OnWorkerChanged" Dense="true">
+                @foreach (var worker in _options.Workers)
+                {
+                    <MudSelectItem T="AssignmentWorkerOptionDto" Value="@worker">
+                        @WorkerLabel(worker)
+                    </MudSelectItem>
+                }
+            </MudSelect>
+        }
+    }
+    else if (_mode == "TeamMembers")
+    {
+        @if (_options.Teams.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-2">
+                В организации нет активных бригад.
+            </MudAlert>
+        }
+        else
+        {
+            <MudSelect T="AssignmentTeamOptionDto" Label="Бригада"
+                       Value="_selectedTeam" ValueChanged="OnTeamChanged" Dense="true" Class="mb-2">
+                @foreach (var team in _options.Teams)
+                {
+                    <MudSelectItem T="AssignmentTeamOptionDto" Value="@team">@team.Name</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_selectedTeam is { } selectedTeam)
+            {
+                @if (selectedTeam.Members.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mb-2">
+                        В бригаде нет активных участников, доступных для назначения.
+                    </MudAlert>
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">Участники бригады</MudText>
+                    <div class="attachment-list">
+                        @foreach (var member in selectedTeam.Members)
+                        {
+                            <MudCheckBox T="bool" Value="@IsMemberSelected(member.WorkerId)"
+                                         ValueChanged="selected => OnMemberToggled(member.WorkerId, selected)"
+                                         Label="@MemberLabel(member)" Dense="true" />
+                        }
+                    </div>
+
+                    var leadCandidates = selectedTeam.Members
+                        .Where(member => _selectedMemberIds.Contains(member.WorkerId) && member.CanBeLead)
+                        .ToArray();
+                    @if (leadCandidates.Length > 0)
+                    {
+                        <MudSelect T="AssignmentTeamMemberOptionDto" Label="Главный назначенной группы"
+                                   Value="_selectedLead" ValueChanged="OnLeadChanged" Dense="true" Class="mt-2">
+                            @foreach (var lead in leadCandidates)
+                            {
+                                <MudSelectItem T="AssignmentTeamMemberOptionDto" Value="@lead">
+                                    @lead.DisplayName
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else if (_selectedMemberIds.Count > 0)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-2">
+                            Среди отмеченных участников нет того, кто может быть главным.
+                        </MudText>
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        var crewTeams = _options.Teams.Where(TeamHasActiveForeman).ToArray();
+        @if (crewTeams.Length == 0)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-2">
+                Нет активных бригад с активным штатным бригадиром.
+            </MudAlert>
+        }
+        else
+        {
+            <MudSelect T="AssignmentTeamOptionDto" Label="Бригада (вся)"
+                       Value="_selectedWholeCrewTeam" ValueChanged="OnWholeCrewChanged" Dense="true">
+                @foreach (var team in crewTeams)
+                {
+                    <MudSelectItem T="AssignmentTeamOptionDto" Value="@team">
+                        @team.Name — @team.ForemanDisplayName
+                    </MudSelectItem>
+                }
+            </MudSelect>
+            @if (_selectedWholeCrewTeam is { } wholeCrewTeam)
+            {
+                <MudText Typo="Typo.caption" Class="mt-2">
+                    Состав: @string.Join(", ", wholeCrewTeam.Members.Select(member => member.DisplayName))
+                </MudText>
+            }
+        }
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-2">@_error</MudAlert>
+    }
+
+    <div class="row-actions mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   OnClick="SubmitAsync" Disabled="@_submitting">
+            @(_submitting ? "Сохранение…" : Reassign ? "Переназначить" : "Назначить")
+        </MudButton>
+        <MudButton Variant="Variant.Text" OnClick="CancelAsync" Disabled="@_submitting">Отмена</MudButton>
+    </div>
+}
+
+@code {
+    private AssignmentOptionsDto? _options;
+    private string? _optionsError;
+    private bool _loadingOptions = true;
+    private string _mode = "Worker";
+    private AssignmentWorkerOptionDto? _selectedWorker;
+    private AssignmentTeamOptionDto? _selectedTeam;
+    private AssignmentTeamOptionDto? _selectedWholeCrewTeam;
+    private AssignmentTeamMemberOptionDto? _selectedLead;
+    private readonly HashSet<Guid> _selectedMemberIds = [];
+    private bool _submitting;
+    private string? _error;
+
+    /// <summary>Идентификатор наряда, для которого выполняется назначение.</summary>
+    [Parameter, EditorRequired]
+    public Guid WorkOrderId { get; set; }
+
+    /// <summary>Текущее активное назначение для предзаполнения при переназначении.</summary>
+    [Parameter]
+    public WorkOrderAssignmentDto? CurrentAssignment { get; set; }
+
+    /// <summary>Признак переназначения (иначе первичное назначение).</summary>
+    [Parameter]
+    public bool Reassign { get; set; }
+
+    /// <summary>Вызывается после успешного назначения с текстом результата.</summary>
+    [Parameter]
+    public EventCallback<string> OnCompleted { get; set; }
+
+    /// <summary>Вызывается при отмене формы.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>Вызывается при конфликте состояния (409), чтобы родитель перечитал карточку.</summary>
+    [Parameter]
+    public EventCallback<string> OnConflict { get; set; }
+
+    protected override Task OnInitializedAsync()
+        => LoadOptionsAsync(prefill: true);
+
+    private async Task LoadOptionsAsync(bool prefill)
+    {
+        _loadingOptions = true;
+        _optionsError = null;
+
+        try
+        {
+            _options = await WorkOrders.GetAssignmentOptionsAsync();
+
+            if (prefill)
+            {
+                PrefillFromAssignment();
+            }
+        }
+        catch (ApiException exception)
+        {
+            _optionsError = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _optionsError = "Не удалось загрузить список исполнителей: нет соединения с сервером.";
+        }
+        finally
+        {
+            _loadingOptions = false;
+        }
+    }
+
+    private void PrefillFromAssignment()
+    {
+        _selectedWorker = null;
+        _selectedTeam = null;
+        _selectedWholeCrewTeam = null;
+        _selectedLead = null;
+        _selectedMemberIds.Clear();
+        _error = null;
+
+        if (CurrentAssignment is not { } assignment || _options is null)
+        {
+            return;
+        }
+
+        switch (assignment.TargetKind)
+        {
+            case "Worker":
+                _mode = "Worker";
+                var workerId = assignment.Workers.FirstOrDefault()?.WorkerId;
+                _selectedWorker = _options.Workers.FirstOrDefault(worker => worker.Id == workerId);
+                break;
+            case "WholeCrew":
+                _mode = "WholeCrew";
+                _selectedWholeCrewTeam = _options.Teams.FirstOrDefault(team =>
+                    team.Id == assignment.TeamId && TeamHasActiveForeman(team));
+                break;
+            default:
+                _mode = "TeamMembers";
+                _selectedTeam = _options.Teams.FirstOrDefault(team => team.Id == assignment.TeamId);
+                if (_selectedTeam is null)
+                {
+                    break;
+                }
+
+                var memberIds = _selectedTeam.Members
+                    .Select(member => member.WorkerId)
+                    .ToHashSet();
+                foreach (var worker in assignment.Workers.Where(worker => memberIds.Contains(worker.WorkerId)))
+                {
+                    _selectedMemberIds.Add(worker.WorkerId);
+                }
+
+                var leadWorker = assignment.Workers
+                    .FirstOrDefault(worker => worker.Role is "LeadWorker" or "Foreman");
+                _selectedLead = _selectedTeam.Members.FirstOrDefault(member =>
+                    member.WorkerId == leadWorker?.WorkerId && member.CanBeLead);
+                break;
+        }
+    }
+
+    private void OnModeChanged(string? value)
+    {
+        _mode = value ?? "Worker";
+        _error = null;
+    }
+
+    private void OnWorkerChanged(AssignmentWorkerOptionDto? value)
+    {
+        _selectedWorker = value;
+        _error = null;
+    }
+
+    private void OnTeamChanged(AssignmentTeamOptionDto? value)
+    {
+        _selectedTeam = value;
+        _selectedMemberIds.Clear();
+        _selectedLead = null;
+        _error = null;
+    }
+
+    private void OnWholeCrewChanged(AssignmentTeamOptionDto? value)
+    {
+        _selectedWholeCrewTeam = value;
+        _error = null;
+    }
+
+    private void OnLeadChanged(AssignmentTeamMemberOptionDto? value)
+    {
+        _selectedLead = value;
+        _error = null;
+    }
+
+    private bool IsMemberSelected(Guid workerId)
+        => _selectedMemberIds.Contains(workerId);
+
+    private void OnMemberToggled(Guid workerId, bool selected)
+    {
+        if (selected)
+        {
+            _selectedMemberIds.Add(workerId);
+        }
+        else
+        {
+            _selectedMemberIds.Remove(workerId);
+            if (_selectedLead?.WorkerId == workerId)
+            {
+                _selectedLead = null;
+            }
+        }
+
+        _error = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_submitting || _options is null)
+        {
+            return;
+        }
+
+        _error = null;
+
+        if (_mode == "Worker")
+        {
+            if (_selectedWorker is null)
+            {
+                _error = "Выберите исполнителя.";
+                return;
+            }
+
+            await SendAsync(
+                () => Actions.AssignToWorkerAsync(WorkOrderId, _selectedWorker.Id, Reassign));
+            return;
+        }
+
+        if (_mode == "TeamMembers")
+        {
+            if (_selectedTeam is null)
+            {
+                _error = "Выберите бригаду.";
+                return;
+            }
+
+            if (_selectedMemberIds.Count == 0)
+            {
+                _error = "Отметьте хотя бы одного участника бригады.";
+                return;
+            }
+
+            if (_selectedLead is null
+                || !_selectedLead.CanBeLead
+                || !_selectedMemberIds.Contains(_selectedLead.WorkerId))
+            {
+                _error = "Выберите главного из отмеченных участников, который может быть главным.";
+                return;
+            }
+
+            var workerIds = _selectedMemberIds.OrderBy(id => id).ToArray();
+            await SendAsync(
+                () => Actions.AssignToTeamMembersAsync(
+                    WorkOrderId,
+                    _selectedTeam.Id,
+                    workerIds,
+                    _selectedLead.WorkerId,
+                    Reassign));
+            return;
+        }
+
+        if (_selectedWholeCrewTeam is null || !TeamHasActiveForeman(_selectedWholeCrewTeam))
+        {
+            _error = "Выберите активную бригаду с активным штатным бригадиром.";
+            return;
+        }
+
+        await SendAsync(
+            () => Actions.AssignToWholeCrewAsync(WorkOrderId, _selectedWholeCrewTeam.Id, Reassign));
+    }
+
+    private async Task SendAsync(Func<Task<WorkOrderAssignmentResultDto>> action)
+    {
+        _submitting = true;
+
+        try
+        {
+            await action();
+            await OnCompleted.InvokeAsync(Reassign
+                ? "Исполнители переназначены."
+                : "Исполнители назначены.");
+        }
+        catch (ApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            _error = exception.Message;
+            await OnConflict.InvokeAsync(exception.Message);
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось сохранить назначение: нет соединения с сервером.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private Task CancelAsync()
+        => OnCancel.InvokeAsync();
+
+    private static bool TeamHasActiveForeman(AssignmentTeamOptionDto team)
+        => team.ForemanWorkerId is { } foremanId
+            && team.Members.Any(member => member.WorkerId == foremanId);
+
+    private static string WorkerLabel(AssignmentWorkerOptionDto worker)
+        => $"{worker.DisplayName} ({StatusLabels.WorkerRole(worker.Role)})";
+
+    private static string MemberLabel(AssignmentTeamMemberOptionDto member)
+        => $"{member.DisplayName} ({StatusLabels.WorkerRole(member.Role)})";
+}
