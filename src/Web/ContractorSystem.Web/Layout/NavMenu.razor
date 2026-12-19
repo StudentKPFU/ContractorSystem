@@ -3,6 +3,11 @@
         <Authorized>
             <MudText Typo="Typo.overline" Class="px-4 pt-2">@RoleTitle(authState.User)</MudText>
             <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Главная</MudNavLink>
+            @if (authState.User.IsInRole(AppRoles.Resident))
+            {
+                <MudNavLink Href="/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">Мои обращения</MudNavLink>
+                <MudNavLink Href="/reports/new" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Add">Новое обращение</MudNavLink>
+            }
             @foreach (var item in PlannedSections(authState.User))
             {
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-1">@item</MudText>
@@ -40,11 +45,6 @@
     private static IReadOnlyList<string> PlannedSections(ClaimsPrincipal user)
     {
         var sections = new List<string>();
-
-        if (user.IsInRole(AppRoles.Resident))
-        {
-            sections.AddRange(["Новое обращение", "Мои обращения"]);
-        }
 
         if (user.IsInRole(AppRoles.Dispatcher))
         {

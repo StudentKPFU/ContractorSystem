@@ -1,0 +1,124 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div id="@_elementId" class="map-picker"></div>
+<div class="map-actions">
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+               StartIcon="@Icons.Material.Filled.MyLocation" OnClick="LocateAsync">Моё местоположение</MudButton>
+    @if (!string.IsNullOrEmpty(_locationError))
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error">@_locationError</MudText>
+    }
+</div>
+
+@code {
+    private const double DefaultLatitude = 58.0105;
+    private const double DefaultLongitude = 56.2502;
+
+    private readonly string _elementId = $"map-{Guid.NewGuid():N}";
+    private DotNetObjectReference<MapPicker>? _dotNetRef;
+    private bool _initialized;
+    private string? _locationError;
+
+    /// <summary>Выбранная широта; <c>null</c>, пока координаты не указаны.</summary>
+    [Parameter]
+    public double? Latitude { get; set; }
+
+    /// <summary>Выбранная долгота; <c>null</c>, пока координаты не указаны.</summary>
+    [Parameter]
+    public double? Longitude { get; set; }
+
+    /// <summary>Изменение широты.</summary>
+    [Parameter]
+    public EventCallback<double?> LatitudeChanged { get; set; }
+
+    /// <summary>Изменение долготы.</summary>
+    [Parameter]
+    public EventCallback<double?> LongitudeChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _dotNetRef = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync(
+            "contractorMap.init",
+            _elementId,
+            _dotNetRef,
+            Latitude ?? DefaultLatitude,
+            Longitude ?? DefaultLongitude);
+        _initialized = true;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        if (Latitude is { } latitude && Longitude is { } longitude)
+        {
+            await JS.InvokeVoidAsync("contractorMap.setMarker", _elementId, latitude, longitude);
+        }
+        else if (Latitude is null && Longitude is null)
+        {
+            await JS.InvokeVoidAsync("contractorMap.clearMarker", _elementId);
+        }
+    }
+
+    /// <summary>Вызывается из JS при клике по карте или перетаскивании маркера.</summary>
+    /// <param name="latitude">Широта.</param>
+    /// <param name="longitude">Долгота.</param>
+    [JSInvokable]
+    public async Task OnMapClicked(double latitude, double longitude)
+    {
+        await ApplyCoordinatesAsync(latitude, longitude);
+    }
+
+    /// <summary>Вызывается из JS после успешного определения местоположения браузером.</summary>
+    /// <param name="latitude">Широта.</param>
+    /// <param name="longitude">Долгота.</param>
+    [JSInvokable]
+    public async Task OnLocationFound(double latitude, double longitude)
+    {
+        _locationError = null;
+        await ApplyCoordinatesAsync(latitude, longitude);
+    }
+
+    /// <summary>Вызывается из JS при ошибке геолокации.</summary>
+    /// <param name="message">Описание ошибки.</param>
+    [JSInvokable]
+    public async Task OnLocationError(string message)
+    {
+        _locationError = message;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (_initialized)
+        {
+            await JS.InvokeVoidAsync("contractorMap.dispose", _elementId);
+        }
+
+        _dotNetRef?.Dispose();
+    }
+
+    private async Task LocateAsync()
+    {
+        _locationError = null;
+        await JS.InvokeVoidAsync("contractorMap.tryLocate", _elementId);
+    }
+
+    private async Task ApplyCoordinatesAsync(double latitude, double longitude)
+    {
+        await LatitudeChanged.InvokeAsync(Math.Round(latitude, 6));
+        await LongitudeChanged.InvokeAsync(Math.Round(longitude, 6));
+        await InvokeAsync(StateHasChanged);
+    }
+}

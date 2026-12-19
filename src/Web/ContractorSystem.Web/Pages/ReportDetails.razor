@@ -1,0 +1,207 @@
+@page "/reports/{ReportId:guid}"
+@attribute [Authorize(Roles = AppRoles.Resident)]
+@inject ApiClient Api
+@inject CatalogService Catalog
+@inject FileUploadService Uploads
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Обращение</MudText>
+    <div class="row-actions">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/reports">К списку</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/reports/new">Новое обращение</MudButton>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+else if (_report is not null)
+{
+    <MudPaper Class="pa-4" Elevation="1">
+        <div class="detail-header">
+            <MudText Typo="Typo.h6">@CategoryName(_report.CategoryCode)</MudText>
+            <MudChip T="string" Size="Size.Small" Color="@StatusLabels.IncidentColor(_report.Incident.Status)">
+                @StatusLabels.Incident(_report.Incident.Status)
+            </MudChip>
+        </div>
+        <MudDivider Class="my-3" />
+
+        <MudText Typo="Typo.subtitle2">Описание</MudText>
+        <MudText Typo="Typo.body1">@_report.Description</MudText>
+
+        <div class="detail-grid">
+            <div>
+                <MudText Typo="Typo.subtitle2">Адрес</MudText>
+                <MudText Typo="Typo.body2">@(_report.AddressText ?? "—")</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Вид объекта</MudText>
+                <MudText Typo="Typo.body2">@AssetKindName(_report.AssetKindCode)</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Координаты</MudText>
+                <MudText Typo="Typo.body2">
+                    @_report.Latitude.ToString("0.######", CultureInfo.InvariantCulture),
+                    @_report.Longitude.ToString("0.######", CultureInfo.InvariantCulture)
+                </MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Создано</MudText>
+                <MudText Typo="Typo.body2">@_report.CreatedAt.ToString("dd.MM.yyyy HH:mm")</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Статус обращения</MudText>
+                <MudText Typo="Typo.body2">@StatusLabels.Report(_report.Status)</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Инцидент</MudText>
+                <MudText Typo="Typo.body2">@StatusLabels.Incident(_report.Incident.Status)</MudText>
+            </div>
+            @if (_report.Incident.ClosedAt is { } closedAt)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Закрыт</MudText>
+                    <MudText Typo="Typo.body2">@closedAt.ToString("dd.MM.yyyy HH:mm")</MudText>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(_report.Incident.CloseReason))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Причина закрытия</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.IncidentCloseReason(_report.Incident.CloseReason)</MudText>
+                </div>
+            }
+        </div>
+
+        @if (_report.AttachmentIds.Count > 0)
+        {
+            <MudDivider Class="my-3" />
+            <MudText Typo="Typo.subtitle2">Вложения</MudText>
+            @if (!string.IsNullOrEmpty(_attachmentsError))
+            {
+                <MudText Typo="Typo.caption" Color="Color.Error">@_attachmentsError</MudText>
+            }
+            <div class="attachment-links">
+                @foreach (var (attachmentId, index) in _report.AttachmentIds.Select((id, position) => (id, position)))
+                {
+                    if (_attachmentUrls.TryGetValue(attachmentId, out var url))
+                    {
+                        <a href="@url" target="_blank" rel="noopener">Открыть вложение @(index + 1)</a>
+                    }
+                    else
+                    {
+                        <span>Вложение @(index + 1) — ссылка недоступна</span>
+                    }
+                }
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    private ReportCard? _report;
+    private string? _error;
+    private string? _attachmentsError;
+    private bool _loading = true;
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> _assetKindNames = new Dictionary<string, string>();
+    private readonly Dictionary<Guid, string> _attachmentUrls = [];
+
+    /// <summary>Идентификатор обращения из маршрута.</summary>
+    [Parameter]
+    public Guid ReportId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = null;
+        _attachmentsError = null;
+        _report = null;
+        _attachmentUrls.Clear();
+
+        await LoadNamesAsync();
+
+        try
+        {
+            _report = await Api.GetAsync<ReportCard>($"/api/incident/api/v1/reports/{ReportId}");
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить обращение: нет соединения с сервером.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        if (_report is not null)
+        {
+            await LoadAttachmentUrlsAsync(_report.AttachmentIds);
+        }
+    }
+
+    private async Task LoadNamesAsync()
+    {
+        try
+        {
+            var categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = categories.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Название категории не критично: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Название категории не критично: покажем код.
+        }
+
+        try
+        {
+            var assetKinds = await Catalog.GetAssetKindsAsync();
+            _assetKindNames = assetKinds.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Название вида объекта не критично: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Название вида объекта не критично: покажем код.
+        }
+    }
+
+    private async Task LoadAttachmentUrlsAsync(IReadOnlyList<Guid> ids)
+    {
+        foreach (var attachmentId in ids)
+        {
+            try
+            {
+                _attachmentUrls[attachmentId] = await Uploads.GetAttachmentUrlAsync(attachmentId);
+            }
+            catch (ApiException exception)
+            {
+                _attachmentsError = exception.Message;
+            }
+            catch (HttpRequestException)
+            {
+                _attachmentsError = "Не удалось получить ссылки на вложения.";
+            }
+        }
+    }
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private string AssetKindName(string? code)
+        => code is null ? "—" : _assetKindNames.TryGetValue(code, out var name) ? name : code;
+}

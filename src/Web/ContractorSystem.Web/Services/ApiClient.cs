@@ -20,29 +20,64 @@ public sealed class ApiClient(HttpClient http)
     /// <exception cref="ApiException">Сервис вернул ошибку.</exception>
     public async Task<T> GetAsync<T>(string url, CancellationToken cancellationToken = default)
     {
-        using var response = await http.GetAsync(url, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-        return await ReadAsync<T>(response, cancellationToken);
+        return await SendAsync<T>(request, cancellationToken);
     }
 
     /// <summary>
-    /// Выполняет POST-запрос с JSON-телом.
+    /// Выполняет POST-запрос без тела.
+    /// </summary>
+    /// <typeparam name="TResponse">Тип ожидаемого ответа.</typeparam>
+    /// <param name="url">Относительный адрес API.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Разобранный ответ.</returns>
+    /// <exception cref="ApiException">Сервис вернул ошибку.</exception>
+    public async Task<TResponse> PostAsync<TResponse>(string url, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+
+        return await SendAsync<TResponse>(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Выполняет POST-запрос с JSON-телом и дополнительными заголовками.
     /// </summary>
     /// <typeparam name="TRequest">Тип тела запроса.</typeparam>
     /// <typeparam name="TResponse">Тип ожидаемого ответа.</typeparam>
     /// <param name="url">Относительный адрес API.</param>
-    /// <param name="request">Тело запроса.</param>
+    /// <param name="requestBody">Тело запроса.</param>
+    /// <param name="headers">Дополнительные заголовки (например, <c>Idempotency-Key</c>).</param>
     /// <param name="cancellationToken">Отмена операции.</param>
     /// <returns>Разобранный ответ.</returns>
     /// <exception cref="ApiException">Сервис вернул ошибку.</exception>
     public async Task<TResponse> PostAsync<TRequest, TResponse>(
         string url,
-        TRequest request,
+        TRequest requestBody,
+        IReadOnlyDictionary<string, string>? headers = null,
         CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync(url, request, JsonOptions, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = JsonContent.Create(requestBody, options: JsonOptions),
+        };
 
-        return await ReadAsync<TResponse>(response, cancellationToken);
+        if (headers is not null)
+        {
+            foreach (var (name, value) in headers)
+            {
+                request.Headers.TryAddWithoutValidation(name, value);
+            }
+        }
+
+        return await SendAsync<TResponse>(request, cancellationToken);
+    }
+
+    private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var response = await http.SendAsync(request, cancellationToken);
+
+        return await ReadAsync<T>(response, cancellationToken);
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

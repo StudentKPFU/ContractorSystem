@@ -1,0 +1,155 @@
+@page "/reports"
+@attribute [Authorize(Roles = AppRoles.Resident)]
+@inject ApiClient Api
+@inject CatalogService Catalog
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Мои обращения</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/reports/new"
+               StartIcon="@Icons.Material.Filled.Add">Новое обращение</MudButton>
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+<div class="filter-row">
+    <MudSelect T="string" Label="Статус инцидента" Value="_incidentStatusFilter"
+               ValueChanged="OnFilterChangedAsync" Dense="true">
+        <MudSelectItem T="string" Value="@string.Empty">Все статусы</MudSelectItem>
+        @foreach (var status in IncidentStatuses)
+        {
+            <MudSelectItem T="string" Value="@status">@StatusLabels.Incident(status)</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+<MudDataGrid @ref="_grid" T="ReportListItem" ServerData="LoadServerData" Dense="true" Hover="true"
+             SortMode="SortMode.None">
+    <Columns>
+        <TemplateColumn Title="Создано" Sortable="false">
+            <CellTemplate>@context.Item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Категория" Sortable="false">
+            <CellTemplate>@CategoryName(context.Item.CategoryCode)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Адрес" Sortable="false">
+            <CellTemplate>@(context.Item.AddressText ?? "—")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Обращение" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="Color.Default">@StatusLabels.Report(context.Item.Status)</MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Инцидент" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@StatusLabels.IncidentColor(context.Item.IncidentStatus)">
+                    @StatusLabels.Incident(context.Item.IncidentStatus)
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" Sortable="false">
+            <CellTemplate>
+                <MudButton Variant="Variant.Text" Color="Color.Primary"
+                           Href="@($"/reports/{context.Item.ReportId}")">Открыть</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText Class="pa-4">Обращений пока нет. <MudLink Href="/reports/new">Создать первое обращение</MudLink>.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="ReportListItem" PageSizeOptions="@(new[] { 10, 20, 50 })"
+                          RowsPerPageString="Строк на странице:"
+                          InfoFormat="{first_item}–{last_item} из {all_items}"
+                          AllItemsText="{all_items} всего" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private static readonly string[] IncidentStatuses =
+    [
+        "Registered",
+        "Assigned",
+        "InProgress",
+        "Resolved",
+        "AwaitingResident",
+        "Closed",
+        "Cancelled",
+    ];
+
+    private MudDataGrid<ReportListItem>? _grid;
+    private string _incidentStatusFilter = string.Empty;
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = categories.ToDictionary(category => category.Code, category => category.Name);
+        }
+        catch (ApiException)
+        {
+            // Названия категорий не критичны для списка: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Названия категорий не критичны для списка: покажем код.
+        }
+    }
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private async Task OnFilterChangedAsync(string? value)
+    {
+        _incidentStatusFilter = value ?? string.Empty;
+
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+    }
+
+    private async Task<GridData<ReportListItem>> LoadServerData(
+        GridState<ReportListItem> state,
+        CancellationToken cancellationToken)
+    {
+        _error = null;
+
+        try
+        {
+            var page = state.Page + 1;
+            var pageSize = state.PageSize > 0 ? state.PageSize : 20;
+            var query = $"?page={page}&pageSize={pageSize}";
+
+            if (!string.IsNullOrEmpty(_incidentStatusFilter))
+            {
+                query += $"&incidentStatus={Uri.EscapeDataString(_incidentStatusFilter)}";
+            }
+
+            var result = await Api.GetAsync<PagedReports>("/api/incident/api/v1/reports" + query, cancellationToken);
+
+            return new GridData<ReportListItem>
+            {
+                Items = result.Items,
+                TotalItems = result.TotalCount,
+            };
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить обращения: нет соединения с сервером.";
+        }
+
+        await InvokeAsync(StateHasChanged);
+
+        return new GridData<ReportListItem> { Items = [], TotalItems = 0 };
+    }
+}
