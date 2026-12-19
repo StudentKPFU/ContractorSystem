@@ -7,30 +7,37 @@ using Contracts.Messaging.Outbox;
 using DispatchService.Application.Routing;
 using DispatchService.Application.Sla;
 using DispatchService.Application.Persistence;
+using DispatchService.Application.WorkOrders;
 using DispatchService.Domain.WorkOrders;
 using Microsoft.Extensions.Logging;
 
 namespace DispatchService.Application.Incidents;
 
 /// <summary>
-/// Обрабатывает <c>IncidentCreated</c>: создаёт наряд, связывает его с инцидентом и публикует
-/// <c>WorkOrderAssigned</c> в той же транзакции.
+/// Обрабатывает <c>IncidentCreated</c>: привязывает дубликат к активному наряду либо создаёт
+/// новый наряд и публикует <c>WorkOrderAssigned</c> в той же транзакции.
 /// </summary>
 /// <remarks>
 /// Транзакцией и коммитом владеет фоновый потребитель: обработчик только меняет состояние
-/// через <see cref="IDispatchDbContext"/> и не вызывает <c>SaveChanges</c>. Дедупликацию
-/// выполняет Inbox потребителя, поэтому повторная доставка не создаёт второй наряд.
-/// STUB-16: определение дубликатов инцидентов не реализовано (N-13) — каждое событие создаёт наряд.
+/// через <see cref="IDispatchDbContext"/> и не вызывает <c>SaveChanges</c>. Inbox защищает от
+/// повтора того же события, а <see cref="IWorkOrderDuplicateResolver"/> — от нового наряда
+/// для уже известного происшествия. Поиск и привязка выполняются под блокировкой категории,
+/// общей с закрытием наряда.
 /// </remarks>
 /// <param name="dbContext">Доступ к данным Dispatch.</param>
 /// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
-/// <param name="options">Настройки с организацией-заглушкой и версией проекции.</param>
+/// <param name="routing">Подбор ответственной организации и версии проекции.</param>
+/// <param name="slaRules">Подбор норматива SLA для нового наряда.</param>
+/// <param name="duplicateResolver">Определение дубликата среди существующих нарядов.</param>
+/// <param name="categoryLock">Блокировка категории на время решения и привязки.</param>
 /// <param name="logger">Логгер.</param>
 public sealed class IncidentCreatedHandler(
     IDispatchDbContext dbContext,
     IOutboxWriter outbox,
     IIncidentRoutingService routing,
     ISlaRuleResolver slaRules,
+    IWorkOrderDuplicateResolver duplicateResolver,
+    IWorkOrderCategoryLock categoryLock,
     ILogger<IncidentCreatedHandler> logger) : IEventHandler<IncidentCreatedV1>
 {
     /// <inheritdoc />
@@ -39,7 +46,43 @@ public sealed class IncidentCreatedHandler(
         ArgumentNullException.ThrowIfNull(envelope);
 
         var incident = envelope.Payload;
+
+        await categoryLock.AcquireAsync(incident.CategoryCode, cancellationToken);
+
+        var duplicate = await duplicateResolver.ResolveAsync(
+            new IncidentSnapshot(
+                incident.IncidentId,
+                incident.CategoryCode,
+                incident.AssetId,
+                incident.Latitude,
+                incident.Longitude,
+                incident.RegisteredAt),
+            cancellationToken);
+
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
+
+        if (duplicate is not null)
+        {
+            var duplicateLink = WorkOrderIncident.LinkDuplicate(
+                workOrderId: duplicate.WorkOrderId,
+                incidentId: incident.IncidentId,
+                incidentCategory: incident.CategoryCode,
+                incidentLatitude: incident.Latitude,
+                incidentLongitude: incident.Longitude,
+                incidentAssetId: incident.AssetId,
+                incidentRegisteredAt: incident.RegisteredAt,
+                reason: duplicate.Reason,
+                now: now);
+
+            dbContext.WorkOrderIncidents.Add(duplicateLink);
+
+            logger.LogInformation(
+                "Инцидент {IncidentId} привязан как дубликат к наряду {WorkOrderId}: {Reason}.",
+                incident.IncidentId,
+                duplicate.WorkOrderId,
+                duplicate.Reason);
+            return;
+        }
 
         var decision = await routing.RouteAsync(
             incident.CategoryCode,

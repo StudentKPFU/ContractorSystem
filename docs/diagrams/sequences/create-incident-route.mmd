@@ -74,18 +74,24 @@ sequenceDiagram
         alt eventId уже обработан
             DDB-->>D: Дубликат, повторно бизнес-операцию не выполнять
         else новое событие
-            D->>DDB: Найти Coverage Area по координатам<br/>и получить ContractorId и projectionVersion
-            DDB-->>D: Подходящая УК, версия проекции и время её обновления
-            D->>D: Выбрать УК по зоне, категории и правилам приоритета
-            Note over D,DDB: При устаревшей проекции назначать по последней сохранённой версии<br/>и зафиксировать её версию в Work Order
-            D->>DDB: Одна транзакция: создать WorkOrder и SLA deadlines<br/>с ContractorId и projectionVersion<br/>отметить eventId в Inbox и записать Outbox WorkOrderAssigned
-            D->>K: WorkOrderAssigned(eventId, workOrderId, incidentId,<br/>contractorId, projectionVersion, SLA, correlationId)
-            K-->>N: Событие назначения для уведомлений
-            N->>CP: SignalR/push: новый наряд в tenant кабинете УК
-            N->>P: SignalR/push: статус «Назначено подрядчику»
-            CP-->>CP: Обновить очередь нарядов для tenant УК
-            P-->>R: Житель видит обновлённый статус обращения
-            D->>D: Запустить контроль SLA по сохранённым deadline
+            D->>DDB: Найти активный наряд по ADR-015<br/>под блокировкой категории
+            alt найден подходящий наряд
+                D->>DDB: Добавить WorkOrderIncident(Duplicate)<br/>в той же транзакции
+                Note over D,DDB: Новый наряд, SLA и WorkOrderAssigned не создаются
+            else подходящего наряда нет
+                D->>DDB: Найти Coverage Area по координатам<br/>и получить ContractorId и projectionVersion
+                DDB-->>D: Подходящая УК, версия проекции и время её обновления
+                D->>D: Выбрать УК по зоне, категории и правилам приоритета
+                Note over D,DDB: При устаревшей проекции назначать по последней сохранённой версии<br/>и зафиксировать её версию в Work Order
+                D->>DDB: Одна транзакция: создать WorkOrder и SLA deadlines<br/>с ContractorId и projectionVersion<br/>отметить eventId в Inbox и записать Outbox WorkOrderAssigned
+                D->>K: WorkOrderAssigned(eventId, workOrderId, incidentId,<br/>contractorId, projectionVersion, SLA, correlationId)
+                K-->>N: Событие назначения для уведомлений
+                N->>CP: SignalR/push: новый наряд в tenant кабинете УК
+                N->>P: SignalR/push: статус «Назначено подрядчику»
+                CP-->>CP: Обновить очередь нарядов для tenant УК
+                P-->>R: Житель видит обновлённый статус обращения
+                D->>D: Запустить контроль SLA по сохранённым deadline
+            end
         end
     end
 

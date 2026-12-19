@@ -89,4 +89,50 @@ public sealed class WorkOrderIncident
             LinkedAt = now,
         };
     }
+
+    /// <summary>
+    /// Привязывает к существующему наряду инцидент, признанный дубликатом.
+    /// </summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="incidentId">Идентификатор дублирующего инцидента.</param>
+    /// <param name="incidentCategory">Категория инцидента.</param>
+    /// <param name="incidentLatitude">Широта инцидента.</param>
+    /// <param name="incidentLongitude">Долгота инцидента.</param>
+    /// <param name="incidentAssetId">Объект инцидента, необязателен.</param>
+    /// <param name="incidentRegisteredAt">Момент регистрации инцидента.</param>
+    /// <param name="reason">Причина совпадения по правилам дубликатов.</param>
+    /// <param name="now">Момент создания связи.</param>
+    /// <returns>Связь типа <see cref="WorkOrderIncidentLinkType.Duplicate"/>.</returns>
+    /// <exception cref="ArgumentException">Нарушен инвариант связи.</exception>
+    public static WorkOrderIncident LinkDuplicate(
+        Guid workOrderId,
+        Guid incidentId,
+        string incidentCategory,
+        double incidentLatitude,
+        double incidentLongitude,
+        Guid? incidentAssetId,
+        DateTimeOffset incidentRegisteredAt,
+        string reason,
+        DateTimeOffset now)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(workOrderId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(incidentId, Guid.Empty);
+        ArgumentException.ThrowIfNullOrWhiteSpace(incidentCategory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
+        return new WorkOrderIncident
+        {
+            WorkOrderId = workOrderId,
+            IncidentId = incidentId,
+            IncidentCategory = incidentCategory,
+            IncidentLatitude = incidentLatitude,
+            IncidentLongitude = incidentLongitude,
+            IncidentAssetId = incidentAssetId,
+            IncidentRegisteredAt = incidentRegisteredAt,
+            LinkType = WorkOrderIncidentLinkType.Duplicate,
+            LinkedBy = WorkOrderIncidentLinkedBy.System,
+            LinkReason = reason.Trim(),
+            LinkedAt = now,
+        };
+    }
 }
