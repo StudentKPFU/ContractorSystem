@@ -1,0 +1,232 @@
+@page "/reports/new"
+@attribute [Authorize(Roles = AppRoles.Resident)]
+@inject ApiClient Api
+@inject CatalogService Catalog
+@inject NavigationManager Navigation
+
+<MudText Typo="Typo.h5" Class="mb-4">Новое обращение</MudText>
+
+@if (_catalogError is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">
+        @_catalogError
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="LoadCatalogsAsync">Повторить</MudButton>
+    </MudAlert>
+}
+
+@if (!string.IsNullOrEmpty(_submitError))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_submitError</MudAlert>
+}
+
+<MudPaper Class="pa-4" Elevation="1">
+    @if (_loadingCatalogs)
+    {
+        <MudProgressCircular Indeterminate="true" />
+    }
+    else
+    {
+        <MudSelect T="string" Label="Категория" @bind-Value="_categoryCode" Dense="true"
+                   Disabled="@(_submitting || _uploading)"
+                   Error="@(!string.IsNullOrEmpty(_categoryError))" ErrorText="@_categoryError">
+            @foreach (var category in _categories)
+            {
+                <MudSelectItem T="string" Value="@category.Code">@category.Name</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="string" Label="Вид объекта (необязательно)" @bind-Value="_assetKindCode" Clearable="true" Dense="true"
+                   Class="mt-4" Disabled="@(_submitting || _uploading)">
+            @foreach (var assetKind in _assetKinds)
+            {
+                <MudSelectItem T="string" Value="@assetKind.Code">@assetKind.Name</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudTextField T="string" Label="Описание проблемы" @bind-Value="_description" Lines="4" Class="mt-4"
+                      Disabled="@(_submitting || _uploading)"
+                      Error="@(!string.IsNullOrEmpty(_descriptionError))" ErrorText="@_descriptionError"
+                      HelperText="От 10 до 4000 символов" />
+
+        <MudTextField T="string" Label="Адрес (необязательно)" @bind-Value="_addressText" Class="mt-4"
+                      Disabled="@(_submitting || _uploading)"
+                      Error="@(!string.IsNullOrEmpty(_addressError))" ErrorText="@_addressError" />
+
+        <MudText Typo="Typo.subtitle2" Class="mt-4">Местоположение</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Кликните по карте, перетащите маркер или введите координаты вручную.
+        </MudText>
+
+        <MapPicker @bind-Latitude="_latitude" @bind-Longitude="_longitude" />
+
+        <div class="coords-row">
+            <MudNumericField T="double?" Label="Широта" @bind-Value="_latitude" Min="-90" Max="90" Step="0.000001"
+                             Disabled="@(_submitting || _uploading)" />
+            <MudNumericField T="double?" Label="Долгота" @bind-Value="_longitude" Min="-180" Max="180" Step="0.000001"
+                             Disabled="@(_submitting || _uploading)" />
+        </div>
+        @if (!string.IsNullOrEmpty(_coordsError))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_coordsError</MudText>
+        }
+
+        <div class="mt-4">
+            <AttachmentUploader @bind-Value="_attachmentIds" Kind="ReportPhoto" UploadingChanged="OnUploadingChanged" />
+        </div>
+
+        <div class="row-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitAsync"
+                       Disabled="@(_submitting || _uploading || _loadingCatalogs)">
+                @(_submitting ? "Отправка…" : "Отправить обращение")
+            </MudButton>
+            <MudButton Variant="Variant.Text" Href="/">Отмена</MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private readonly Guid _idempotencyKey = Guid.CreateVersion7();
+
+    private IReadOnlyList<CategoryItem> _categories = [];
+    private IReadOnlyList<AssetKindItem> _assetKinds = [];
+    private IReadOnlyList<Guid> _attachmentIds = [];
+
+    private string? _categoryCode;
+    private string? _assetKindCode;
+    private string _description = string.Empty;
+    private string? _addressText;
+    private double? _latitude;
+    private double? _longitude;
+
+    private bool _loadingCatalogs;
+    private bool _uploading;
+    private bool _submitting;
+
+    private string? _catalogError;
+    private string? _submitError;
+    private string? _categoryError;
+    private string? _descriptionError;
+    private string? _addressError;
+    private string? _coordsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCatalogsAsync();
+    }
+
+    private async Task LoadCatalogsAsync()
+    {
+        _loadingCatalogs = true;
+        _catalogError = null;
+
+        try
+        {
+            _categories = await Catalog.GetCategoriesAsync();
+            _assetKinds = await Catalog.GetAssetKindsAsync();
+        }
+        catch (ApiException exception)
+        {
+            _catalogError = $"Не удалось загрузить справочники: {exception.Message}";
+        }
+        catch (HttpRequestException)
+        {
+            _catalogError = "Не удалось загрузить справочники: нет соединения с сервером.";
+        }
+        finally
+        {
+            _loadingCatalogs = false;
+        }
+    }
+
+    private async Task OnUploadingChanged(bool uploading)
+    {
+        _uploading = uploading;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private bool Validate()
+    {
+        _categoryError = string.IsNullOrWhiteSpace(_categoryCode) ? "Выберите категорию." : null;
+
+        var description = _description?.Trim() ?? string.Empty;
+        _descriptionError = description.Length switch
+        {
+            < 10 => "Описание должно быть не короче 10 символов.",
+            > 4000 => "Описание не должно быть длиннее 4000 символов.",
+            _ => null,
+        };
+
+        _addressError = _addressText is { Length: > 500 } ? "Адрес не должен быть длиннее 500 символов." : null;
+
+        if (_latitude is null || _longitude is null)
+        {
+            _coordsError = "Укажите координаты: кликните по карте или введите широту и долготу.";
+        }
+        else if (_latitude.Value is < -90 or > 90 || _longitude.Value is < -180 or > 180)
+        {
+            _coordsError = "Координаты вне допустимого диапазона.";
+        }
+        else
+        {
+            _coordsError = null;
+        }
+
+        return _categoryError is null
+            && _descriptionError is null
+            && _addressError is null
+            && _coordsError is null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_submitting || _uploading)
+        {
+            return;
+        }
+
+        _submitError = null;
+
+        if (!Validate())
+        {
+            return;
+        }
+
+        _submitting = true;
+
+        try
+        {
+            var request = new CreateReportRequest(
+                CategoryCode: _categoryCode!,
+                Description: _description.Trim(),
+                AddressText: string.IsNullOrWhiteSpace(_addressText) ? null : _addressText.Trim(),
+                Latitude: _latitude!.Value,
+                Longitude: _longitude!.Value,
+                AssetKindCode: string.IsNullOrWhiteSpace(_assetKindCode) ? null : _assetKindCode,
+                AttachmentIds: _attachmentIds);
+
+            var headers = new Dictionary<string, string>
+            {
+                ["Idempotency-Key"] = _idempotencyKey.ToString(),
+            };
+
+            var response = await Api.PostAsync<CreateReportRequest, CreateReportResponse>(
+                "/api/incident/api/v1/reports",
+                request,
+                headers);
+
+            Navigation.NavigateTo($"/reports/{response.ReportId}");
+        }
+        catch (ApiException exception)
+        {
+            _submitError = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _submitError = "Не удалось отправить обращение: проверьте соединение и попробуйте ещё раз.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

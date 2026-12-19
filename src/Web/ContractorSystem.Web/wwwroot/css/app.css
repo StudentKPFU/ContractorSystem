@@ -23,3 +23,90 @@
     right: 0.75rem;
     cursor: pointer;
 }
+
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.row-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.filter-row {
+    max-width: 320px;
+    margin-bottom: 1rem;
+}
+
+.map-picker {
+    height: 320px;
+    width: 100%;
+    border-radius: 4px;
+    margin-top: 0.5rem;
+    z-index: 0;
+}
+
+.map-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+}
+
+.coords-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.coords-row > * {
+    flex: 1 1 160px;
+}
+
+.upload-input {
+    margin-top: 0.5rem;
+}
+
+.attachment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+}
+
+.attachment-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.attachment-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+}
+
+.detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}

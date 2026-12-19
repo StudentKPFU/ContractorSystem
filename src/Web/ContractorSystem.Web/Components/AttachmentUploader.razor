@@ -1,0 +1,119 @@
+@inject FileUploadService Uploads
+
+<MudPaper Class="pa-3" Outlined="true">
+    <MudText Typo="Typo.subtitle2">@Title</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@Hint</MudText>
+    <InputFile OnChange="OnFilesSelected" multiple accept="@Accept" disabled="@_uploading" class="upload-input" />
+
+    @if (_uploading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-2" Dense="true">@_error</MudAlert>
+    }
+
+    @if (Value.Count > 0)
+    {
+        <div class="attachment-list">
+            @foreach (var (attachmentId, index) in Value.Select((id, position) => (id, position)))
+            {
+                <div class="attachment-row">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">Файл @(index + 1) загружен</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Disabled="@_uploading"
+                                   OnClick="@(() => RemoveAsync(attachmentId))" aria-label="Убрать файл" />
+                </div>
+            }
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private bool _uploading;
+    private string? _error;
+
+    /// <summary>Заголовок блока загрузки.</summary>
+    [Parameter]
+    public string Title { get; set; } = "Фотографии";
+
+    /// <summary>Подсказка под заголовком.</summary>
+    [Parameter]
+    public string Hint { get; set; } = "JPEG или PNG, до 10 МБ. Необязательно.";
+
+    /// <summary>Назначение файлов в File Storage.</summary>
+    [Parameter]
+    public string Kind { get; set; } = "ReportPhoto";
+
+    /// <summary>Атрибут accept для выбора файлов.</summary>
+    [Parameter]
+    public string Accept { get; set; } = "image/jpeg,image/png";
+
+    /// <summary>Идентификаторы подтверждённых вложений.</summary>
+    [Parameter]
+    public IReadOnlyList<Guid> Value { get; set; } = [];
+
+    /// <summary>Изменился список вложений.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<Guid>> ValueChanged { get; set; }
+
+    /// <summary>Признак идущей загрузки (для блокировки отправки формы).</summary>
+    [Parameter]
+    public EventCallback<bool> UploadingChanged { get; set; }
+
+    private async Task OnFilesSelected(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount == 0 || _uploading)
+        {
+            return;
+        }
+
+        _error = null;
+        _uploading = true;
+        await UploadingChanged.InvokeAsync(true);
+        await InvokeAsync(StateHasChanged);
+
+        var ids = Value.ToList();
+
+        try
+        {
+            foreach (var file in args.GetMultipleFiles(maximumFileCount: 10))
+            {
+                try
+                {
+                    var attachmentId = await Uploads.UploadAsync(file, Kind);
+                    ids.Add(attachmentId);
+                    await ValueChanged.InvokeAsync(ids.ToList());
+                }
+                catch (FileUploadException exception)
+                {
+                    _error = $"{file.Name}: {exception.Message}";
+                }
+                catch (ApiException exception)
+                {
+                    _error = $"{file.Name}: {exception.Message}";
+                }
+                catch (HttpRequestException)
+                {
+                    _error = $"{file.Name}: не удалось загрузить файл, проверьте соединение.";
+                }
+
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        finally
+        {
+            _uploading = false;
+            await UploadingChanged.InvokeAsync(false);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RemoveAsync(Guid attachmentId)
+    {
+        var remaining = Value.Where(id => id != attachmentId).ToList();
+        await ValueChanged.InvokeAsync(remaining);
+    }
+}

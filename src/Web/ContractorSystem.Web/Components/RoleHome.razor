@@ -6,7 +6,18 @@
 }
 else if (_user.IsInRole(AppRoles.Resident))
 {
-    <ComingSoon Title="Рабочее место жителя" Items="@ResidentSections" />
+    <MudPaper Class="pa-6" Elevation="1">
+        <MudText Typo="Typo.h5">Рабочее место жителя</MudText>
+        <MudText Typo="Typo.body1" Class="mt-2">
+            Опишите проблему, приложите фото и укажите место на карте — обращение уйдёт ответственной организации.
+        </MudText>
+        <div class="row-actions mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/reports/new"
+                       StartIcon="@Icons.Material.Filled.Add">Новое обращение</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/reports"
+                       StartIcon="@Icons.Material.Filled.List">Мои обращения</MudButton>
+        </div>
+    </MudPaper>
 }
 else if (_user.IsInRole(AppRoles.Dispatcher))
 {
@@ -30,13 +41,6 @@ else
 }
 
 @code {
-    private static readonly IReadOnlyList<string> ResidentSections =
-    [
-        "Новое обращение: категория, описание, карта, фото",
-        "Мои обращения и статусы",
-        "Подтверждение устранения или претензия",
-    ];
-
     private static readonly IReadOnlyList<string> DispatcherSections =
     [
         "Очередь нарядов",

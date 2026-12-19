@@ -12,6 +12,19 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// Статика клиента не версионируется в URL (css/js/vendor/index.html): без запрета
+// эвристического кэширования браузер (Safari) может держать старые стили и скрипты после
+// обновления клиента. no-cache заставляет перепроверять файл по ETag/Last-Modified.
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.Headers.CacheControl = "no-cache";
+    }
+
+    await next();
+});
+
 // Статика клиентского приложения (Blazor WASM) отдаётся без аутентификации: иначе после
 // возврата из Keycloak браузер не сможет загрузить ассеты. Доступ к данным закрыт на /api/**.
 app.UseBlazorFrameworkFiles();
