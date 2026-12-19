@@ -1,0 +1,22 @@
+@inject NavigationManager Navigation
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = AuthState is null ? null : await AuthState;
+
+        if (state?.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/forbidden", replace: true);
+            return;
+        }
+
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var returnUrl = string.IsNullOrEmpty(relative) ? "/" : "/" + relative;
+
+        Navigation.NavigateTo(AuthService.LoginUrl(returnUrl), forceLoad: true);
+    }
+}

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Yarp.ReverseProxy.Transforms.Builder;
 
@@ -28,6 +29,7 @@ public static class GatewayConfigurationExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        builder.Services.AddControllers();
         builder.Services.AddHttpClient();
         builder.Services.AddOptions<KeycloakOptions>()
             .Bind(builder.Configuration.GetSection(KeycloakOptions.SectionName))
@@ -96,15 +98,37 @@ public static class GatewayConfigurationExtensions
                 options.SlidingExpiration = true;
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
 
-                // Cookie-схема не отвечает кодом и не рисует форму: она запускает вход
-                // в Keycloak. Своего /login у шлюза нет — аутентификацию делает Keycloak.
+                // API-запросам клиента нужен честный 401 problem+json, а не редирект на страницу
+                // входа Keycloak: fetch после 302 получит HTML и не сможет его разобрать.
+                // Навигационные запросы по-прежнему уводим в Keycloak.
                 options.Events.OnRedirectToLogin = async context =>
-                    await context.HttpContext.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme);
-
-                options.Events.OnRedirectToAccessDenied = context =>
                 {
+                    if (context.Request.Path.StartsWithSegments("/api"))
+                    {
+                        await WriteProblemAsync(
+                            context.HttpContext,
+                            StatusCodes.Status401Unauthorized,
+                            "Требуется вход",
+                            "Пользователь не аутентифицирован.");
+                        return;
+                    }
+
+                    await context.HttpContext.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme);
+                };
+
+                options.Events.OnRedirectToAccessDenied = async context =>
+                {
+                    if (context.Request.Path.StartsWithSegments("/api"))
+                    {
+                        await WriteProblemAsync(
+                            context.HttpContext,
+                            StatusCodes.Status403Forbidden,
+                            "Доступ запрещён",
+                            "Недостаточно прав для выполнения операции.");
+                        return;
+                    }
+
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    return Task.CompletedTask;
                 };
             })
             .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, options =>
@@ -134,6 +158,10 @@ public static class GatewayConfigurationExtensions
                 options.CallbackPath = "/signin-oidc";
                 options.SignedOutCallbackPath = "/signout-callback-oidc";
                 options.RemoteSignOutPath = "/signout-oidc";
+
+                // После выхода из Keycloak возвращаем браузер на корень клиентского приложения:
+                // оно само проверит сессию и предложит войти снова.
+                options.SignedOutRedirectUri = "/";
 
                 // Локальный стенд работает по http, а браузер выбрасывает cookie корреляции,
                 // если она помечена Secure, и не отправляет её на кросс-сайтовый POST ответа
@@ -177,6 +205,16 @@ public static class GatewayConfigurationExtensions
             .AddReverseProxy()
             .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
             .AddBearerTokenTransform();
+    }
+
+    private static Task WriteProblemAsync(HttpContext httpContext, int statusCode, string title, string detail)
+    {
+        httpContext.Response.StatusCode = statusCode;
+
+        return httpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails { Status = statusCode, Title = title, Detail = detail },
+            options: null,
+            contentType: "application/problem+json");
     }
 }
 
