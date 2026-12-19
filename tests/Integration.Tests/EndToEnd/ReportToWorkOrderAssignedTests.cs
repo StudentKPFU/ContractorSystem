@@ -7,8 +7,10 @@ using Contracts.Messaging.Kafka;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Routing;
 using DispatchService.Application.Sla;
+using DispatchService.Application.WorkOrders;
 using DispatchService.Infrastructure.Routing;
 using DispatchService.Infrastructure.Sla;
+using DispatchService.Infrastructure.Incidents;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -167,6 +169,8 @@ public sealed class ReportToWorkOrderAssignedTests(PostgresFixture postgres, Kaf
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
         services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
         services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        services.AddScoped<IWorkOrderCategoryLock, PostgresWorkOrderCategoryLock>();
+        services.AddScoped<IWorkOrderDuplicateResolver, WorkOrderDuplicateResolver>();
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());
         services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
 

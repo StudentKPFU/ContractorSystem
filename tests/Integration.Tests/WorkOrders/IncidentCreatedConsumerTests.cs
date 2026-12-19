@@ -11,8 +11,10 @@ using Contracts.Messaging.Outbox;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Routing;
 using DispatchService.Application.Sla;
+using DispatchService.Application.WorkOrders;
 using DispatchService.Infrastructure.Routing;
 using DispatchService.Infrastructure.Sla;
+using DispatchService.Infrastructure.Incidents;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Persistence;
@@ -55,6 +57,8 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         await using (var dbContext = CreateContext())
         {
             await dbContext.Database.MigrateAsync();
+            // Наряды из предыдущего теста не должны становиться кандидатами дубликата.
+            await dbContext.Database.ExecuteSqlRawAsync("TRUNCATE TABLE work_order RESTART IDENTITY CASCADE");
             await SeedRoutingAsync(dbContext, StubContractorId);
         }
 
@@ -277,6 +281,8 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         services.AddKafkaConsumer<DispatchDbContext>(configuration);
         services.AddScoped<IIncidentRoutingService, FacilityRoutingService>();
         services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        services.AddScoped<IWorkOrderCategoryLock, PostgresWorkOrderCategoryLock>();
+        services.AddScoped<IWorkOrderDuplicateResolver, WorkOrderDuplicateResolver>();
 
         // Так же, как в Program: прикладной слой получает только DbSet-ы.
         services.AddScoped<IDispatchDbContext>(provider => provider.GetRequiredService<DispatchDbContext>());

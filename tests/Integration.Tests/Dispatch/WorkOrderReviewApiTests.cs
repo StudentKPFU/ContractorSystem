@@ -155,6 +155,30 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
     }
 
     [Fact]
+    public async Task AcceptCompletion_WaitsForDuplicateDecisionLock()
+    {
+        var seed = await SeedCompletionAsync();
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DispatchDbContext>();
+        var categoryLock = scope.ServiceProvider.GetRequiredService<IWorkOrderCategoryLock>();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        await categoryLock.AcquireAsync("WATER");
+
+        var acceptTask = SendAsync(
+            seed.WorkOrderId,
+            $"completions/{seed.CompletionId}/accept",
+            Guid.CreateVersion7(),
+            "Dispatcher");
+
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        Assert.False(acceptTask.IsCompleted);
+
+        await transaction.CommitAsync();
+        var response = await acceptTask.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task RejectCompletion_Repeated_IsIdempotent()
     {
         var seed = await SeedCompletionAsync();

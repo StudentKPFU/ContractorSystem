@@ -16,6 +16,7 @@ using DispatchService.Application.WorkOrders;
 using DispatchService.Application.Persistence;
 using DispatchService.Infrastructure.Catalog;
 using DispatchService.Infrastructure.Assignments;
+using DispatchService.Infrastructure.Incidents;
 using DispatchService.Infrastructure.Persistence;
 using DispatchService.Infrastructure.Projections;
 using DispatchService.Infrastructure.Sla;
@@ -60,6 +61,8 @@ public sealed class Program
         builder.Services.AddOutbox<DispatchDbContext>(builder.Configuration);
         builder.Services.AddScoped<IIncidentRoutingService, DispatchService.Infrastructure.Routing.FacilityRoutingService>();
         builder.Services.AddScoped<ISlaRuleResolver, SlaRuleResolver>();
+        builder.Services.AddScoped<IWorkOrderCategoryLock, PostgresWorkOrderCategoryLock>();
+        builder.Services.AddScoped<IWorkOrderDuplicateResolver, WorkOrderDuplicateResolver>();
         builder.Services.AddOptions<SlaScannerOptions>()
             .Bind(builder.Configuration.GetSection(SlaScannerOptions.SectionName))
             .Validate(options => options.PollInterval > TimeSpan.Zero, "SlaScanner:PollInterval must be positive.")

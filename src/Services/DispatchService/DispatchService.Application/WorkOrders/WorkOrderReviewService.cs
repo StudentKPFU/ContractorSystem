@@ -13,9 +13,11 @@ namespace DispatchService.Application.WorkOrders;
 /// </summary>
 /// <param name="dbContext">Доступ прикладного слоя к данным Dispatch.</param>
 /// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
+/// <param name="categoryLock">Блокировка категории на время закрытия наряда.</param>
 public sealed class WorkOrderReviewService(
     IDispatchDbContext dbContext,
-    IOutboxWriter outbox)
+    IOutboxWriter outbox,
+    IWorkOrderCategoryLock categoryLock)
 {
     /// <summary>Принимает отчёт о выполнении и закрывает наряд.</summary>
     /// <param name="request">Команда принятия.</param>
@@ -59,6 +61,19 @@ public sealed class WorkOrderReviewService(
         AcceptWorkCompletionCommand request,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.BeginTransactionAsync(cancellationToken);
+
+        var categoryCode = await dbContext.WorkOrders
+            .AsNoTracking()
+            .Where(workOrder => workOrder.Id == request.WorkOrderId)
+            .Select(workOrder => workOrder.CategoryCode)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new WorkOrderNotFoundException(request.WorkOrderId);
+
+        // Закрытие и привязка дубликата должны идти по одному порядку. Иначе новый дубликат
+        // может попасть в наряд после того, как список incidentIds уже попал в WorkOrderClosed.
+        await categoryLock.AcquireAsync(categoryCode, cancellationToken);
+
         var workOrder = await LoadAsync(request.WorkOrderId, request.OrganizationId, cancellationToken);
         var completion = FindCompletion(workOrder, request.CompletionId);
         var isLatest = IsLatest(workOrder, completion);
@@ -103,6 +118,7 @@ public sealed class WorkOrderReviewService(
 
         Enqueue(payload, request.ActorId, request.ActorRole, request.CorrelationId, workOrder, now);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return WorkOrderCommandResultMapper.MapCompletion(workOrder, completion);
     }

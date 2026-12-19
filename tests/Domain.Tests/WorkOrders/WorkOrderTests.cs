@@ -273,6 +273,54 @@ public sealed class WorkOrderTests
             now: Now));
     }
 
+    [Fact]
+    public void LinkDuplicate_CreatesDuplicateLinkWithIncidentSnapshotAndReason()
+    {
+        var workOrder = CreateWorkOrder();
+        var incidentId = Guid.CreateVersion7();
+        var assetId = Guid.CreateVersion7();
+
+        var link = WorkOrderIncident.LinkDuplicate(
+            workOrderId: workOrder.Id,
+            incidentId: incidentId,
+            incidentCategory: "WATER",
+            incidentLatitude: 55.75,
+            incidentLongitude: 37.61,
+            incidentAssetId: assetId,
+            incidentRegisteredAt: Now.AddMinutes(-5),
+            reason: "  Совпадение по расстоянию  ",
+            now: Now);
+
+        Assert.Equal(workOrder.Id, link.WorkOrderId);
+        Assert.Equal(incidentId, link.IncidentId);
+        Assert.Equal("WATER", link.IncidentCategory);
+        Assert.Equal(55.75, link.IncidentLatitude);
+        Assert.Equal(37.61, link.IncidentLongitude);
+        Assert.Equal(assetId, link.IncidentAssetId);
+        Assert.Equal(Now.AddMinutes(-5), link.IncidentRegisteredAt);
+        Assert.Equal(WorkOrderIncidentLinkType.Duplicate, link.LinkType);
+        Assert.Equal(WorkOrderIncidentLinkedBy.System, link.LinkedBy);
+        Assert.Equal("Совпадение по расстоянию", link.LinkReason);
+        Assert.Equal(Now, link.LinkedAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void LinkDuplicate_WithoutReason_Throws(string reason)
+    {
+        Assert.Throws<ArgumentException>(() => WorkOrderIncident.LinkDuplicate(
+            workOrderId: Guid.CreateVersion7(),
+            incidentId: Guid.CreateVersion7(),
+            incidentCategory: "WATER",
+            incidentLatitude: 55.75,
+            incidentLongitude: 37.61,
+            incidentAssetId: null,
+            incidentRegisteredAt: Now,
+            reason: reason,
+            now: Now));
+    }
+
     private static WorkOrder CreateWorkOrder(
         Guid? incidentId = null,
         Guid? contractorId = null,
