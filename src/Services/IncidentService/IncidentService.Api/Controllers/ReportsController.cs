@@ -1,6 +1,7 @@
 using Contracts.Events;
 using IncidentService.Api.Contracts;
 using IncidentService.Application.Abstractions;
+using IncidentService.Application.Incidents;
 using IncidentService.Application.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,10 +20,14 @@ namespace IncidentService.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/reports")]
-public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUser currentUser) : ControllerBase
+public sealed class ReportsController(
+    IRegisterReportHandler handler,
+    IIncidentReadQuery readQuery,
+    ICurrentUser currentUser) : ControllerBase
 {
     private const string IdempotencyKeyHeader = "Idempotency-Key";
     private const string ResidentRole = "Resident";
+    private const string CityAdminRole = "CityAdmin";
     private const int MaxAttachments = 20;
 
     /// <summary>
@@ -104,6 +109,69 @@ public sealed class ReportsController(IRegisterReportHandler handler, ICurrentUs
         return result.Created
             ? Created($"/api/v1/reports/{result.ReportId}", body)
             : Ok(body);
+    }
+
+    /// <summary>Список обращений текущего жителя.</summary>
+    /// <param name="request">Фильтры и пагинация.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpGet]
+    [Authorize(Roles = ResidentRole)]
+    public async Task<IActionResult> GetMine(
+        [FromQuery] ReportListRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } residentId)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "В токене нет идентификатора пользователя.");
+        }
+
+        try
+        {
+            var result = await readQuery.GetResidentReportsAsync(
+                residentId,
+                new ReportListFilter(request.IncidentStatus, request.Page, request.PageSize),
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (IncidentQueryValidationException exception)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Некорректная пагинация",
+                exception.Message);
+        }
+    }
+
+    /// <summary>Карточка обращения для жителя-владельца или CityAdmin.</summary>
+    /// <param name="reportId">Идентификатор обращения.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpGet("{reportId:guid}")]
+    [Authorize(Roles = $"{ResidentRole},{CityAdminRole}")]
+    public async Task<IActionResult> GetById(
+        Guid reportId,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "В токене нет идентификатора пользователя.");
+        }
+
+        var isCityAdmin = currentUser.Roles.Contains(CityAdminRole, StringComparer.Ordinal);
+        var report = await readQuery.GetReportAsync(
+            reportId,
+            isCityAdmin ? null : userId,
+            isCityAdmin,
+            cancellationToken);
+
+        return report is null
+            ? ProblemResult(StatusCodes.Status404NotFound, "Обращение не найдено", "Обращение не найдено.")
+            : Ok(report);
     }
 
     private bool TryReadIdempotencyKey(out Guid idempotencyKey, out string error)

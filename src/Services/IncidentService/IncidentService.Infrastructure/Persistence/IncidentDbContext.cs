@@ -29,6 +29,12 @@ public sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> option
     /// <summary>Инциденты.</summary>
     public DbSet<Incident> Incidents => Set<Incident>();
 
+    /// <summary>Окна подтверждения жителем.</summary>
+    public DbSet<IncidentComplaintWindow> ComplaintWindows => Set<IncidentComplaintWindow>();
+
+    /// <summary>Решения жителей по результатам работ.</summary>
+    public DbSet<ResidentDecision> ResidentDecisions => Set<ResidentDecision>();
+
     /// <summary>Локальная проекция категорий NSI.</summary>
     public DbSet<CategoryProjection> CategoryProjections => Set<CategoryProjection>();
 
@@ -49,6 +55,8 @@ public sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> option
         modelBuilder.ApplyConfiguration(new ReportConfiguration());
         modelBuilder.ApplyConfiguration(new ReportAttachmentConfiguration());
         modelBuilder.ApplyConfiguration(new IncidentConfiguration());
+        modelBuilder.ApplyConfiguration(new IncidentComplaintWindowConfiguration());
+        modelBuilder.ApplyConfiguration(new ResidentDecisionConfiguration());
         modelBuilder.ApplyConfiguration(new CategoryProjectionConfiguration());
         modelBuilder.ApplyConfiguration(new CategoryProjectionStateConfiguration());
 

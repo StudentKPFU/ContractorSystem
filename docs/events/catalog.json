@@ -217,25 +217,23 @@
       "description": "Житель выразил решение по результату работ",
       "fields": {
         "incidentId": "uuid",
+        "sourceWorkOrderId": "uuid",
         "residentId": "uuid",
-        "decision": "string: Confirmed | Rejected | Reopened",
+        "decision": "string: Rejected",
         "comment": "string|null",
         "decidedAt": "timestamp"
       },
       "partitionKey": "incidentId",
       "consumers": [
         {
-          "Dispatch Service": "принять решение, создать новый наряд или закрыть наряд"
+          "Dispatch Service": "при завершении C-05 — принять претензию и создать новый наряд"
         },
         {
           "Audit Service": "журнал"
-        },
-        {
-          "Notify Service": "уведомить УК"
         }
       ],
-      "producedWhen": "COMMIT транзакции решения жителя",
-      "notes": "Событие триггерит Dispatch: Confirmed → закрыть наряд, Rejected → новый наряд, Reopened → тот же наряд в работу"
+      "producedWhen": "COMMIT транзакции претензии жителя",
+      "notes": "Только претензия. Подтверждение закрывает инцидент через IncidentClosed(ResidentConfirmed). sourceWorkOrderId — наряд, результат которого отклонён; Decision.Rejected открывает путь к C-05 после принятия претензии диспетчером."
     },
     {
       "topic": "incident.events",
@@ -252,17 +250,11 @@
       "partitionKey": "incidentId",
       "consumers": [
         {
-          "Dispatch Service": "закрыть соответствующий наряд, если ещё открыт"
-        },
-        {
           "Audit Service": "журнал"
-        },
-        {
-          "Notify Service": "уведомить участников"
         }
       ],
       "producedWhen": "COMMIT транзакции закрытия",
-      "notes": "При AutoTimeout — окно 7 дней истекло без действий жителя"
+      "notes": "ResidentConfirmed — житель подтвердил устранение (closedBy = residentId); AutoTimeout — окно 7 дней истекло без действий жителя (closedBy = null); AdminDecision — решение мэрии. Закрытие инцидента не означает отдельного действия над нарядом: старый WorkOrder уже закрыт."
     },
     {
       "topic": "work-order.events",
@@ -586,7 +578,7 @@
         }
       ],
       "producedWhen": "COMMIT принятия отчёта в W-10 или COMMIT другого закрытия наряда",
-      "notes": "Одно событие на WorkOrder, даже при нескольких инцидентах. Для Resolved W-10 уже закрывает наряд и запускает решение жителей; IncidentClosed закрывает каждый инцидент отдельно. WorkOrderResolved не публикуется. При отказе жителя создаётся новый WorkOrder по ADR-007, а не reopen старого."
+      "notes": "Одно событие на WorkOrder, даже при нескольких инцидентах. Для Resolved W-10 уже закрывает наряд и запускает решение жителей; IncidentClosed закрывает каждый инцидент отдельно. WorkOrderResolved не публикуется. После претензии жителя новый WorkOrder по ADR-007 создаётся только после её принятия диспетчером либо по решению мэрии; старый не переоткрывается."
     },
     {
       "topic": "work-order.events",

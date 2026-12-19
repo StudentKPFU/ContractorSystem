@@ -56,6 +56,75 @@ public sealed class Incident
         UpdatedAt = at;
     }
 
+    /// <summary>
+    /// Результат работ принят диспетчером, инцидент ожидает решения жителя.
+    /// </summary>
+    /// <param name="resolvedAt">Момент принятия результата работ.</param>
+    /// <exception cref="InvalidOperationException">Инцидент уже закрыт или отменён.</exception>
+    public void MarkAwaitingResident(DateTimeOffset resolvedAt)
+    {
+        if (Status is IncidentStatus.Closed or IncidentStatus.Cancelled)
+        {
+            throw new InvalidOperationException(
+                $"Нельзя открыть окно подтверждения у инцидента в состоянии {Status}.");
+        }
+
+        if (resolvedAt < RegisteredAt)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(resolvedAt),
+                resolvedAt,
+                "Момент принятия результата не может быть раньше регистрации инцидента.");
+        }
+
+        Status = IncidentStatus.AwaitingResident;
+        ResolvedAt = resolvedAt;
+        UpdatedAt = resolvedAt;
+    }
+
+    /// <summary>
+    /// Подтверждает устранение и закрывает инцидент.
+    /// </summary>
+    /// <param name="at">Момент решения жителя.</param>
+    /// <exception cref="InvalidOperationException">Инцидент не ожидает решения жителя.</exception>
+    public void ConfirmByResident(DateTimeOffset at)
+    {
+        EnsureAwaitingResident(nameof(ConfirmByResident));
+
+        Status = IncidentStatus.Closed;
+        CloseReason = IncidentCloseReason.ResidentConfirmed;
+        ClosedAt = at;
+        UpdatedAt = at;
+    }
+
+    /// <summary>
+    /// Фиксирует претензию жителя: инцидент остаётся открытым для нового наряда.
+    /// </summary>
+    /// <param name="at">Момент решения жителя.</param>
+    /// <exception cref="InvalidOperationException">Инцидент не ожидает решения жителя.</exception>
+    public void RejectByResident(DateTimeOffset at)
+    {
+        EnsureAwaitingResident(nameof(RejectByResident));
+
+        Status = IncidentStatus.InProgress;
+        UpdatedAt = at;
+    }
+
+    /// <summary>
+    /// Закрывает инцидент по истечении окна подтверждения.
+    /// </summary>
+    /// <param name="at">Момент автозакрытия.</param>
+    /// <exception cref="InvalidOperationException">Инцидент не ожидает решения жителя.</exception>
+    public void CloseByTimeout(DateTimeOffset at)
+    {
+        EnsureAwaitingResident(nameof(CloseByTimeout));
+
+        Status = IncidentStatus.Closed;
+        CloseReason = IncidentCloseReason.AutoTimeout;
+        ClosedAt = at;
+        UpdatedAt = at;
+    }
+
     /// <summary>Момент последнего изменения записи.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -97,5 +166,14 @@ public sealed class Incident
             RegisteredAt = now,
             UpdatedAt = now,
         };
+    }
+
+    private void EnsureAwaitingResident(string operation)
+    {
+        if (Status != IncidentStatus.AwaitingResident)
+        {
+            throw new InvalidOperationException(
+                $"Операция {operation} недоступна для инцидента в состоянии {Status}.");
+        }
     }
 }

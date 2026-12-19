@@ -14,6 +14,8 @@ public sealed class EventTopicResolver : IEventTopicResolver
     private static readonly Dictionary<string, string> TopicsByEvent = new(StringComparer.Ordinal)
     {
         [EventTypeNames.IncidentCreated] = Topics.IncidentEvents,
+        [EventTypeNames.ResidentDecisionReceived] = Topics.IncidentEvents,
+        [EventTypeNames.IncidentClosed] = Topics.IncidentEvents,
         [EventTypeNames.WorkOrderAssigned] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkOrderAccepted] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkOrderRejectedByContractor] = Topics.WorkOrderEvents,

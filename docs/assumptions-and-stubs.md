@@ -16,12 +16,12 @@
 | STUB-05 | `POST /api/v1/reports` | Категория не проверяется по справочнику: принимается любой непустой код | `CATEGORY_PROJECTION` — N-14 | N-14 | Открыт |
 | STUB-06 | `report_attachment` / Incident | Incident принимает любые `attachmentId` и не сверяет владельца и доступность файла через File Storage. File Storage подтверждает загрузку и хранит метаданные, но обратной проверки при создании обращения нет | Обратная проверка Incident → File Storage вне A-01…A-03 | Интеграция Incident с File Storage (после A-03/UI-02) | Открыт |
 | STUB-07 | `RegisterReportHandler` | Повтор с тем же `Idempotency-Key`, но **другим телом** возвращает `200` и старые данные, различия не проверяются | Упрощение MVP | После MVP: сравнение хеша тела → `409` | Открыт |
-| STUB-08 | `IncidentDbContext` | Нет таблиц `RESIDENT_DECISION`, `INCIDENT_COMPLAINT_WINDOW` | Этап 5 | C-02, C-04 | Открыт |
-| STUB-09 | `IncidentDbContext` | Таблица `inbox` создана, но потребитель ещё не подключён | Понадобится, когда Incident начнёт читать события Dispatch | C-02 / Этап 5 | Открыт |
+| STUB-08 | `IncidentDbContext` | Нет таблиц `RESIDENT_DECISION`, `INCIDENT_COMPLAINT_WINDOW` | Этап 5 | C-02, C-04 | Закрыт (C-02, C-03, C-04, C-06) |
+| STUB-09 | `IncidentDbContext` | Таблица `inbox` создана, но потребитель ещё не подключён | Понадобится, когда Incident начнёт читать события Dispatch | C-02 / Этап 5 | Закрыт (C-02) |
 | STUB-10 | `Report` / `Incident` | Отчёт создаётся сразу `Validated`, инцидент сразу `Registered`; `Pending`, `Rejected`, `IncidentRejected` не используются | Обращение и инцидент создаются атомарно, отдельной валидации нет | Когда появится отклонение обращений | Открыт |
 | STUB-11 | `Report.Channel` | Всегда `Portal` | В MVP один канал приёма | Каналы Admin/Hotline (после MVP) | Открыт |
 | STUB-12 | `Program` (Incident, Dispatch и File Storage) | `Database:AutoMigrate = true` в Development: миграции применяются при старте | Удобство локального запуска | В деплое выключить, миграции — отдельным шагом | Открыт |
-| STUB-13 | Incident API | Нет `GET /api/v1/reports/{id}` и списка обращений | В S-04 нужен только приём | UI-02 | Открыт |
+| STUB-13 | Incident API | Нет `GET /api/v1/reports/{id}` и списка обращений | В S-04 нужен только приём | UI-02 | Закрыт (Incident API) |
 | STUB-14 | Incident API | Нет ограничения частоты запросов и проверки размера тела | MVP | После MVP | Открыт |
 | STUB-15 | `RegisterReportHandler` | Роль в конверте события всегда `"Resident"`; claim `roles` из токена не используется | У обращения пока один автор — житель | Когда появятся обращения от имени сотрудника (телефонный канал, админ) | Открыт |
 

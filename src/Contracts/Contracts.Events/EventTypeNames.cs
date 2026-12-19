@@ -13,6 +13,12 @@ public static class EventTypeNames
     /// <summary>Инцидент зарегистрирован.</summary>
     public const string IncidentCreated = "IncidentCreated";
 
+    /// <summary>Житель выразил решение по результату работ.</summary>
+    public const string ResidentDecisionReceived = "ResidentDecisionReceived";
+
+    /// <summary>Инцидент закрыт.</summary>
+    public const string IncidentClosed = "IncidentClosed";
+
     /// <summary>Наряд назначен ответственной организации.</summary>
     public const string WorkOrderAssigned = "WorkOrderAssigned";
 

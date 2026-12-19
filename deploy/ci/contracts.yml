@@ -66,16 +66,18 @@ events:
       - notify
   - event: ResidentDecisionReceived
     topic: incident.events
-    implemented: false
+    implemented: true
     schemas:
+      - incident/resident-decision-received.schema.json
     consumers:
       - audit
       - dispatch
       - notify
   - event: IncidentClosed
     topic: incident.events
-    implemented: false
+    implemented: true
     schemas:
+      - incident/incident-closed.schema.json
     consumers:
       - audit
       - dispatch

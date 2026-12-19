@@ -36,7 +36,7 @@ internal sealed class IncidentApiFactory(
         var dbContext = scope.ServiceProvider.GetRequiredService<IncidentDbContext>();
 
         await dbContext.Database.ExecuteSqlRawAsync(
-            "truncate table report_attachment, incident, report, outbox restart identity");
+            "truncate table resident_decision, incident_complaint_window, report_attachment, incident, report, outbox restart identity");
 
         await SeedCategoriesAsync();
     }
