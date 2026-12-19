@@ -3,6 +3,7 @@ erDiagram
     REPORT ||--o{ REPORT_ATTACHMENT : "ссылки на файлы"
     INCIDENT ||--o{ RESIDENT_DECISION : "решения жителя"
     INCIDENT ||--o{ INCIDENT_COMPLAINT_WINDOW : "окно ожидания"
+    INCIDENT_COMPLAINT_WINDOW ||--o| RESIDENT_DECISION : "решение в окне"
     CATEGORY_PROJECTION ||--o{ REPORT : "код категории"
 
     REPORT {
@@ -44,8 +45,9 @@ erDiagram
     RESIDENT_DECISION {
         uuid id PK
         uuid incidentId FK
+        uuid complaintWindowId FK
         uuid residentId
-        string decision "Confirmed | Rejected | Reopened"
+        string decision "Confirmed | Rejected"
         string comment
         timestamp decidedAt
     }
@@ -53,10 +55,10 @@ erDiagram
     INCIDENT_COMPLAINT_WINDOW {
         uuid id PK
         uuid incidentId FK
-        uuid sourceWorkOrderId "наряд из события WorkOrderClosed"
+        uuid sourceWorkOrderId "закрытый наряд из события WorkOrderClosed"
         timestamp openedAt
         timestamp expiresAt "openedAt плюс 7 дней"
-        string status "Open | Expired | Reopened | ClosedByResident"
+        string status "Open | Confirmed | Rejected | Expired"
         timestamp closedAt
     }
 

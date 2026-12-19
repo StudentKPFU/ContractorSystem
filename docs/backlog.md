@@ -112,11 +112,11 @@
 | ID | Задача | Исп. | Прио | Зависит от | Готово, когда |
 |---|---|---|---|---|---|
 | C-01 | Закрытие наряда и `WorkOrderClosed` (входит в W-10) | B | P0 | W-10 | Реализовано в W-10: статус `Closed`, SLA остановлен |
-| C-02 | Incident: окно 7 дней по `WorkOrderClosed` | B | P0 | W-10 | Окно создано для каждого `incidentId` |
-| C-03 | Подтверждение жителем и `IncidentClosed` | B | P0 | C-02 | Инцидент закрыт |
-| C-04 | Претензия жителя и `ResidentDecisionReceived` | B | P0 | C-02 | Событие опубликовано |
+| C-02 | Incident: окно 7 дней по `WorkOrderClosed` | B | P0 | W-10 | Реализовано: окно создано для каждого `incidentId` |
+| C-03 | Подтверждение жителем и `IncidentClosed` | B | P0 | C-02 | Реализовано: инцидент закрыт |
+| C-04 | Претензия жителя и `ResidentDecisionReceived` | B | P0 | C-02 | Реализовано: событие опубликовано |
 | C-05 | Новый наряд на претензию | B | P0 | C-04 | Новый наряд с новым интервалом SLA |
-| C-06 | Автозакрытие по истечении окна | B | P0 | C-02 | `IncidentClosed.closeReason = AutoTimeout` |
+| C-06 | Автозакрытие по истечении окна | B | P0 | C-02 | Реализовано: `IncidentClosed.closeReason = AutoTimeout` |
 | C-07 | Оспаривание претензии диспетчером → ручной разбор | B | P0 | C-04 | Создан `MANUAL_REVIEW` |
 | C-08 | Решения мэрии: `Rework`, `ConfirmCompletion`, `ReassignContractor`, `CancelIncident` | B | P0 | C-07, L-05 | Каждое решение даёт ожидаемое состояние |
 

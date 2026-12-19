@@ -1,10 +1,16 @@
 # Пагинация API
 
-Страничная пагинация используется всеми списочными endpoint'ами Dispatch:
+Страничная пагинация используется списочными endpoint'ами Dispatch:
 
 - `GET /api/v1/work-orders`;
 - `GET /api/v1/me/work-orders`;
 - `GET /api/v1/city/work-orders`.
+
+и Incident:
+
+- `GET /api/v1/reports`;
+- `GET /api/v1/me/incidents`;
+- `GET /api/v1/city/incidents`.
 
 ## Запрос
 

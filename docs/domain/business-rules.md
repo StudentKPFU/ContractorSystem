@@ -72,6 +72,8 @@
 - **BR-CLO-12.** `WorkOrderCloseReason` содержит только `Resolved`, `Cancelled`, `Reassigned`; `AdminDecision` используется только в `IncidentClosed`. `WorkOrderResolved` и `WorkOrderReopenedForRework` не используются.
 - **BR-CLO-13.** В ручном разборе `ContractorRejected` и `Other` решение `ReassignContractor` закрывает старый WorkOrder с `Reassigned` и создаёт новый; `CancelIncident` закрывает старый с `Cancelled`; `Rework` и `ConfirmCompletion` к этим видам не применяются.
 - **BR-CLO-14.** В ручном разборе `ResidentDispute` старый WorkOrder уже `Closed` с `Resolved` и не перезакрывается. `Rework` и `ReassignContractor` создают новый WorkOrder с новым SLA; `ConfirmCompletion` и `CancelIncident` закрывают Incident с `AdminDecision`.
+- **BR-CLO-15.** Претензия жителя создаёт ожидающую претензию у исходной организации. Новый WorkOrder создаётся после её принятия диспетчером либо по решению мэрии; при оспаривании до решения ручного разбора новый WorkOrder не создаётся.
+- **BR-CLO-16.** Житель не видит отчёт о выполненной работе и его вложения: он получает только статус инцидента и срок окна подтверждения. Исходные вложения своего обращения житель видит как раньше.
 
 ## Доступ и данные
 

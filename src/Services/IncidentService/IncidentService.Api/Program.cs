@@ -6,8 +6,10 @@ using Contracts.Messaging.Kafka;
 using IncidentService.Api.Middleware;
 using IncidentService.Api.Security;
 using IncidentService.Application.Abstractions;
+using IncidentService.Application.Incidents;
 using IncidentService.Application.Reports;
 using IncidentService.Infrastructure.Catalog;
+using IncidentService.Infrastructure.Incidents;
 using IncidentService.Infrastructure.Persistence;
 using IncidentService.Infrastructure.WorkOrders;
 using IncidentService.Infrastructure.Reports;
@@ -77,6 +79,8 @@ public sealed class Program
 
         builder.Services.AddAuthorization();
         builder.Services.AddScoped<IRegisterReportHandler, RegisterReportHandler>();
+        builder.Services.AddScoped<IIncidentReadQuery, IncidentReadQuery>();
+        builder.Services.AddScoped<IResidentDecisionHandler, ResidentDecisionHandler>();
 
         // Локальная проекция категорий NSI: проверка категории при регистрации обращения.
         builder.Services.AddOptions<NsiCatalogOptions>()
@@ -94,6 +98,19 @@ public sealed class Program
         // Статусы наряда приходят событием из Dispatch (ADR-006).
         builder.Services.AddKafkaConsumer<IncidentDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<WorkOrderAssignedV1, WorkOrderAssignedHandler>();
+        builder.Services.AddEventHandler<WorkOrderClosedV1, WorkOrderClosedHandler>();
+
+        builder.Services.AddOptions<ComplaintWindowOptions>()
+            .Bind(builder.Configuration.GetSection(ComplaintWindowOptions.SectionName))
+            .Validate(
+                options => options.PollInterval > TimeSpan.Zero,
+                "ComplaintWindow:PollInterval must be positive.")
+            .Validate(
+                options => options.BatchSize is > 0 and <= 1000,
+                "ComplaintWindow:BatchSize must be between 1 and 1000.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<ComplaintWindowExpiryProcessor>();
+        builder.Services.AddHostedService<ComplaintWindowExpiryService>();
 
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();

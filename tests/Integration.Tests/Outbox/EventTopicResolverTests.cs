@@ -28,4 +28,14 @@ public sealed class EventTopicResolverTests
 
         Assert.Equal(Topics.WorkOrderEvents, resolver.Resolve(eventType));
     }
+
+    [Theory]
+    [InlineData(EventTypeNames.ResidentDecisionReceived)]
+    [InlineData(EventTypeNames.IncidentClosed)]
+    public void Resolve_IncidentEvent_ReturnsIncidentTopic(string eventType)
+    {
+        var resolver = new EventTopicResolver();
+
+        Assert.Equal(Topics.IncidentEvents, resolver.Resolve(eventType));
+    }
 }

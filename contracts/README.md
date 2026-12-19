@@ -6,6 +6,8 @@
 |---|---|
 | `event-envelope.schema.json` | [docs/events/contracts/event-envelope.schema.json](../docs/events/contracts/event-envelope.schema.json) |
 | `incident/incident-created.schema.json` | [docs/events/contracts/incident/incident-created.schema.json](../docs/events/contracts/incident/incident-created.schema.json) |
+| `incident/resident-decision-received.schema.json` | [docs/events/contracts/incident/resident-decision-received.schema.json](../docs/events/contracts/incident/resident-decision-received.schema.json) |
+| `incident/incident-closed.schema.json` | [docs/events/contracts/incident/incident-closed.schema.json](../docs/events/contracts/incident/incident-closed.schema.json) |
 | `dispatch/work-order-assigned.schema.json` | [docs/events/contracts/dispatch/work-order-assigned.schema.json](../docs/events/contracts/dispatch/work-order-assigned.schema.json) |
 | `dispatch/work-order-accepted.schema.json` | [docs/events/contracts/dispatch/work-order-accepted.schema.json](../docs/events/contracts/dispatch/work-order-accepted.schema.json) |
 | `dispatch/work-order-rejected-by-contractor.schema.json` | [docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json](../docs/events/contracts/dispatch/work-order-rejected-by-contractor.schema.json) |

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/incident/resident-decision-received.schema.json",
+  "title": "ResidentDecisionReceived v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "ResidentDecisionReceived"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "incidentId",
+            "sourceWorkOrderId",
+            "residentId",
+            "decision",
+            "decidedAt"
+          ],
+          "properties": {
+            "incidentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sourceWorkOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "residentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "decision": {
+              "const": "Rejected"
+            },
+            "comment": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "decidedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}
