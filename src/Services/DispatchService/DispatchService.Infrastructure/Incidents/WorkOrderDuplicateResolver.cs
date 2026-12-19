@@ -13,9 +13,9 @@ namespace DispatchService.Infrastructure.Incidents;
 /// <remarks>
 /// Снимком места и бизнес-временем служит первичный инцидент самого наряда. Сравнение только
 /// с ним не даёт цепочке уже привязанных дубликатов уводить поиск далеко от исходной точки.
-/// Окно симметрично относительно регистрации первичного инцидента: события из разных партиций
-/// могут обрабатываться не в порядке регистрации. Расстояние считается по тем же точкам,
-/// что хранит наряд; PostGIS для этого не требуется.
+/// Окно симметрично относительно переданного момента проверки: для нового инцидента это его
+/// регистрация, для претензии — момент запроса новой работы. Расстояние считается по тем же
+/// точкам, что хранит наряд; PostGIS для этого не требуется.
 /// </remarks>
 /// <param name="dbContext">Контекст базы данных Dispatch.</param>
 /// <param name="logger">Журнал.</param>
@@ -26,6 +26,7 @@ public sealed class WorkOrderDuplicateResolver(
     /// <inheritdoc />
     public async Task<WorkOrderDuplicateMatch?> ResolveAsync(
         IncidentSnapshot incident,
+        DateTimeOffset referenceAt,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(incident);
@@ -59,9 +60,9 @@ public sealed class WorkOrderDuplicateResolver(
             return null;
         }
 
-        var registeredAt = incident.RegisteredAt.ToUniversalTime();
-        var windowStart = registeredAt.AddHours(-settings.DuplicateWindowHours);
-        var windowEnd = registeredAt.AddHours(settings.DuplicateWindowHours);
+        var checkAt = referenceAt.ToUniversalTime();
+        var windowStart = checkAt.AddHours(-settings.DuplicateWindowHours);
+        var windowEnd = checkAt.AddHours(settings.DuplicateWindowHours);
 
         var candidates = await (
                 from workOrder in dbContext.WorkOrders.AsNoTracking()

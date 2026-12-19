@@ -119,10 +119,24 @@ public sealed class WorkOrderReadQuery(
         var organizationNames = await displayQuery.GetOrganizationNamesAsync(
             [workOrder.ContractorId],
             cancellationToken);
+        ResidentComplaintView? complaint = null;
+        if (workOrder.SourceComplaintId is { } complaintId)
+        {
+            complaint = await dbContext.ResidentComplaints
+                .AsNoTracking()
+                .Where(item => item.Id == complaintId)
+                .Select(item => new ResidentComplaintView(
+                    item.Id,
+                    item.SourceWorkOrderId,
+                    item.Comment,
+                    item.DecidedAt))
+                .SingleOrDefaultAsync(cancellationToken);
+        }
 
         return view with
         {
             ContractorName = organizationNames.GetValueOrDefault(workOrder.ContractorId),
+            Complaint = complaint,
             Assignment = view.Assignment is null
                 ? null
                 : view.Assignment with
@@ -527,6 +541,7 @@ public sealed class WorkOrderReadQuery(
             workOrder.Status,
             workOrder.CloseReason,
             workOrder.ManualReviewReason,
+            workOrder.SourceComplaintId,
             workOrder.CreatedAt,
             workOrder.UpdatedAt,
             workOrder.AssignedAt,
@@ -619,7 +634,8 @@ public sealed class WorkOrderReadQuery(
             row.CreatedAt,
             row.UpdatedAt,
             row.AssignedAt,
-            row.ClosedAt);
+            row.ClosedAt,
+            row.SourceComplaintId is not null);
 
     private static MyWorkOrderListItem MapWorkerItem(WorkOrderListRow row, DateTimeOffset now)
         => new(
@@ -687,6 +703,7 @@ public sealed class WorkOrderReadQuery(
         WorkOrderStatus Status,
         WorkOrderCloseReason? CloseReason,
         string? ManualReviewReason,
+        Guid? SourceComplaintId,
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt,
         DateTimeOffset AssignedAt,

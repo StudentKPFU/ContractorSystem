@@ -8,6 +8,7 @@ using DispatchService.Api.Security;
 using DispatchService.Application.Abstractions;
 using DispatchService.Application.Assignments;
 using DispatchService.Application.Catalog;
+using DispatchService.Application.Complaints;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.Projections;
 using DispatchService.Application.Routing;
@@ -81,6 +82,7 @@ public sealed class Program
         });
         builder.Services.AddKafkaConsumer<DispatchDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<IncidentCreatedV1, IncidentCreatedHandler>();
+        builder.Services.AddEventHandler<ResidentDecisionReceivedV1, ResidentDecisionReceivedHandler>();
 
         // Проекции справочников NSI: gRPC-клиент и синхронизация. Канал — доверенная
         // внутренняя сеть: NSI слушает gRPC на localhost, сервисный токен не нужен.

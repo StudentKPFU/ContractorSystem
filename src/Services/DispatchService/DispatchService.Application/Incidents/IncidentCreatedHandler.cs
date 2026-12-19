@@ -57,6 +57,7 @@ public sealed class IncidentCreatedHandler(
                 incident.Latitude,
                 incident.Longitude,
                 incident.RegisteredAt),
+            incident.RegisteredAt,
             cancellationToken);
 
         var now = DateTimeOffset.UtcNow.TruncateToMicroseconds();
@@ -72,7 +73,8 @@ public sealed class IncidentCreatedHandler(
                 incidentAssetId: incident.AssetId,
                 incidentRegisteredAt: incident.RegisteredAt,
                 reason: duplicate.Reason,
-                now: now);
+                now: now,
+                incidentAddressText: incident.AddressText);
 
             dbContext.WorkOrderIncidents.Add(duplicateLink);
 
@@ -143,7 +145,8 @@ public sealed class IncidentCreatedHandler(
             incidentLongitude: incident.Longitude,
             incidentAssetId: incident.AssetId,
             incidentRegisteredAt: incident.RegisteredAt,
-            now: now);
+            now: now,
+            incidentAddressText: incident.AddressText);
 
         dbContext.WorkOrders.Add(workOrder);
         dbContext.WorkOrderIncidents.Add(link);

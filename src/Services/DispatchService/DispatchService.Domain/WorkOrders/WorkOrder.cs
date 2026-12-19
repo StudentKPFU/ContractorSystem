@@ -85,6 +85,11 @@ public sealed class WorkOrder
     /// <summary>Причина системного ручного разбора: нет организации, города или SLA-правила.</summary>
     public string? ManualReviewReason { get; private set; }
 
+    /// <summary>
+    /// Претензия, в ответ на которую создан наряд; <c>null</c> для обычного назначения.
+    /// </summary>
+    public Guid? SourceComplaintId { get; private set; }
+
     /// <summary>Момент перехода наряда в Resolved.</summary>
     public DateTimeOffset? ResolvedAt { get; private set; }
 
@@ -430,6 +435,7 @@ public sealed class WorkOrder
     /// <param name="slaPlan">Выбранный норматив SLA.</param>
     /// <param name="triggerEventId">Событие, по которому запущен интервал SLA.</param>
     /// <param name="now">Момент назначения.</param>
+    /// <param name="sourceComplaintId">Претензия, по которой создан наряд, если применимо.</param>
     /// <returns>Новый наряд в статусе <see cref="WorkOrderStatus.Assigned"/>.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант наряда.</exception>
     public static WorkOrder Assign(
@@ -444,7 +450,8 @@ public sealed class WorkOrder
         SlaPlan slaPlan,
         Guid triggerEventId,
         DateTimeOffset now,
-        string? addressText = null)
+        string? addressText = null,
+        Guid? sourceComplaintId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(contractorId, Guid.Empty);
@@ -456,6 +463,10 @@ public sealed class WorkOrder
         ArgumentOutOfRangeException.ThrowIfGreaterThan(longitude, 180d);
         ArgumentOutOfRangeException.ThrowIfLessThan(projectionVersion, 1);
         ArgumentNullException.ThrowIfNull(slaPlan);
+        if (sourceComplaintId == Guid.Empty)
+        {
+            throw new ArgumentException("Идентификатор претензии не может быть пустым.", nameof(sourceComplaintId));
+        }
 
         var workOrder = new WorkOrder
         {
@@ -468,6 +479,7 @@ public sealed class WorkOrder
             Latitude = latitude,
             Longitude = longitude,
             ContractorId = contractorId,
+            SourceComplaintId = sourceComplaintId,
             Status = WorkOrderStatus.Assigned,
             ProjectionVersion = projectionVersion,
             AssignmentVersion = 1,

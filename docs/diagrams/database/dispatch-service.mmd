@@ -7,6 +7,8 @@ erDiagram
     WORK_COMPLETION ||--o{ WORK_COMPLETION_ATTACHMENT : "вложения отчёта"
     WORK_ORDER ||--o{ SLA_INTERVAL : "интервалы SLA"
     SLA_INTERVAL ||--o{ SLA_VIOLATION : "нарушения интервала"
+    WORK_ORDER ||--o{ RESIDENT_COMPLAINT : "исходный наряд для претензий"
+    RESIDENT_COMPLAINT ||--o{ WORK_ORDER : "наряд создан по претензии"
     WORK_ORDER ||--o{ MANUAL_REVIEW : "ручной разбор мэрией"
     WORK_ORDER ||--o{ RESIDENT_DECISION_RECEIVED : "решения жителя"
     WORK_ORDER ||--o{ REOPEN_WINDOW : "окно возобновления"
@@ -42,6 +44,7 @@ erDiagram
         uuid rejectedBy
         string rejectionReason
         string manualReviewReason
+        uuid sourceComplaintId "nullable; наряд создан по претензии"
         timestamp resolvedAt
         timestamp closedAt
         string closeReason "Resolved | Cancelled | Reassigned"
@@ -57,6 +60,7 @@ erDiagram
         numeric incidentLongitude
         uuid incidentAssetId
         timestamp incidentRegisteredAt
+        string incidentAddressText
         string linkType "Primary | Duplicate"
         string linkedBy "System | Dispatcher | Admin"
         string linkReason
@@ -201,25 +205,15 @@ erDiagram
         timestamp decidedAt
     }
 
-    RESIDENT_DECISION_RECEIVED {
+    RESIDENT_COMPLAINT {
         uuid id PK
-        uuid workOrderId FK
+        uuid sourceWorkOrderId FK
         uuid incidentId
         uuid residentId
-        string decision "Confirmed | Rejected | Reopened"
         string comment
-        uuid sourceEventId
+        timestamp decidedAt
         timestamp receivedAt
-    }
-
-    REOPEN_WINDOW {
-        uuid id PK
-        uuid workOrderId FK
-        uuid incidentId
-        timestamp openedAt
-        timestamp expiresAt
-        string status "Open | Expired | Reopened | Closed"
-        uuid reopenedWorkOrderId
+        uuid sourceEventId UK
     }
 
     WORK_ORDER_STATUS_HISTORY {

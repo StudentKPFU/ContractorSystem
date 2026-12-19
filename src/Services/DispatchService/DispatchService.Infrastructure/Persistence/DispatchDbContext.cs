@@ -2,6 +2,7 @@ using Contracts.Messaging;
 using Contracts.Messaging.Inbox;
 using Contracts.Messaging.Outbox;
 using DispatchService.Application.Persistence;
+using DispatchService.Domain.Complaints;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Sla;
 using DispatchService.Infrastructure.Persistence.Configurations;
@@ -28,6 +29,9 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
     /// <summary>Связи нарядов с инцидентами и снимки полей инцидента.</summary>
     public DbSet<WorkOrderIncident> WorkOrderIncidents => Set<WorkOrderIncident>();
+
+    /// <summary>Претензии жителей к результатам работ.</summary>
+    public DbSet<ResidentComplaint> ResidentComplaints => Set<ResidentComplaint>();
 
     /// <summary>Интервалы SLA нарядов.</summary>
     public DbSet<SlaInterval> SlaIntervals => Set<SlaInterval>();
@@ -114,6 +118,7 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
 
         modelBuilder.ApplyConfiguration(new WorkOrderConfiguration());
         modelBuilder.ApplyConfiguration(new WorkOrderIncidentConfiguration());
+        modelBuilder.ApplyConfiguration(new ResidentComplaintConfiguration());
         modelBuilder.ApplyConfiguration(new SlaIntervalConfiguration());
         modelBuilder.ApplyConfiguration(new SlaViolationConfiguration());
         modelBuilder.ApplyConfiguration(new SlaScanCursorConfiguration());

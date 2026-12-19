@@ -44,6 +44,6 @@ public sealed class WorkOrderDuplicateFixture(PostgresFixture postgres) : IAsync
     {
         await using var dbContext = CreateContext();
         await dbContext.Database.ExecuteSqlRawAsync(
-            "TRUNCATE TABLE work_order, outbox, category_projection RESTART IDENTITY CASCADE");
+            "TRUNCATE TABLE resident_complaint, work_order, outbox, category_projection RESTART IDENTITY CASCADE");
     }
 }

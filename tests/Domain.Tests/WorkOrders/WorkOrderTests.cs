@@ -274,6 +274,23 @@ public sealed class WorkOrderTests
     }
 
     [Fact]
+    public void LinkPrimary_StoresIncidentAddressSnapshot()
+    {
+        var link = WorkOrderIncident.LinkPrimary(
+            workOrderId: Guid.CreateVersion7(),
+            incidentId: Guid.CreateVersion7(),
+            incidentCategory: "WATER",
+            incidentLatitude: 55.75,
+            incidentLongitude: 37.61,
+            incidentAssetId: null,
+            incidentRegisteredAt: Now,
+            now: Now,
+            incidentAddressText: "  Ленина 10  ");
+
+        Assert.Equal("Ленина 10", link.IncidentAddressText);
+    }
+
+    [Fact]
     public void LinkDuplicate_CreatesDuplicateLinkWithIncidentSnapshotAndReason()
     {
         var workOrder = CreateWorkOrder();

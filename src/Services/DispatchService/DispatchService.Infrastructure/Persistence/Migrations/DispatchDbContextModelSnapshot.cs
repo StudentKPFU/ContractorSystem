@@ -122,6 +122,58 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.Complaints.ResidentComplaint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("ResidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resident_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<Guid>("SourceWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId")
+                        .HasDatabaseName("ix_resident_complaint_incident");
+
+                    b.HasIndex("SourceEventId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_resident_complaint_source_event");
+
+                    b.HasIndex("SourceWorkOrderId", "IncidentId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_resident_complaint_work_order_incident");
+
+                    b.ToTable("resident_complaint", (string)null);
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -423,6 +475,10 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
+                    b.Property<Guid?>("SourceComplaintId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_complaint_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -439,6 +495,9 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceComplaintId")
+                        .HasDatabaseName("ix_work_order_source_complaint");
 
                     b.HasIndex("ContractorId", "Status")
                         .HasDatabaseName("ix_work_order_contractor_status");
@@ -507,6 +566,11 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("IncidentId")
                         .HasColumnType("uuid")
                         .HasColumnName("incident_id");
+
+                    b.Property<string>("IncidentAddressText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("incident_address_text");
 
                     b.Property<Guid?>("IncidentAssetId")
                         .HasColumnType("uuid")
@@ -1172,6 +1236,16 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("sla_scan_cursor", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.Complaints.ResidentComplaint", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SourceWorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_resident_complaint_source_work_order");
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>
                 {
                     b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
@@ -1206,6 +1280,15 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CompletionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrder", b =>
+                {
+                    b.HasOne("DispatchService.Domain.Complaints.ResidentComplaint", null)
+                        .WithMany()
+                        .HasForeignKey("SourceComplaintId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_work_order_source_complaint");
                 });
 
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.WorkOrderAssignment", b =>
