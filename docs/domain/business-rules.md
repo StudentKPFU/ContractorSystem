@@ -70,10 +70,12 @@
 - **BR-CLO-10.** Отказ организации от наряда фиксируется в аудите без автоматического штрафа.
 - **BR-CLO-11.** `WorkOrderClosed` публикуется один раз на WorkOrder и несёт `incidentIds` всех связанных инцидентов (primary и duplicate), доказательства и `closeReason`. Каждый житель видит только свой инцидент; решения и окна по разным инцидентам независимы.
 - **BR-CLO-12.** `WorkOrderCloseReason` содержит только `Resolved`, `Cancelled`, `Reassigned`; `AdminDecision` используется только в `IncidentClosed`. `WorkOrderResolved` и `WorkOrderReopenedForRework` не используются.
-- **BR-CLO-13.** В ручном разборе `ContractorRejected` и `Other` решение `ReassignContractor` закрывает старый WorkOrder с `Reassigned` и создаёт новый; `CancelIncident` закрывает старый с `Cancelled`; `Rework` и `ConfirmCompletion` к этим видам не применяются.
-- **BR-CLO-14.** В ручном разборе `ResidentDispute` исходный старый WorkOrder уже `Closed/Resolved` и не перезакрывается, а текущий наряд на претензию находится в `ManualReview`. `Rework` возвращает его в `Assigned` с новым SLA; `ReassignContractor` закрывает его с `Reassigned` и создаёт новый наряд другой организации; `ConfirmCompletion` и `CancelIncident` закрывают текущий наряд с `Cancelled` и Incident с `AdminDecision`.
+- **BR-CLO-13.** В ручном разборе `ContractorRejected` и `Other` решение `ReassignContractor` закрывает старый WorkOrder с `Reassigned` и создаёт новый для выбранной организации; `CancelIncident` закрывает старый с `Cancelled` и закрывает его инциденты с `AdminDecision`; `Rework` и `ConfirmCompletion` к этим видам не применяются.
+- **BR-CLO-14.** В ручном разборе `ResidentDispute` исходный старый WorkOrder уже `Closed/Resolved` и не перезакрывается, а текущий наряд на претензию находится в `ManualReview`. `Rework` возвращает его в `Assigned` с новым SLA; `ReassignContractor` закрывает его с `Reassigned` и создаёт новый наряд другой организации; `ConfirmCompletion` и `CancelIncident` закрывают текущий наряд с `Cancelled` и его инциденты с `AdminDecision`.
 - **BR-CLO-15.** Претензия жителя сразу создаёт новый WorkOrder исходной организации на спорный инцидент с новым SLA либо привязывается к активному дубликату. Отдельного принятия претензии диспетчером нет: диспетчер принимает или отклоняет уже созданный наряд.
 - **BR-CLO-16.** Житель не видит отчёт о выполненной работе и его вложения: он получает только статус инцидента и срок окна подтверждения. Исходные вложения своего обращения житель видит как раньше.
+- **BR-CLO-17.** Решение ручного разбора применяется ко всем инцидентам, связанным с рассматриваемым WorkOrder на момент решения. Закрытие и переназначение не оставляют ранее привязанные дубликаты без наряда.
+- **BR-CLO-18.** Повторное принятие того же решения по уже закрытому разбору идемпотентно; другое решение возвращает конфликт. `Rework` и `ReassignContractor` открывают новый интервал SLA, `ConfirmCompletion` и `CancelIncident` — нет.
 
 ## Доступ и данные
 

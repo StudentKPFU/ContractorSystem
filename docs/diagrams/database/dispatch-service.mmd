@@ -10,8 +10,7 @@ erDiagram
     WORK_ORDER ||--o{ RESIDENT_COMPLAINT : "исходный наряд для претензий"
     RESIDENT_COMPLAINT ||--o{ WORK_ORDER : "наряд создан по претензии"
     WORK_ORDER ||--o{ MANUAL_REVIEW : "ручной разбор мэрией"
-    WORK_ORDER ||--o{ RESIDENT_DECISION_RECEIVED : "решения жителя"
-    WORK_ORDER ||--o{ REOPEN_WINDOW : "окно возобновления"
+    WORK_ORDER |o--o{ MANUAL_REVIEW : "наряд для продолжения работы"
     GIS_PROJECTION_STATE ||--o{ GIS_PROJECTION : "версия каталога"
     GIS_PROJECTION ||--o{ WORK_ORDER : "зона при назначении"
     GIS_PROJECTION ||--o{ GIS_COVERAGE_AREA_CATEGORY : "категории зоны"
@@ -195,13 +194,14 @@ erDiagram
         uuid incidentId
         string kind "ContractorRejected | ResidentDispute | Other"
         string status "Open | Decided"
-        uuid assignedAdminId
-        string contractorReason "обоснование диспетчера УК"
+        string reason "причина открытия разбора"
         string residentComment "временная копия комментария жителя"
         string decision "Rework | ConfirmCompletion | ReassignContractor | CancelIncident"
         string decisionReason "обоснование решения мэрии"
         uuid newContractorId
+        uuid resultWorkOrderId "наряд для продолжения работы"
         timestamp createdAt
+        uuid decidedBy
         timestamp decidedAt
     }
 

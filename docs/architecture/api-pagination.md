@@ -4,7 +4,8 @@
 
 - `GET /api/v1/work-orders`;
 - `GET /api/v1/me/work-orders`;
-- `GET /api/v1/city/work-orders`.
+- `GET /api/v1/city/work-orders`;
+- `GET /api/v1/city/manual-reviews`.
 
 и Incident:
 

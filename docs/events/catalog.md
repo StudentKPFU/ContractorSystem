@@ -274,30 +274,6 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 
 **Замечания:** SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Если наряд создан по претензии жителя (`sourceComplaintId`), отказ является спором `ResidentDispute`; иначе — `ContractorRejected`. Отказ фиксируется в аудите без автоматического штрафа (ADR-012).
 
-### `WorkOrderReassigned` (v1)
-
-Мэрия переназначила наряд другой УК
-
-**Топик:** `work-order.events` · **Ключ:** `workOrderId`
-
-| Поле | Тип |
-|---|---|
-| `workOrderId` | uuid |
-| `oldContractorId` | uuid |
-| `newContractorId` | uuid |
-| `assignmentVersion` | int |
-| `newSlaInterval` | {"intervalIndex":"int","reactionDeadline":"timestamp","resolutionDeadline":"timestamp"} |
-| `manualReviewId` | uuid|null |
-| `reassignedAt` | timestamp |
-
-**Потребители:**
-- Notify Service — уведомить новую УК
-- Audit Service — журнал
-
-**Когда публикуется:** COMMIT транзакции переназначения
-
-**Замечания:** Новый SLA-интервал с нуля для новой УК
-
 ### `WorkOrderAssignedToWorker` (v1)
 
 Наряд назначен одному исполнителю
@@ -502,6 +478,29 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 
 **Замечания:** На один интервал создаётся не более одного нарушения; если пропущены оба срока, фиксируется `Reaction`. Поля события — снапшот на момент обнаружения.
 
+### `ManualReviewOpened` (v1)
+
+Наряд передан на ручной разбор мэрии
+
+**Топик:** `work-order.events` · **Ключ:** `workOrderId`
+
+| Поле | Тип |
+|---|---|
+| `manualReviewId` | uuid |
+| `workOrderId` | uuid |
+| `incidentId` | uuid |
+| `kind` | string: ContractorRejected | ResidentDispute | Other |
+| `reason` | string |
+| `createdAt` | timestamp |
+
+**Потребители:**
+- Notify Service — уведомить мэрию
+- Audit Service — журнал
+
+**Когда публикуется:** COMMIT транзакции открытия разбора
+
+**Замечания:** `ResidentDispute` создаётся при отказе от наряда, созданного по претензии; `ContractorRejected` — при отказе от обычного наряда; `Other` — когда маршрутизация или SLA не позволили создать обычный наряд.
+
 ### `ManualReviewDecisionRecorded` (v1)
 
 Мэрия приняла решение по ручному разбору
@@ -512,21 +511,23 @@ DLQ-топики создаёт тот же init-контейнер, что и �
 |---|---|
 | `manualReviewId` | uuid |
 | `workOrderId` | uuid |
+| `incidentIds` | uuid[] — инциденты, затронутые решением |
 | `kind` | string: ContractorRejected | ResidentDispute | Other |
 | `decision` | string: Rework | ConfirmCompletion | ReassignContractor | CancelIncident |
 | `decisionReason` | string |
 | `newContractorId` | uuid|null |
+| `resultWorkOrderId` | uuid|null — наряд, в котором продолжается работа |
 | `decidedBy` | uuid |
 | `decidedAt` | timestamp |
 
 **Потребители:**
-- Incident Service — ConfirmCompletion и CancelIncident закрывают инцидент
+- Incident Service — ConfirmCompletion и CancelIncident закрывают инциденты из `incidentIds`
 - Audit Service — журнал
 - Notify Service — уведомить стороны
 
 **Когда публикуется:** COMMIT транзакции решения
 
-**Замечания:** Решения по ADR-012. SLA на время разбора остановлен (ADR-013). После Rework и ReassignContractor открывается новый интервал SLA.
+**Замечания:** Решения по ADR-012. SLA на время разбора остановлен (ADR-013). `Rework` возвращает тот же наряд в `Assigned` с новым интервалом; `ReassignContractor` создаёт новый наряд; `ConfirmCompletion` и `CancelIncident` закрывают затронутые инциденты с `AdminDecision`.
 
 ## Billing Service
 

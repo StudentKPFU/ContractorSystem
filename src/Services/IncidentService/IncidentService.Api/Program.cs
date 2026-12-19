@@ -99,6 +99,7 @@ public sealed class Program
         builder.Services.AddKafkaConsumer<IncidentDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<WorkOrderAssignedV1, WorkOrderAssignedHandler>();
         builder.Services.AddEventHandler<WorkOrderClosedV1, WorkOrderClosedHandler>();
+        builder.Services.AddEventHandler<ManualReviewDecisionRecordedV1, ManualReviewDecisionRecordedHandler>();
 
         builder.Services.AddOptions<ComplaintWindowOptions>()
             .Bind(builder.Configuration.GetSection(ComplaintWindowOptions.SectionName))

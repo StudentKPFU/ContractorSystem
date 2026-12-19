@@ -9,6 +9,7 @@ using DispatchService.Application.Sla;
 using DispatchService.Application.Persistence;
 using DispatchService.Application.WorkOrders;
 using DispatchService.Domain.WorkOrders;
+using DispatchService.Domain.Reviews;
 using Microsoft.Extensions.Logging;
 
 namespace DispatchService.Application.Incidents;
@@ -164,6 +165,33 @@ public sealed class IncidentCreatedHandler(
         }
         else
         {
+            var manualReview = ManualReview.Open(
+                workOrderId: workOrder.Id,
+                incidentId: incident.IncidentId,
+                kind: ManualReviewKind.Other,
+                reason: manualReviewReason ?? decision.Reason,
+                residentComment: null,
+                now: now);
+            dbContext.ManualReviews.Add(manualReview);
+
+            var opened = EventEnvelope<ManualReviewOpenedV1>.Create(
+                    new ManualReviewOpenedV1
+                    {
+                        ManualReviewId = manualReview.Id,
+                        WorkOrderId = workOrder.Id,
+                        IncidentId = incident.IncidentId,
+                        Kind = manualReview.Kind.ToString(),
+                        Reason = manualReview.Reason,
+                        CreatedAt = manualReview.CreatedAt,
+                    },
+                    envelope.CorrelationId,
+                    now)
+                with
+            {
+                CausationId = envelope.EventId,
+            };
+            outbox.Enqueue(opened, AggregateTypes.WorkOrder, workOrder.Id.ToString());
+
             logger.LogWarning(
                 "Инцидент {IncidentId} отправлен на ручной разбор: {Reason}.",
                 incident.IncidentId,

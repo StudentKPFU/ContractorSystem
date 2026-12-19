@@ -125,6 +125,31 @@ public sealed class Incident
         UpdatedAt = at;
     }
 
+    /// <summary>Закрывает инцидент решением мэрии.</summary>
+    /// <param name="at">Момент решения.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Инцидент уже закрыт или ожидает решения жителя.
+    /// </exception>
+    public void CloseByAdminDecision(DateTimeOffset at)
+    {
+        if (Status is IncidentStatus.Closed or IncidentStatus.Cancelled)
+        {
+            throw new InvalidOperationException(
+                $"Инцидент {Id} уже закрыт или отменён.");
+        }
+
+        if (Status == IncidentStatus.AwaitingResident)
+        {
+            throw new InvalidOperationException(
+                $"Инцидент {Id} ожидает решения жителя и не может быть закрыт решением мэрии.");
+        }
+
+        Status = IncidentStatus.Closed;
+        CloseReason = IncidentCloseReason.AdminDecision;
+        ClosedAt = at;
+        UpdatedAt = at;
+    }
+
     /// <summary>Момент последнего изменения записи.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 

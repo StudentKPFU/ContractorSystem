@@ -229,6 +229,51 @@ public sealed class WorkOrder
     }
 
     /// <summary>
+    /// Возвращает наряд из ручного разбора в работу с новым интервалом SLA.
+    /// </summary>
+    /// <param name="plan">Норматив нового интервала.</param>
+    /// <param name="triggerEventId">Событие, по которому открыт интервал.</param>
+    /// <param name="now">Момент возврата к работам.</param>
+    /// <exception cref="InvalidOperationException">Наряд не в ручном разборе или уже имеет активный SLA.</exception>
+    public SlaInterval ReturnToWorkAfterManualReview(SlaPlan plan, Guid triggerEventId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentOutOfRangeException.ThrowIfEqual(triggerEventId, Guid.Empty);
+
+        if (Status != WorkOrderStatus.ManualReview)
+        {
+            throw new InvalidOperationException(
+                $"Вернуть в работу после разбора наряд в состоянии {Status} нельзя.");
+        }
+
+        if (ActiveSlaInterval is not null)
+        {
+            throw new InvalidOperationException($"У наряда {Id} уже есть активный интервал SLA.");
+        }
+
+        var nextIndex = _slaIntervals.Count == 0
+            ? 1
+            : _slaIntervals.Max(interval => interval.IntervalIndex) + 1;
+
+        var interval = SlaInterval.Start(
+            workOrderId: Id,
+            intervalIndex: nextIndex,
+            plan: plan,
+            triggerEventId: triggerEventId,
+            startedAt: now);
+        _slaIntervals.Add(interval);
+
+        Status = WorkOrderStatus.Assigned;
+        AssignedAt = now;
+        RejectedAt = null;
+        RejectedBy = null;
+        RejectionReason = null;
+        ManualReviewReason = null;
+        Touch(now);
+        return interval;
+    }
+
+    /// <summary>
     /// Добавляет первичное назначение исполнителей.
     /// </summary>
     /// <param name="assignment">Назначение, относящееся к этому наряду и его организации.</param>

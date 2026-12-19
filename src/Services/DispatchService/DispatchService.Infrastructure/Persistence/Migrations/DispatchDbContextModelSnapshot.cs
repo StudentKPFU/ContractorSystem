@@ -174,6 +174,94 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("resident_complaint", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Domain.Reviews.ManualReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("NewContractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("new_contractor_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ResidentComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("resident_comment");
+
+                    b.Property<Guid?>("ResultWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("result_work_order_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResultWorkOrderId");
+
+                    b.HasIndex("WorkOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_manual_review_open_work_order")
+                        .HasFilter("status = 'Open'");
+
+                    b.HasIndex("Status", "Kind", "CreatedAt")
+                        .HasDatabaseName("ix_manual_review_queue");
+
+                    b.ToTable("manual_review", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_manual_review_decided_fields", "(status = 'Open' AND decision IS NULL AND decision_reason IS NULL AND decided_by IS NULL AND decided_at IS NULL) OR (status = 'Decided' AND decision IS NOT NULL AND decision_reason IS NOT NULL AND decided_by IS NOT NULL AND decided_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_manual_review_reassign", "decision IS DISTINCT FROM 'ReassignContractor' OR (new_contractor_id IS NOT NULL AND result_work_order_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1244,6 +1332,22 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_resident_complaint_source_work_order");
+                });
+
+            modelBuilder.Entity("DispatchService.Domain.Reviews.ManualReview", b =>
+                {
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("ResultWorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_manual_review_result_work_order");
+
+                    b.HasOne("DispatchService.Domain.WorkOrders.WorkOrder", null)
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_manual_review_work_order");
                 });
 
             modelBuilder.Entity("DispatchService.Domain.WorkOrders.SlaInterval", b =>

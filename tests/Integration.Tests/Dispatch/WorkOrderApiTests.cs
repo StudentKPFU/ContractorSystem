@@ -215,7 +215,9 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.False(interval.IsActive);
         Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
 
-        var outbox = Assert.Single(await GetOutboxAsync(workOrderId));
+        var outbox = Assert.Single(
+            await GetOutboxAsync(workOrderId),
+            item => item.EventType == EventTypeNames.WorkOrderRejectedByContractor);
         var envelope = EventSerializer.Deserialize<EventEnvelope<WorkOrderRejectedByContractorV1>>(outbox.Payload);
 
         Assert.Equal(EventTypeNames.WorkOrderRejectedByContractor, envelope.EventType);
@@ -223,6 +225,9 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
         Assert.Equal(actorId, envelope.Payload.RejectedBy);
         Assert.Equal("Не наш профиль.", envelope.Payload.Reason);
         Assert.Equal(actorId, envelope.ActorId);
+        Assert.Contains(
+            await GetOutboxAsync(workOrderId),
+            item => item.EventType == EventTypeNames.ManualReviewOpened);
     }
 
     [Fact]
@@ -252,7 +257,7 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
-        Assert.Single(await GetOutboxAsync(workOrderId));
+        Assert.Equal(2, (await GetOutboxAsync(workOrderId)).Count);
 
         var stored = await LoadWorkOrderAsync(workOrderId);
 
@@ -279,7 +284,7 @@ public sealed class WorkOrderApiTests(PostgresFixture postgres) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, rejectResponse.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, acceptResponse.StatusCode);
-        Assert.Single(await GetOutboxAsync(workOrderId));
+        Assert.Equal(2, (await GetOutboxAsync(workOrderId)).Count);
     }
 
     [Fact]
