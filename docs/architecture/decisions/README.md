@@ -46,3 +46,4 @@
 | [021](021-role-based-work-order-lists.md) | Ролевые списки нарядов и карточка | Принято |
 | [022](022-command-responses-without-full-card.md) | Ответы команд не возвращают полную карточку наряда | Принято |
 | [023](023-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |
+| [024](024-frontend-blazor-wasm.md) | Клиентское приложение: Blazor WASM и раздача через шлюз | Принято |
