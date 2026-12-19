@@ -29,6 +29,7 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="Completion">Последний отчёт о выполнении, если он уже отправлен.</param>
 /// <param name="AddressText">Адрес инцидента — снимок наряда.</param>
 /// <param name="ContractorName">Отображаемое название организации; заполняется read-запросом карточки.</param>
+/// <param name="Complaint">Претензия, по которой создан наряд, если он является повторной работой.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -57,7 +58,19 @@ public sealed record WorkOrderView(
     WorkOrderAssignmentView? Assignment = null,
     WorkOrderCompletionView? Completion = null,
     string? AddressText = null,
-    string? ContractorName = null);
+    string? ContractorName = null,
+    ResidentComplaintView? Complaint = null);
+
+/// <summary>Претензия жителя в карточке созданного по ней наряда.</summary>
+/// <param name="Id">Идентификатор претензии.</param>
+/// <param name="SourceWorkOrderId">Исходный закрытый наряд.</param>
+/// <param name="Comment">Комментарий жителя.</param>
+/// <param name="DecidedAt">Момент решения жителя.</param>
+public sealed record ResidentComplaintView(
+    Guid Id,
+    Guid SourceWorkOrderId,
+    string? Comment,
+    DateTimeOffset DecidedAt);
 
 /// <summary>Текущее назначение исполнителей в карточке наряда.</summary>
 /// <param name="Id">Идентификатор назначения.</param>

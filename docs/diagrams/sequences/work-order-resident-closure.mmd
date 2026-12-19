@@ -34,18 +34,23 @@ sequenceDiagram
         INC->>INC: окно Rejected, RESIDENT_DECISION Rejected,<br/>Incident InProgress
         INC->>K: ResidentDecisionReceived(incidentId, sourceWorkOrderId,<br/>residentId, Rejected, comment, decidedAt)
         K-->>AUD: журнал
-        K-->>DIS: Ожидающая претензия исходной организации
-
-        Note over DIS,ADM: C-05 и C-07 — следующие задачи
-        alt Диспетчер исходной УК принимает претензию
-            OD->>DIS: Принять претензию
-            DIS->>K: C-05: WorkOrderAssigned для нового WorkOrder<br/>исходной организации с новым SLA
-            Note over DIS: Старый WorkOrder остаётся Closed/Resolved
-        else Диспетчер оспаривает претензию
-            OD->>DIS: Оспорить с обоснованием
-            DIS->>DIS: C-07: ManualReview(kind=ResidentDispute),<br/>новый WorkOrder пока не создаётся
-            ADM->>DIS: C-08: Rework / ReassignContractor /<br/>ConfirmCompletion / CancelIncident
-            Note over DIS: Rework и ReassignContractor создают новый WorkOrder;<br/>ConfirmCompletion и CancelIncident закрывают Incident с AdminDecision
+        K-->>DIS: C-05: сохранить претензию,<br/>проверить активный дубликат
+        DIS->>DIS: Блокировка категории; окно дубликатов от момента претензии
+        alt Активный дубликат найден
+            DIS->>DIS: Привязать спорный инцидент как Duplicate;<br/>новый наряд и SLA не создаются
+        else Подходящего наряда нет
+            DIS->>DIS: Создать WorkOrder исходной организации<br/>с новым SLA по последнему интервалу старого
+            Note over DIS: Старый WorkOrder остаётся Closed/Resolved<br/>Новый хранит sourceComplaintId
+            DIS->>K: WorkOrderAssigned
+            K-->>OD: Назначенный наряд с комментарием претензии
+            alt Диспетчер принимает наряд
+                OD->>DIS: accept
+                DIS->>DIS: Обычная работа по новому SLA
+            else Диспетчер отклоняет наряд
+                OD->>DIS: reject с причиной
+                DIS->>DIS: C-07: WorkOrder ManualReview,<br/>SLA остановлен; sourceComplaintId => ResidentDispute
+                Note over DIS,ADM: C-08 и решения мэрии — следующая задача
+            end
         end
     else Окно истекло без решения
         INC->>INC: C-06: окно Expired,<br/>Incident Closed/AutoTimeout

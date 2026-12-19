@@ -151,7 +151,8 @@ public sealed record WorkOrderListItem(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset AssignedAt,
-    DateTimeOffset? ClosedAt);
+    DateTimeOffset? ClosedAt,
+    bool IsResidentComplaint = false);
 
 /// <summary>Элемент списка собственных задач Worker/Foreman.</summary>
 public sealed record MyWorkOrderListItem(

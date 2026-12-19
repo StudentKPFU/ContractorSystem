@@ -23,6 +23,7 @@ public sealed class WorkOrderIncidentConfiguration : IEntityTypeConfiguration<Wo
         builder.Property(link => link.IncidentLongitude).HasColumnName("incident_longitude").IsRequired();
         builder.Property(link => link.IncidentAssetId).HasColumnName("incident_asset_id");
         builder.Property(link => link.IncidentRegisteredAt).HasColumnName("incident_registered_at").IsRequired();
+        builder.Property(link => link.IncidentAddressText).HasColumnName("incident_address_text").HasMaxLength(500);
         builder.Property(link => link.LinkType).HasColumnName("link_type").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(link => link.LinkedBy).HasColumnName("linked_by").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(link => link.LinkReason).HasColumnName("link_reason");

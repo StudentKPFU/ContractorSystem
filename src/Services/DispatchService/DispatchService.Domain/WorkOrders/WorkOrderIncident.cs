@@ -35,6 +35,9 @@ public sealed class WorkOrderIncident
     /// <summary>Момент регистрации инцидента — снимок.</summary>
     public DateTimeOffset IncidentRegisteredAt { get; private set; }
 
+    /// <summary>Адрес инцидента — снимок, необязателен.</summary>
+    public string? IncidentAddressText { get; private set; }
+
     /// <summary>Тип связи: первый инцидент или дубликат.</summary>
     public WorkOrderIncidentLinkType LinkType { get; private set; }
 
@@ -58,6 +61,7 @@ public sealed class WorkOrderIncident
     /// <param name="incidentAssetId">Объект инцидента, необязателен.</param>
     /// <param name="incidentRegisteredAt">Момент регистрации инцидента.</param>
     /// <param name="now">Момент создания связи.</param>
+    /// <param name="incidentAddressText">Адрес инцидента, необязателен.</param>
     /// <returns>Связь типа <see cref="WorkOrderIncidentLinkType.Primary"/>.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант связи.</exception>
     public static WorkOrderIncident LinkPrimary(
@@ -68,7 +72,8 @@ public sealed class WorkOrderIncident
         double incidentLongitude,
         Guid? incidentAssetId,
         DateTimeOffset incidentRegisteredAt,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? incidentAddressText = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(workOrderId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(incidentId, Guid.Empty);
@@ -83,6 +88,7 @@ public sealed class WorkOrderIncident
             IncidentLongitude = incidentLongitude,
             IncidentAssetId = incidentAssetId,
             IncidentRegisteredAt = incidentRegisteredAt,
+            IncidentAddressText = NormalizeAddressText(incidentAddressText),
             LinkType = WorkOrderIncidentLinkType.Primary,
             LinkedBy = WorkOrderIncidentLinkedBy.System,
             LinkReason = null,
@@ -102,6 +108,7 @@ public sealed class WorkOrderIncident
     /// <param name="incidentRegisteredAt">Момент регистрации инцидента.</param>
     /// <param name="reason">Причина совпадения по правилам дубликатов.</param>
     /// <param name="now">Момент создания связи.</param>
+    /// <param name="incidentAddressText">Адрес инцидента, необязателен.</param>
     /// <returns>Связь типа <see cref="WorkOrderIncidentLinkType.Duplicate"/>.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант связи.</exception>
     public static WorkOrderIncident LinkDuplicate(
@@ -113,7 +120,8 @@ public sealed class WorkOrderIncident
         Guid? incidentAssetId,
         DateTimeOffset incidentRegisteredAt,
         string reason,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? incidentAddressText = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(workOrderId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(incidentId, Guid.Empty);
@@ -129,10 +137,22 @@ public sealed class WorkOrderIncident
             IncidentLongitude = incidentLongitude,
             IncidentAssetId = incidentAssetId,
             IncidentRegisteredAt = incidentRegisteredAt,
+            IncidentAddressText = NormalizeAddressText(incidentAddressText),
             LinkType = WorkOrderIncidentLinkType.Duplicate,
             LinkedBy = WorkOrderIncidentLinkedBy.System,
             LinkReason = reason.Trim(),
             LinkedAt = now,
         };
+    }
+
+    private static string? NormalizeAddressText(string? addressText)
+    {
+        if (string.IsNullOrWhiteSpace(addressText))
+        {
+            return null;
+        }
+
+        var normalized = addressText.Trim();
+        return normalized.Length > 500 ? normalized[..500] : normalized;
     }
 }

@@ -226,14 +226,14 @@
       "partitionKey": "incidentId",
       "consumers": [
         {
-          "Dispatch Service": "при завершении C-05 — принять претензию и создать новый наряд"
+          "Dispatch Service": "сохранить претензию и сразу создать новый наряд исходной организации либо привязать инцидент к активному дубликату"
         },
         {
           "Audit Service": "журнал"
         }
       ],
       "producedWhen": "COMMIT транзакции претензии жителя",
-      "notes": "Только претензия. Подтверждение закрывает инцидент через IncidentClosed(ResidentConfirmed). sourceWorkOrderId — наряд, результат которого отклонён; Decision.Rejected открывает путь к C-05 после принятия претензии диспетчером."
+      "notes": "Только претензия. Подтверждение закрывает инцидент через IncidentClosed(ResidentConfirmed). sourceWorkOrderId — наряд, результат которого отклонён. Dispatch создаёт наряд сразу, с нормативом последнего интервала исходного наряда; окно дубликатов считается от момента получения претензии."
     },
     {
       "topic": "incident.events",
@@ -343,7 +343,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции отклонения",
-      "notes": "SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Отказ фиксируется в аудите без автоматического штрафа (ADR-012)."
+      "notes": "SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Для наряда с sourceComplaintId это ResidentDispute, иначе ContractorRejected. Отказ фиксируется в аудите без автоматического штрафа (ADR-012)."
     },
     {
       "topic": "work-order.events",

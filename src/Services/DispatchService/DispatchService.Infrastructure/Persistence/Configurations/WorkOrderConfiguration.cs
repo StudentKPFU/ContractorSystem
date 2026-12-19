@@ -1,3 +1,4 @@
+using DispatchService.Domain.Complaints;
 using DispatchService.Domain.WorkOrders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -38,6 +39,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.RejectedBy).HasColumnName("rejected_by");
         builder.Property(workOrder => workOrder.RejectionReason).HasColumnName("rejection_reason");
         builder.Property(workOrder => workOrder.ManualReviewReason).HasColumnName("manual_review_reason");
+        builder.Property(workOrder => workOrder.SourceComplaintId).HasColumnName("source_complaint_id");
         builder.Property(workOrder => workOrder.ResolvedAt).HasColumnName("resolved_at");
         builder.Property(workOrder => workOrder.ClosedAt).HasColumnName("closed_at");
         builder.Property(workOrder => workOrder.CloseReason)
@@ -74,5 +76,15 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder
             .HasIndex(workOrder => new { workOrder.ContractorId, workOrder.Status })
             .HasDatabaseName("ix_work_order_contractor_status");
+
+        builder
+            .HasOne<ResidentComplaint>()
+            .WithMany()
+            .HasForeignKey(workOrder => workOrder.SourceComplaintId)
+            .HasConstraintName("fk_work_order_source_complaint")
+            .OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasIndex(workOrder => workOrder.SourceComplaintId)
+            .HasDatabaseName("ix_work_order_source_complaint");
     }
 }

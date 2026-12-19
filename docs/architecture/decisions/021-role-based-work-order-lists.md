@@ -30,6 +30,9 @@
   снапшотятся (STUB-32).
 - В WorkOrder добавлен snapshot `AddressText` из `IncidentCreated`; старые наряды
   могут иметь `null`.
+- В карточке наряда есть необязательный блок претензии жителя (`complaintId`,
+  `sourceWorkOrderId`, `comment`, `decidedAt`), если наряд создан по претензии.
+  В списке Dispatcher/CityAdmin такой наряд помечается `isResidentComplaint`.
 - Списки используют page-based пагинацию из
   [api-pagination.md](../api-pagination.md).
 - Описание и вложения исходного инцидента остаются в Incident Service; UI
