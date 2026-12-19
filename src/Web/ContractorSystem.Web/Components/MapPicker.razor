@@ -1,7 +1,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div id="@_elementId" class="map-picker"></div>
+<div id="@_elementId" class="map-picker" style="height: 320px; width: 100%;"></div>
 <div class="map-actions">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                StartIcon="@Icons.Material.Filled.MyLocation" OnClick="LocateAsync">Моё местоположение</MudButton>
