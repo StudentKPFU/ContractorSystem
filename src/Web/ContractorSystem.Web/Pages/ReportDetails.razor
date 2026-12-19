@@ -78,6 +78,114 @@ else if (_report is not null)
             }
         </div>
 
+        @if (!string.IsNullOrEmpty(_actionError))
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_actionError</MudAlert>
+        }
+        @if (!string.IsNullOrEmpty(_actionMessage))
+        {
+            <MudAlert Severity="Severity.Success" Class="mt-3">@_actionMessage</MudAlert>
+        }
+
+        @if (_report.Incident.CurrentWindow is { } window)
+        {
+            <MudDivider Class="my-3" />
+            <div class="detail-header">
+                <MudText Typo="Typo.subtitle2">Решение по инциденту</MudText>
+                <MudChip T="string" Size="Size.Small" Color="@StatusLabels.ComplaintWindowColor(window.Status)">
+                    @StatusLabels.ComplaintWindow(window.Status)
+                </MudChip>
+            </div>
+            <MudText Typo="Typo.body2" Class="mt-2">
+                Окно подтверждения: @window.OpenedAt.ToString("dd.MM.yyyy HH:mm") — @window.ExpiresAt.ToString("dd.MM.yyyy HH:mm")
+                @if (window.ClosedAt is { } windowClosedAt)
+                {
+                    <text>; закрыто @windowClosedAt.ToString("dd.MM.yyyy HH:mm")</text>
+                }
+            </MudText>
+
+            @if (window.Status == "Open" && _report.Incident.Status == "AwaitingResident")
+            {
+                <MudText Typo="Typo.body2" Class="mt-2">
+                    Устранение выполнено. Подтвердите его или заявите претензию до @window.ExpiresAt.ToString("dd.MM.yyyy HH:mm").
+                </MudText>
+
+                @if (!_confirming && !_showRejectForm)
+                {
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="StartConfirm" Disabled="@_deciding">
+                            Подтвердить устранение
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="StartReject" Disabled="@_deciding">
+                            Заявить претензию
+                        </MudButton>
+                    </div>
+                }
+
+                @if (_confirming)
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-2">
+                        Подтвердить устранение и закрыть инцидент? Отменить решение после отправки нельзя.
+                    </MudAlert>
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="ConfirmAsync" Disabled="@_deciding">
+                            @(_deciding ? "Отправка…" : "Да, подтвердить")
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="CancelDecision" Disabled="@_deciding">Отмена</MudButton>
+                    </div>
+                }
+
+                @if (_showRejectForm)
+                {
+                    <MudTextField T="string" Label="Что не так с выполненными работами" @bind-Value="_rejectComment" Lines="3"
+                                  Class="mt-2" Disabled="@_deciding"
+                                  Error="@(!string.IsNullOrEmpty(_rejectCommentError))" ErrorText="@_rejectCommentError"
+                                  HelperText="Обязательно, до 2000 символов" />
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="RejectAsync" Disabled="@_deciding">
+                            @(_deciding ? "Отправка…" : "Отправить претензию")
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="CancelDecision" Disabled="@_deciding">Отмена</MudButton>
+                    </div>
+                }
+            }
+            else if (string.IsNullOrEmpty(_actionMessage))
+            {
+                @if (window.Status == "Confirmed")
+                {
+                    <MudAlert Severity="Severity.Success" Class="mt-2">Устранение подтверждено жителем.</MudAlert>
+                }
+                else if (window.Status == "Rejected")
+                {
+                    <MudAlert Severity="Severity.Info" Class="mt-2">Претензия отправлена — на инцидент будет создан новый наряд.</MudAlert>
+                }
+                else if (window.Status == "Expired")
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-2">Окно подтверждения истекло без решения жителя.</MudAlert>
+                }
+            }
+        }
+
+        @if (_report.Incident.Decisions is { Count: > 0 } decisions)
+        {
+            <MudDivider Class="my-3" />
+            <MudText Typo="Typo.subtitle2">История решений жителя</MudText>
+            <div class="attachment-list">
+                @foreach (var decision in decisions.OrderByDescending(item => item.DecidedAt))
+                {
+                    <div>
+                        <MudText Typo="Typo.body2">
+                            @StatusLabels.ResidentDecision(decision.Decision) — @decision.DecidedAt.ToString("dd.MM.yyyy HH:mm")
+                        </MudText>
+                        @if (!string.IsNullOrWhiteSpace(decision.Comment))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@decision.Comment</MudText>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
         @if (_report.AttachmentIds.Count > 0)
         {
             <MudDivider Class="my-3" />
@@ -112,6 +220,14 @@ else if (_report is not null)
     private IReadOnlyDictionary<string, string> _assetKindNames = new Dictionary<string, string>();
     private readonly Dictionary<Guid, string> _attachmentUrls = [];
 
+    private bool _confirming;
+    private bool _showRejectForm;
+    private bool _deciding;
+    private string _rejectComment = string.Empty;
+    private string? _rejectCommentError;
+    private string? _actionError;
+    private string? _actionMessage;
+
     /// <summary>Идентификатор обращения из маршрута.</summary>
     [Parameter]
     public Guid ReportId { get; set; }
@@ -123,6 +239,13 @@ else if (_report is not null)
         _attachmentsError = null;
         _report = null;
         _attachmentUrls.Clear();
+        _confirming = false;
+        _showRejectForm = false;
+        _deciding = false;
+        _rejectComment = string.Empty;
+        _rejectCommentError = null;
+        _actionError = null;
+        _actionMessage = null;
 
         await LoadNamesAsync();
 
@@ -196,6 +319,139 @@ else if (_report is not null)
             {
                 _attachmentsError = "Не удалось получить ссылки на вложения.";
             }
+        }
+    }
+
+    private void StartConfirm()
+    {
+        _confirming = true;
+        _showRejectForm = false;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void StartReject()
+    {
+        _showRejectForm = true;
+        _confirming = false;
+        _rejectCommentError = null;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void CancelDecision()
+    {
+        _confirming = false;
+        _showRejectForm = false;
+        _rejectCommentError = null;
+        _actionError = null;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (_report is null || _deciding)
+        {
+            return;
+        }
+
+        _deciding = true;
+        _actionError = null;
+        _actionMessage = null;
+
+        try
+        {
+            await Api.PostAsync<ResidentDecisionResultDto>(
+                $"/api/incident/api/v1/incidents/{_report.IncidentId}/confirm");
+
+            _confirming = false;
+            _actionMessage = "Устранение подтверждено. Инцидент закрыт.";
+            await RefreshReportAsync();
+        }
+        catch (ApiException exception)
+        {
+            _actionError = exception.Message;
+            await RefreshReportAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _actionError = "Не удалось отправить решение: нет соединения с сервером.";
+        }
+        finally
+        {
+            _deciding = false;
+        }
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_report is null || _deciding)
+        {
+            return;
+        }
+
+        _actionError = null;
+        _actionMessage = null;
+
+        var comment = _rejectComment?.Trim() ?? string.Empty;
+        if (comment.Length == 0)
+        {
+            _rejectCommentError = "Опишите, что не так с выполненными работами.";
+            return;
+        }
+
+        if (comment.Length > 2000)
+        {
+            _rejectCommentError = "Комментарий не должен быть длиннее 2000 символов.";
+            return;
+        }
+
+        _rejectCommentError = null;
+        _deciding = true;
+
+        try
+        {
+            await Api.PostAsync<RejectIncidentRequest, ResidentDecisionResultDto>(
+                $"/api/incident/api/v1/incidents/{_report.IncidentId}/reject",
+                new RejectIncidentRequest(comment));
+
+            _showRejectForm = false;
+            _rejectComment = string.Empty;
+            _actionMessage = "Претензия отправлена. На инцидент будет создан новый наряд.";
+            await RefreshReportAsync();
+        }
+        catch (ApiException exception)
+        {
+            _actionError = exception.Message;
+            await RefreshReportAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _actionError = "Не удалось отправить претензию: нет соединения с сервером.";
+        }
+        finally
+        {
+            _deciding = false;
+        }
+    }
+
+    private async Task RefreshReportAsync()
+    {
+        if (_report is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _report = await Api.GetAsync<ReportCard>($"/api/incident/api/v1/reports/{ReportId}");
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось обновить обращение: нет соединения с сервером.";
         }
     }
 

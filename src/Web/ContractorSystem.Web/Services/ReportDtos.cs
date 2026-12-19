@@ -44,7 +44,37 @@ public sealed record IncidentSummary(
     [property: JsonPropertyName("closeReason")] string? CloseReason,
     [property: JsonPropertyName("registeredAt")] DateTimeOffset RegisteredAt,
     [property: JsonPropertyName("resolvedAt")] DateTimeOffset? ResolvedAt,
+    [property: JsonPropertyName("closedAt")] DateTimeOffset? ClosedAt,
+    [property: JsonPropertyName("currentWindow")] ComplaintWindowDto? CurrentWindow = null,
+    [property: JsonPropertyName("decisions")] IReadOnlyList<ResidentDecisionDto>? Decisions = null);
+
+/// <summary>Окно подтверждения жителем в API.</summary>
+public sealed record ComplaintWindowDto(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("sourceWorkOrderId")] Guid SourceWorkOrderId,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("openedAt")] DateTimeOffset OpenedAt,
+    [property: JsonPropertyName("expiresAt")] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("closedAt")] DateTimeOffset? ClosedAt);
+
+/// <summary>Решение жителя по окну подтверждения.</summary>
+public sealed record ResidentDecisionDto(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("decision")] string Decision,
+    [property: JsonPropertyName("comment")] string? Comment,
+    [property: JsonPropertyName("decidedAt")] DateTimeOffset DecidedAt);
+
+/// <summary>Запрос претензии жителя к результату работ.</summary>
+public sealed record RejectIncidentRequest(
+    [property: JsonPropertyName("comment")] string Comment);
+
+/// <summary>Ответ на решение жителя по инциденту.</summary>
+public sealed record ResidentDecisionResultDto(
+    [property: JsonPropertyName("incidentId")] Guid IncidentId,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("closeReason")] string? CloseReason,
+    [property: JsonPropertyName("closedAt")] DateTimeOffset? ClosedAt,
+    [property: JsonPropertyName("currentWindow")] ComplaintWindowDto? CurrentWindow);
 
 /// <summary>Запрос на регистрацию обращения.</summary>
 public sealed record CreateReportRequest(
