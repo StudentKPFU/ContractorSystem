@@ -5,6 +5,9 @@
   <Folder Name="/Client/">
     <Project Path="src/Client/Client/Client.csproj" />
   </Folder>
+  <Folder Name="/Web/">
+    <Project Path="src/Web/ContractorSystem.Web/ContractorSystem.Web.csproj" />
+  </Folder>
   <Folder Name="/Contracts/">
     <Project Path="src/Contracts/Contracts.Common/Contracts.Common.csproj" />
     <Project Path="src/Contracts/Contracts.Events/Contracts.Events.csproj" />

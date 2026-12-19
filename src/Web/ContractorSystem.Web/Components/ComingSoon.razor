@@ -1,0 +1,23 @@
+<MudPaper Class="pa-6" Elevation="1">
+    <MudText Typo="Typo.h5">@Title</MudText>
+    <MudText Typo="Typo.body1" Class="mt-2">@Description</MudText>
+    <MudDivider Class="my-4" />
+    <MudText Typo="Typo.subtitle2">Планируемые разделы</MudText>
+    <ul class="pl-4 mt-2">
+        @foreach (var item in Items)
+        {
+            <li><MudText Typo="Typo.body2">@item</MudText></li>
+        }
+    </ul>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Description { get; set; } = "Раздел в разработке.";
+
+    [Parameter]
+    public IReadOnlyList<string> Items { get; set; } = [];
+}

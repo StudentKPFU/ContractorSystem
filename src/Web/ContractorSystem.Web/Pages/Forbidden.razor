@@ -1,0 +1,8 @@
+@page "/forbidden"
+@attribute [Authorize]
+
+<MudPaper Class="pa-6" Elevation="1">
+    <MudText Typo="Typo.h5">Нет доступа</MudText>
+    <MudText Typo="Typo.body1" Class="mt-2">У вашей учётной записи нет прав на этот раздел.</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" Href="/">На главную</MudButton>
+</MudPaper>

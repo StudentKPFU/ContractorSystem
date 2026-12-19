@@ -1,0 +1,25 @@
+.loading {
+    margin: 2rem;
+    font-family: system-ui, sans-serif;
+    font-size: 1rem;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1000;
+    padding: 0.6rem 1.25rem;
+    background: #ffffe0;
+    box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.2);
+    font-family: system-ui, sans-serif;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.75rem;
+    cursor: pointer;
+}

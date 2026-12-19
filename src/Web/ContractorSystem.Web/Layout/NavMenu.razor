@@ -1,0 +1,66 @@
+<MudNavMenu>
+    <AuthorizeView Context="authState">
+        <Authorized>
+            <MudText Typo="Typo.overline" Class="px-4 pt-2">@RoleTitle(authState.User)</MudText>
+            <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Главная</MudNavLink>
+            @foreach (var item in PlannedSections(authState.User))
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-1">@item</MudText>
+            }
+        </Authorized>
+    </AuthorizeView>
+</MudNavMenu>
+
+@code {
+    private static string RoleTitle(ClaimsPrincipal user)
+    {
+        if (user.IsInRole(AppRoles.Resident))
+        {
+            return "Житель";
+        }
+
+        if (user.IsInRole(AppRoles.Dispatcher))
+        {
+            return "Диспетчер";
+        }
+
+        if (user.IsInRole(AppRoles.Worker) || user.IsInRole(AppRoles.Foreman))
+        {
+            return "Исполнитель";
+        }
+
+        if (user.IsInRole(AppRoles.CityAdmin))
+        {
+            return "Администрация";
+        }
+
+        return "Пользователь";
+    }
+
+    private static IReadOnlyList<string> PlannedSections(ClaimsPrincipal user)
+    {
+        var sections = new List<string>();
+
+        if (user.IsInRole(AppRoles.Resident))
+        {
+            sections.AddRange(["Новое обращение", "Мои обращения"]);
+        }
+
+        if (user.IsInRole(AppRoles.Dispatcher))
+        {
+            sections.AddRange(["Очередь нарядов", "Карточка наряда"]);
+        }
+
+        if (user.IsInRole(AppRoles.Worker) || user.IsInRole(AppRoles.Foreman))
+        {
+            sections.AddRange(["Мои задачи", "Отчёт о выполнении"]);
+        }
+
+        if (user.IsInRole(AppRoles.CityAdmin))
+        {
+            sections.Add("Очередь ручного разбора");
+        }
+
+        return sections;
+    }
+}

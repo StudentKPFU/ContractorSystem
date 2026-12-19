@@ -1,0 +1,69 @@
+@inject AuthService Auth
+
+@if (_user is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (_user.IsInRole(AppRoles.Resident))
+{
+    <ComingSoon Title="Рабочее место жителя" Items="@ResidentSections" />
+}
+else if (_user.IsInRole(AppRoles.Dispatcher))
+{
+    <ComingSoon Title="Рабочее место диспетчера" Items="@DispatcherSections" />
+}
+else if (_user.IsInRole(AppRoles.Worker) || _user.IsInRole(AppRoles.Foreman))
+{
+    <ComingSoon Title="Рабочее место исполнителя" Items="@WorkerSections" />
+}
+else if (_user.IsInRole(AppRoles.CityAdmin))
+{
+    <ComingSoon Title="Рабочее место администрации" Items="@AdminSections" />
+}
+else
+{
+    <MudPaper Class="pa-6" Elevation="1">
+        <MudText Typo="Typo.h5">Нет доступа</MudText>
+        <MudText Typo="Typo.body1" Class="mt-2">У вашей учётной записи нет роли для работы в системе.</MudText>
+        <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-4" OnClick="Auth.Logout">Выйти</MudButton>
+    </MudPaper>
+}
+
+@code {
+    private static readonly IReadOnlyList<string> ResidentSections =
+    [
+        "Новое обращение: категория, описание, карта, фото",
+        "Мои обращения и статусы",
+        "Подтверждение устранения или претензия",
+    ];
+
+    private static readonly IReadOnlyList<string> DispatcherSections =
+    [
+        "Очередь нарядов",
+        "Принятие и отклонение наряда",
+        "Назначение и переназначение исполнителей",
+    ];
+
+    private static readonly IReadOnlyList<string> WorkerSections =
+    [
+        "Мои задачи",
+        "Начало работ",
+        "Отчёт о выполнении с фото и актом",
+    ];
+
+    private static readonly IReadOnlyList<string> AdminSections =
+    [
+        "Очередь ручного разбора",
+        "Решения по ручному разбору",
+    ];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = AuthState is null ? null : (await AuthState).User;
+    }
+}
