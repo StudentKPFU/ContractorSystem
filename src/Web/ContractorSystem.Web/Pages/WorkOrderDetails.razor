@@ -5,6 +5,7 @@
 @inject WorkOrderActionsService Actions
 @inject CatalogService Catalog
 @inject FileUploadService Uploads
+@inject NotificationHubService Notifications
 
 <div class="page-header">
     <MudText Typo="Typo.h5">Карточка наряда</MudText>
@@ -539,8 +540,22 @@
 
     protected override void OnInitialized()
     {
+        Notifications.EntityChanged += OnEntityChanged;
         _pollingCts = new CancellationTokenSource();
         _ = PollAsync(_pollingCts.Token);
+    }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        var relevant = signal.EntityId == WorkOrderId
+            || signal.RelatedId == WorkOrderId
+            || signal.Type.StartsWith("ManualReview", StringComparison.Ordinal)
+            || signal.Type == "SlaViolationDetected";
+
+        if (relevant)
+        {
+            _ = InvokeAsync(SilentRefreshAsync);
+        }
     }
 
     protected override async Task OnParametersSetAsync()
@@ -933,6 +948,7 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        Notifications.EntityChanged -= OnEntityChanged;
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
     }

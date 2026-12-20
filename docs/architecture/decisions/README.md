@@ -48,3 +48,4 @@
 | [023](023-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |
 | [024](024-frontend-blazor-wasm.md) | Клиентское приложение: Blazor WASM и раздача через шлюз | Принято |
 | [025](025-dispatcher-work-order-queue-extensions.md) | Расширение API очереди и карточки наряда для панели диспетчера | Принято |
+| [026](026-notify-signalr-signals-mvp.md) | SignalR-сигналы Notify без хранения и email в MVP | Принято |

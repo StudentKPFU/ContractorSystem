@@ -14,6 +14,7 @@
 2. Изучите [docs/domain/glossary.md](docs/domain/glossary.md) — единый язык проекта.
 3. Посмотрите [docs/architecture/overview.md](docs/architecture/overview.md) — архитектура.
 4. Проверьте [docs/domain/mvp-scope.md](docs/domain/mvp-scope.md) — что входит в MVP.
+5. Полный справочник эндпоинтов — [API.md](API.md).
 
 ## Структура репозитория
 

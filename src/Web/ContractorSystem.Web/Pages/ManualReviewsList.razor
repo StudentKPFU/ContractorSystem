@@ -1,0 +1,285 @@
+@page "/manual-reviews"
+@attribute [Authorize(Roles = AppRoles.CityAdmin)]
+@implements IDisposable
+@inject ManualReviewService Reviews
+@inject CatalogService Catalog
+@inject NotificationHubService Notifications
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Очередь ручного разбора</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReloadAsync"
+               Disabled="@_loading" StartIcon="@Icons.Material.Filled.Refresh">Обновить</MudButton>
+</div>
+
+<div class="scope-row">
+    <MudButton Variant="@(_status == "Open" ? Variant.Filled : Variant.Outlined)"
+               Color="Color.Primary" Size="Size.Small"
+               OnClick='@(() => SelectStatusAsync("Open"))'>Ожидают решения</MudButton>
+    <MudButton Variant="@(_status == "Decided" ? Variant.Filled : Variant.Outlined)"
+               Color="Color.Primary" Size="Size.Small"
+               OnClick='@(() => SelectStatusAsync("Decided"))'>Решённые</MudButton>
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+<MudPaper Class="pa-3 mb-3" Elevation="1">
+    <MudSelect T="string" Label="Вид разбора" Value="_kind"
+               ValueChanged="OnKindChangedAsync" Dense="true">
+        <MudSelectItem T="string" Value="@string.Empty">Все виды</MudSelectItem>
+        @foreach (var kind in Kinds)
+        {
+            <MudSelectItem T="string" Value="@kind">@StatusLabels.ManualReviewKind(kind)</MudSelectItem>
+        }
+    </MudSelect>
+</MudPaper>
+
+<MudDataGrid @ref="_grid" T="ManualReviewListItemDto" ServerData="LoadServerData" Dense="true" Hover="true"
+             SortMode="SortMode.None">
+    <Columns>
+        <TemplateColumn Title="Открыт" Sortable="false">
+            <CellTemplate>@context.Item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Вид" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@StatusLabels.ManualReviewKindColor(context.Item.Kind)">
+                    @StatusLabels.ManualReviewKind(context.Item.Kind)
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Категория" Sortable="false">
+            <CellTemplate>@CategoryName(context.Item.CategoryCode)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Адрес" Sortable="false">
+            <CellTemplate>@(context.Item.AddressText ?? "—")</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Подрядчик" Sortable="false">
+            <CellTemplate>@OrganizationName(context.Item.ContractorId)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Причина" Sortable="false">
+            <CellTemplate>
+                <MudText Typo="Typo.caption">@context.Item.Reason</MudText>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Статус" Sortable="false">
+            <CellTemplate>
+                <div>
+                    <MudChip T="string" Size="Size.Small" Color="@StatusLabels.ManualReviewStatusColor(context.Item.Status)">
+                        @StatusLabels.ManualReviewStatus(context.Item.Status)
+                    </MudChip>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(context.Item.Decision))
+                {
+                    <div class="mt-1">
+                        <MudText Typo="Typo.caption">@StatusLabels.ManualReviewDecision(context.Item.Decision)</MudText>
+                    </div>
+                }
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" Sortable="false">
+            <CellTemplate>
+                <MudButton Variant="Variant.Text" Color="Color.Primary"
+                           Href="@($"/manual-reviews/{context.Item.Id}")">Открыть</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <NoRecordsContent>
+        <MudText Class="pa-4">Ручных разборов по выбранным условиям нет.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="ManualReviewListItemDto" PageSizeOptions="@(new[] { 10, 20, 50 })"
+                          RowsPerPageString="Строк на странице:"
+                          InfoFormat="{first_item}–{last_item} из {all_items}"
+                          AllItemsText="{all_items} всего" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private static readonly string[] Kinds =
+    [
+        "ContractorRejected",
+        "ResidentDispute",
+        "Other",
+    ];
+
+    private MudDataGrid<ManualReviewListItemDto>? _grid;
+    private IReadOnlyList<CategoryItem> _categories = [];
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private IReadOnlyDictionary<Guid, string> _organizationNames = new Dictionary<Guid, string>();
+    private string _status = "Open";
+    private string _kind = string.Empty;
+    private bool _loading;
+    private string? _error;
+    private CancellationTokenSource? _pollingCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCatalogsAsync();
+        Notifications.EntityChanged += OnEntityChanged;
+        _pollingCts = new CancellationTokenSource();
+        _ = PollAsync(_pollingCts.Token);
+    }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        if (signal.Type.StartsWith("ManualReview", StringComparison.Ordinal)
+            || signal.Type == "WorkOrderRejectedByContractor")
+        {
+            _ = InvokeAsync(SilentRefreshAsync);
+        }
+    }
+
+    private async Task LoadCatalogsAsync()
+    {
+        try
+        {
+            _categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = _categories.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Названия категорий не критичны: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Названия категорий не критичны: покажем код.
+        }
+
+        try
+        {
+            var snapshot = await Catalog.GetOrganizationsSnapshotAsync();
+            _organizationNames = (snapshot.Organizations ?? [])
+                .ToDictionary(item => item.Id, item => item.LegalName);
+        }
+        catch (ApiException)
+        {
+            // Названия организаций не критичны: покажем короткий идентификатор.
+        }
+        catch (HttpRequestException)
+        {
+            // Названия организаций не критичны: покажем короткий идентификатор.
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(SilentRefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Компонент закрыт или заменён.
+        }
+    }
+
+    private async Task SilentRefreshAsync()
+    {
+        if (_loading || _grid is null)
+        {
+            return;
+        }
+
+        await _grid.ReloadServerData();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ReloadAsync()
+    {
+        _error = null;
+
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SelectStatusAsync(string status)
+    {
+        if (_status == status)
+        {
+            return;
+        }
+
+        _status = status;
+        await ReloadAsync();
+    }
+
+    private async Task OnKindChangedAsync(string? value)
+    {
+        _kind = value ?? string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task<GridData<ManualReviewListItemDto>> LoadServerData(
+        GridState<ManualReviewListItemDto> state,
+        CancellationToken cancellationToken)
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            var query = new ManualReviewListQuery(
+                Status: _status,
+                Kind: string.IsNullOrWhiteSpace(_kind) ? null : _kind,
+                Page: state.Page + 1,
+                PageSize: state.PageSize > 0 ? state.PageSize : 20);
+
+            var result = await Reviews.GetListAsync(query, cancellationToken);
+
+            return new GridData<ManualReviewListItemDto>
+            {
+                Items = result.Items,
+                TotalItems = result.TotalCount,
+            };
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить очередь ручного разбора: нет соединения с сервером.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+
+        return new GridData<ManualReviewListItemDto> { Items = [], TotalItems = 0 };
+    }
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private string OrganizationName(Guid contractorId)
+    {
+        if (contractorId == Guid.Empty)
+        {
+            return "—";
+        }
+
+        return _organizationNames.TryGetValue(contractorId, out var name)
+            ? name
+            : $"Организация {contractorId.ToString("N")[..8]}";
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Notifications.EntityChanged -= OnEntityChanged;
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+    }
+}

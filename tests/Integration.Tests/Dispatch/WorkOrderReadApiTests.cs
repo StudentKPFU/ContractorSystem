@@ -518,7 +518,7 @@ public sealed class WorkOrderReadApiTests(PostgresFixture postgres) : IAsyncLife
             _workerId,
             leadWorkerId: _workerId,
             note: "Done",
-            attachmentIds: [],
+            attachmentIds: [Guid.CreateVersion7()],
             submittedAt: now);
         workOrder.SubmitCompletion(completion, now);
         return completion;

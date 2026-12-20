@@ -12,9 +12,13 @@
             {
                 <MudNavLink Href="/work-orders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">Очередь нарядов</MudNavLink>
             }
-            @foreach (var item in PlannedSections(authState.User))
+            @if (authState.User.IsInRole(AppRoles.Worker) || authState.User.IsInRole(AppRoles.Foreman))
             {
-                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-1">@item</MudText>
+                <MudNavLink Href="/tasks" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.TaskAlt">Мои задачи</MudNavLink>
+            }
+            @if (authState.User.IsInRole(AppRoles.CityAdmin))
+            {
+                <MudNavLink Href="/manual-reviews" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Gavel">Ручной разбор</MudNavLink>
             }
         </Authorized>
     </AuthorizeView>
@@ -44,22 +48,5 @@
         }
 
         return "Пользователь";
-    }
-
-    private static IReadOnlyList<string> PlannedSections(ClaimsPrincipal user)
-    {
-        var sections = new List<string>();
-
-        if (user.IsInRole(AppRoles.Worker) || user.IsInRole(AppRoles.Foreman))
-        {
-            sections.AddRange(["Мои задачи", "Отчёт о выполнении"]);
-        }
-
-        if (user.IsInRole(AppRoles.CityAdmin))
-        {
-            sections.Add("Очередь ручного разбора");
-        }
-
-        return sections;
     }
 }

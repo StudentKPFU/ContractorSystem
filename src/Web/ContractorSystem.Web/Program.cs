@@ -16,6 +16,8 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<FileUploadService>();
 builder.Services.AddScoped<WorkOrderService>();
 builder.Services.AddScoped<WorkOrderActionsService>();
+builder.Services.AddScoped<ManualReviewService>();
+builder.Services.AddScoped<NotificationHubService>();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthStateProvider>();
 builder.Services.AddScoped<AuthService>();

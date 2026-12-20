@@ -29,5 +29,6 @@
     <ProjectReference Include="..\..\src\Services\NSIService\NSIService.Infrastructure\NSIService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\AuditService\AuditService.Infrastructure\AuditService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Services\AuditService\AuditService.Api\AuditService.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\NotifyService\NotifyService.Application\NotifyService.Application.csproj" />
   </ItemGroup>
 </Project>

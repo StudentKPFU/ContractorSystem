@@ -1,7 +1,9 @@
 @page "/reports"
 @attribute [Authorize(Roles = AppRoles.Resident)]
+@implements IDisposable
 @inject ApiClient Api
 @inject CatalogService Catalog
+@inject NotificationHubService Notifications
 
 <div class="page-header">
     <MudText Typo="Typo.h5">Мои обращения</MudText>
@@ -86,6 +88,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Notifications.EntityChanged += OnEntityChanged;
+
         try
         {
             var categories = await Catalog.GetCategoriesAsync();
@@ -99,6 +103,30 @@
         {
             // Названия категорий не критичны для списка: покажем код.
         }
+    }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        if (signal.Type is "IncidentCreated" or "IncidentRejected" or "ResidentDecisionReceived"
+            or "IncidentClosed" or "WorkOrderAssigned" or "WorkOrderClosed")
+        {
+            _ = InvokeAsync(ReloadAsync);
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.ReloadServerData();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Notifications.EntityChanged -= OnEntityChanged;
     }
 
     private string CategoryName(string code)

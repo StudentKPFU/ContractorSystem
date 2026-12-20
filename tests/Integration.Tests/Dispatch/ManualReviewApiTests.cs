@@ -237,6 +237,23 @@ public sealed class ManualReviewApiTests(PostgresFixture postgres) : IAsyncLifet
     }
 
     [Fact]
+    public async Task CityWorkOrderCard_CityAdminSeesFullCard()
+    {
+        var seed = await SeedReviewAsync(ManualReviewKind.ResidentDispute, withDuplicate: true);
+
+        var response = await SendAsync(
+            HttpMethod.Get,
+            $"/api/v1/city/work-orders/{seed.WorkOrderId}",
+            "CityAdmin");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var card = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        Assert.NotNull(card);
+        Assert.Equal(seed.WorkOrderId, card!.Id);
+        Assert.Equal(seed.PrimaryIncidentId, card.PrimaryIncidentId);
+    }
+
+    [Fact]
     public async Task Other_WithoutSla_ReassignResolvesCurrentNorm()
     {
         await SeedEligibleOrganizationAsync(_otherContractorId, "PERM");

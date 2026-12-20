@@ -1,5 +1,8 @@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
 @inject AuthService Auth
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NotificationHubService Notifications
 
 <MudLayout>
     <MudAppBar Elevation="1">
@@ -25,4 +28,26 @@
 
 @code {
     private bool _drawerOpen = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthStateProvider.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated == true)
+            {
+                await Notifications.StartAsync();
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // SignalR недоступен — экраны продолжают работать по polling-фолбэку.
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await Notifications.DisposeAsync();
+    }
 }

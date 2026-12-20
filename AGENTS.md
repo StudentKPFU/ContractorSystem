@@ -20,7 +20,7 @@ Keycloak/OpenLDAP. Репозиторий **docs-first**: код и докуме
 
 - `ContractorSystem.slnx` — решение (slnx, не .sln).
 - `src/Contracts/` — `Common`, `Events` (конверт, топики, тела событий `*V1`), `Messaging` (Outbox/Inbox/Kafka), `Nsi` (gRPC proto).
-- `src/Services/<Name>Service/{Domain,Application,Infrastructure,Api}` — сервисы. Реальный код: Incident, Dispatch, NSI, FileStorage, Audit (журнал в ClickHouse). Заготовки: Billing, Notify.
+- `src/Services/<Name>Service/{Domain,Application,Infrastructure,Api}` — сервисы. Реальный код: Incident, Dispatch, NSI, FileStorage, Audit (журнал в ClickHouse), Notify (SignalR-сигналы). Заготовки: Billing.
 - `src/Web/ContractorSystem.Web/` — клиентское приложение Blazor WASM + MudBlazor (UI для всех ролей, ADR-024).
 - `src/ApiGateway/` — YARP-шлюз с Keycloak OIDC (порт 5233): раздача клиента, MVC-контроллеры в `Controllers/`. `src/Client/` — dev-only консоль ручного теста API, не production UI.
 - `tests/` — `Domain.Tests`, `Contract.Tests`, `Integration.Tests` (Testcontainers), `Architecture.Tests` (пустая заготовка).

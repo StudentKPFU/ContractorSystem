@@ -138,6 +138,30 @@ public sealed record WorkOrderCompletionDto(
     [property: JsonPropertyName("leadWorkerName")] string? LeadWorkerName,
     [property: JsonPropertyName("reviewedByName")] string? ReviewedByName);
 
+/// <summary>Страница списка собственных задач исполнителя.</summary>
+public sealed record PagedMyWorkOrders(
+    [property: JsonPropertyName("items")] IReadOnlyList<MyWorkOrderListItemDto> Items,
+    [property: JsonPropertyName("page")] int Page,
+    [property: JsonPropertyName("pageSize")] int PageSize,
+    [property: JsonPropertyName("totalCount")] int TotalCount,
+    [property: JsonPropertyName("totalPages")] int TotalPages);
+
+/// <summary>Элемент списка собственных задач исполнителя.</summary>
+public sealed record MyWorkOrderListItemDto(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("primaryIncidentId")] Guid PrimaryIncidentId,
+    [property: JsonPropertyName("categoryCode")] string CategoryCode,
+    [property: JsonPropertyName("addressText")] string? AddressText,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("priority")] string? Priority,
+    [property: JsonPropertyName("sla")] WorkOrderSlaListItemDto? Sla,
+    [property: JsonPropertyName("myRole")] string? MyRole,
+    [property: JsonPropertyName("teamId")] Guid? TeamId,
+    [property: JsonPropertyName("assignedAt")] DateTimeOffset AssignedAt,
+    [property: JsonPropertyName("latestCompletionStatus")] string? LatestCompletionStatus,
+    [property: JsonPropertyName("closeReason")] string? CloseReason,
+    [property: JsonPropertyName("closedAt")] DateTimeOffset? ClosedAt);
+
 /// <summary>Претензия жителя, по которой создан наряд.</summary>
 public sealed record ResidentComplaintDto(
     [property: JsonPropertyName("id")] Guid Id,

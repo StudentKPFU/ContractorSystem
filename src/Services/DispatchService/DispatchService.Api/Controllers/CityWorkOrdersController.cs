@@ -56,6 +56,43 @@ public sealed class CityWorkOrdersController(
         }
     }
 
+    /// <summary>Возвращает карточку любого наряда для администрации города.</summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpGet("{workOrderId:guid}")]
+    [ProducesResponseType(typeof(WorkOrderView), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCard(Guid workOrderId, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "В токене нет идентификатора пользователя.");
+        }
+
+        var actor = new WorkOrderActor(
+            userId,
+            currentUser.OrganizationId,
+            WorkOrderActorRole.CityAdmin);
+
+        try
+        {
+            return Ok(await readQuery.GetCardAsync(workOrderId, actor, cancellationToken));
+        }
+        catch (WorkOrderNotFoundException exception)
+        {
+            return ProblemResult(StatusCodes.Status404NotFound, "Наряд не найден", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Наряд недоступен", exception.Message);
+        }
+    }
+
     private static WorkOrderListFilter ToFilter(WorkOrderListRequest? request)
         => new(
             request?.Scope,

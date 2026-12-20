@@ -93,6 +93,11 @@ public sealed class WorkCompletion
             .OrderBy(attachmentId => attachmentId)
             .ToArray();
 
+        if (normalizedAttachmentIds.Length == 0)
+        {
+            throw new ArgumentException("Отчёт должен содержать хотя бы одно вложение.", nameof(attachmentIds));
+        }
+
         if (normalizedAttachmentIds.Length > MaxAttachments)
         {
             throw new ArgumentException(
