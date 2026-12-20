@@ -858,6 +858,84 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                     b.ToTable("city_projection", (string)null);
                 });
 
+            modelBuilder.Entity("DispatchService.Infrastructure.Projections.CoverageAreaCategoryProjection", b =>
+                {
+                    b.Property<Guid>("CoverageAreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coverage_area_id");
+
+                    b.Property<string>("CategoryCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("category_code");
+
+                    b.HasKey("CoverageAreaId", "CategoryCode");
+
+                    b.HasIndex("CategoryCode")
+                        .HasDatabaseName("ix_coverage_area_category_projection_category");
+
+                    b.ToTable("coverage_area_category_projection", (string)null);
+                });
+
+            modelBuilder.Entity("DispatchService.Infrastructure.Projections.CoverageAreaProjection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CityCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("city_code");
+
+                    b.Property<bool>("CoversAllCategories")
+                        .HasColumnType("boolean")
+                        .HasColumnName("covers_all_categories");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<Geometry>("Shape")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("shape");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTimeOffset?>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_coverage_area_projection_organization");
+
+                    b.HasIndex("Shape")
+                        .HasDatabaseName("ix_coverage_area_projection_shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.HasIndex("CityCode", "ValidFrom", "ValidTo")
+                        .HasDatabaseName("ix_coverage_area_projection_validity");
+
+                    b.ToTable("coverage_area_projection", (string)null);
+                });
+
             modelBuilder.Entity("DispatchService.Infrastructure.Projections.FacilityAddressProjection", b =>
                 {
                     b.Property<Guid>("FacilityId")

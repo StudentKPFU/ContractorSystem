@@ -112,6 +112,13 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
                 });
                 break;
 
+            case "CoverageAreas":
+                await WriteAsync(snapshot.CoverageAreas, chunk => new SnapshotBatch
+                {
+                    CoverageAreas = new CoverageAreaBatch { Items = { chunk.Select(Map) } },
+                });
+                break;
+
             case "Facilities":
                 await WriteAsync(snapshot.AssetKinds, chunk => new SnapshotBatch
                 {
@@ -163,6 +170,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
            + (snapshot.Facilities?.Count ?? 0)
            + (snapshot.Addresses?.Count ?? 0)
            + (snapshot.Responsibilities?.Count ?? 0)
+           + (snapshot.CoverageAreas?.Count ?? 0)
            + (snapshot.Employees?.Count ?? 0)
            + (snapshot.Teams?.Count ?? 0)
            + (snapshot.TeamMembers?.Count ?? 0)
@@ -181,6 +189,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
                + Batches(snapshot.Facilities?.Count ?? 0, batchSize)
                + Batches(snapshot.Addresses?.Count ?? 0, batchSize)
                + Batches(snapshot.Responsibilities?.Count ?? 0, batchSize)
+               + Batches(snapshot.CoverageAreas?.Count ?? 0, batchSize)
                + Batches(snapshot.Employees?.Count ?? 0, batchSize)
                + Batches(snapshot.Teams?.Count ?? 0, batchSize)
                + Batches(snapshot.TeamMembers?.Count ?? 0, batchSize)
@@ -315,6 +324,20 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         CategoryCode = item.CategoryCode,
         OrganizationId = item.OrganizationId.ToString(),
         Priority = item.Priority,
+        ValidFrom = Timestamp.FromDateTimeOffset(item.ValidFrom),
+        ValidTo = item.ValidTo is { } validTo ? Timestamp.FromDateTimeOffset(validTo) : null,
+    };
+
+    private static CoverageArea Map(CoverageAreaItem item) => new()
+    {
+        Id = item.Id.ToString(),
+        CityCode = item.CityCode,
+        OrganizationId = item.OrganizationId.ToString(),
+        Name = item.Name,
+        ShapeWkb = item.ShapeWkb ?? string.Empty,
+        Priority = item.Priority,
+        CoversAllCategories = item.CoversAllCategories,
+        Categories = { item.Categories },
         ValidFrom = Timestamp.FromDateTimeOffset(item.ValidFrom),
         ValidTo = item.ValidTo is { } validTo ? Timestamp.FromDateTimeOffset(validTo) : null,
     };

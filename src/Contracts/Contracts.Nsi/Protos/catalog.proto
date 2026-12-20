@@ -60,6 +60,7 @@ message SnapshotBatch {
     TeamMemberBatch team_members = 20;
     SlaRuleBatch sla_rules = 21;
     OrganizationTypeBatch organization_types = 22;
+    CoverageAreaBatch coverage_areas = 23;
   }
 }
 
@@ -164,6 +165,21 @@ message Address {
   string entrance_info = 5;
   string postal_code = 6;
   bool is_primary = 7;
+}
+
+message CoverageAreaBatch { repeated CoverageArea items = 1; }
+
+message CoverageArea {
+  string id = 1;
+  string city_code = 2;
+  string organization_id = 3;
+  string name = 4;
+  string shape_wkb = 5;
+  int32 priority = 6;
+  bool covers_all_categories = 7;
+  repeated string categories = 8;
+  google.protobuf.Timestamp valid_from = 9;
+  google.protobuf.Timestamp valid_to = 10;
 }
 
 message ResponsibilityBatch { repeated Responsibility items = 1; }

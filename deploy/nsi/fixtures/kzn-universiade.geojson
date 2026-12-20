@@ -6388,6 +6388,317 @@
     "description": "Контейнер для твёрдых коммунальных отходов",
     "locationText": "улица Академика Парина, 7"
    }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.1803,
+       55.7407
+      ],
+      [
+       49.1911,
+       55.7407
+      ],
+      [
+       49.1911,
+       55.7447
+      ],
+      [
+       49.1803,
+       55.7447
+      ],
+      [
+       49.1803,
+       55.7407
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:water-kzn",
+    "name": "Зона водоснабжения Квартала",
+    "organizationCode": "water",
+    "priority": 1,
+    "coversAllCategories": false,
+    "categories": [
+     "WATER"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.1808,
+       55.741
+      ],
+      [
+       49.1903,
+       55.741
+      ],
+      [
+       49.1903,
+       55.7442
+      ],
+      [
+       49.1808,
+       55.7442
+      ],
+      [
+       49.1808,
+       55.741
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:heat-kzn",
+    "name": "Зона теплоснабжения Квартала",
+    "organizationCode": "heat",
+    "priority": 1,
+    "coversAllCategories": false,
+    "categories": [
+     "HEAT"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.181,
+       55.7412
+      ],
+      [
+       49.19,
+       55.7412
+      ],
+      [
+       49.19,
+       55.7442
+      ],
+      [
+       49.181,
+       55.7442
+      ],
+      [
+       49.181,
+       55.7412
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:electric-kzn",
+    "name": "Зона электроснабжения Квартала",
+    "organizationCode": "electric",
+    "priority": 1,
+    "coversAllCategories": false,
+    "categories": [
+     "ELECTRICITY"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.1802,
+       55.7408
+      ],
+      [
+       49.1912,
+       55.7408
+      ],
+      [
+       49.1912,
+       55.7446
+      ],
+      [
+       49.1802,
+       55.7446
+      ],
+      [
+       49.1802,
+       55.7408
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:roads-kzn",
+    "name": "Зона дорожной службы Квартала",
+    "organizationCode": "roads",
+    "priority": 5,
+    "coversAllCategories": false,
+    "categories": [
+     "ROADS"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.1802,
+       55.7408
+      ],
+      [
+       49.1912,
+       55.7408
+      ],
+      [
+       49.1912,
+       55.7446
+      ],
+      [
+       49.1802,
+       55.7446
+      ],
+      [
+       49.1802,
+       55.7408
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:garbage-kzn",
+    "name": "Зона обращения с отходами Квартала",
+    "organizationCode": "garbage",
+    "priority": 5,
+    "coversAllCategories": false,
+    "categories": [
+     "GARBAGE"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       49.1805,
+       55.7435
+      ],
+      [
+       49.1855,
+       55.7435
+      ],
+      [
+       49.1855,
+       55.745
+      ],
+      [
+       49.1805,
+       55.745
+      ],
+      [
+       49.1805,
+       55.7435
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:water-north-backup",
+    "name": "Северный резерв водоснабжения",
+    "organizationCode": "ald",
+    "priority": 3,
+    "coversAllCategories": false,
+    "categories": [
+     "WATER"
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        49.1812,
+        55.7435
+       ],
+       [
+        49.1842,
+        55.7435
+       ],
+       [
+        49.1842,
+        55.7447
+       ],
+       [
+        49.1812,
+        55.7447
+       ],
+       [
+        49.1812,
+        55.7435
+       ]
+      ]
+     ],
+     [
+      [
+       [
+        49.187,
+        55.7415
+       ],
+       [
+        49.19,
+        55.7415
+       ],
+       [
+        49.19,
+        55.7427
+       ],
+       [
+        49.187,
+        55.7427
+       ],
+       [
+        49.187,
+        55.7415
+       ]
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "featureType": "coverageArea",
+    "seedId": "coverage:ald-yard",
+    "name": "Дворовая зона АЛД",
+    "organizationCode": "ald",
+    "priority": 10,
+    "coversAllCategories": true,
+    "categories": []
+   }
   }
  ]
 }

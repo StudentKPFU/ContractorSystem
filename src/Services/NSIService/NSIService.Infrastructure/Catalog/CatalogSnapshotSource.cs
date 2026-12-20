@@ -29,6 +29,10 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 OrganizationTypes = await BuildOrganizationTypesAsync(cancellationToken),
             },
             CatalogScopes.Categories => new CatalogSnapshotItems { Categories = await BuildCategoriesAsync(cancellationToken) },
+            CatalogScopes.CoverageAreas => new CatalogSnapshotItems
+            {
+                CoverageAreas = await BuildCoverageAreasAsync(cancellationToken),
+            },
             CatalogScopes.Facilities => await BuildFacilitiesAsync(cancellationToken),
             CatalogScopes.Employees => new CatalogSnapshotItems { Employees = await BuildEmployeesAsync(cancellationToken) },
             CatalogScopes.Teams => await BuildTeamsAsync(cancellationToken),
@@ -202,6 +206,43 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
             Addresses = addresses,
             Responsibilities = responsibilities,
         };
+    }
+
+    private async Task<IReadOnlyList<CoverageAreaItem>> BuildCoverageAreasAsync(CancellationToken cancellationToken)
+    {
+        var areaRows = await dbContext.CoverageAreas
+            .AsNoTracking()
+            .Join(
+                dbContext.Cities.AsNoTracking(),
+                area => area.CityId,
+                city => city.Id,
+                (area, city) => new { area, city.Code })
+            .OrderBy(row => row.area.Id)
+            .ToListAsync(cancellationToken);
+
+        var categoryRows = await dbContext.CoverageAreaCategories
+            .AsNoTracking()
+            .OrderBy(category => category.CoverageAreaId).ThenBy(category => category.CategoryCode)
+            .ToListAsync(cancellationToken);
+
+        var categoriesByArea = categoryRows
+            .GroupBy(category => category.CoverageAreaId)
+            .ToDictionary(group => group.Key, group => group.Select(category => category.CategoryCode).ToArray());
+
+        return
+        [
+            .. areaRows.Select(row => new CoverageAreaItem(
+                row.area.Id,
+                row.Code,
+                row.area.OrganizationId,
+                row.area.Name,
+                WkbCodec.Encode(row.area.Shape),
+                row.area.Priority,
+                row.area.CoversAllCategories,
+                categoriesByArea.TryGetValue(row.area.Id, out var categories) ? categories : [],
+                row.area.ValidFrom,
+                row.area.ValidTo)),
+        ];
     }
 
     private async Task<IReadOnlyList<EmployeeItem>> BuildEmployeesAsync(CancellationToken cancellationToken)

@@ -172,8 +172,8 @@ API Gateway, внутренние методы NSI, служебные health/Op
 ## NSI Service
 
 Прямой HTTP — `http://localhost:5235`, gRPC — `http://localhost:5236`; через шлюз —
-префикс `/api/nsi`. Поддерживаемые scope: `Cities`, `Organizations`, `Categories`,
-`Facilities`, `Employees`, `Teams`, `SLARules`.
+префикс `/api/nsi`. Поддерживаемые scope: `Cities`, `CoverageAreas`, `Organizations`,
+`Categories`, `Facilities`, `Employees`, `Teams`, `SLARules`.
 
 | Метод | Путь через шлюз | Роли | Описание |
 |---|---|---|---|
@@ -185,6 +185,9 @@ API Gateway, внутренние методы NSI, служебные health/Op
 (`Point`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`, SRID 4326).
 В `facilities[]` также передаются представительная точка `latitude`/`longitude`
 (`ST_PointOnSurface`) и атрибуты `description`, `lengthMeters`, `areaSqm`, `floors`, `yearBuilt`.
+Снимок `CoverageAreas` содержит `coverageAreas[]`: `{id, cityCode, organizationId, name,
+shapeWkb, priority, coversAllCategories, categories, validFrom, validTo}`; геометрия зоны —
+`Polygon`/`MultiPolygon`, меньшее `priority` важнее при пересечении.
 После изменения формата снимка требуется перепубликация всех scope: контрольная сумма
 считается по содержимому снимка.
 

@@ -45,6 +45,9 @@ public sealed record NsiSnapshot(
     /// <summary>Типы организаций.</summary>
     public IReadOnlyList<NsiOrganizationType> OrganizationTypes { get; init; } = [];
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    public IReadOnlyList<NsiCoverageArea> CoverageAreas { get; init; } = [];
+
     /// <summary>Сколько всего строк в снимке.</summary>
     public int RowCount => Cities.Count
                            + Organizations.Count
@@ -55,6 +58,7 @@ public sealed record NsiSnapshot(
                            + Facilities.Count
                            + Addresses.Count
                            + Responsibilities.Count
+                           + CoverageAreas.Count
                            + Employees.Count
                            + Teams.Count
                            + TeamMembers.Count
@@ -217,6 +221,29 @@ public sealed record NsiResponsibility(
     string CategoryCode,
     Guid OrganizationId,
     int Priority,
+    DateTimeOffset ValidFrom,
+    DateTimeOffset? ValidTo);
+
+/// <summary>Зона обслуживания из снимка NSI.</summary>
+/// <param name="Id">Идентификатор зоны.</param>
+/// <param name="CityCode">Код города.</param>
+/// <param name="OrganizationId">Организация, обслуживающая зону.</param>
+/// <param name="Name">Наименование зоны.</param>
+/// <param name="ShapeWkb">Геометрия зоны в base64 EWKB.</param>
+/// <param name="Priority">Приоритет зоны: меньшее значение важнее.</param>
+/// <param name="CoversAllCategories">Признак покрытия всех категорий.</param>
+/// <param name="Categories">Категории зоны.</param>
+/// <param name="ValidFrom">Начало действия.</param>
+/// <param name="ValidTo">Окончание действия; <c>null</c> — действует.</param>
+public sealed record NsiCoverageArea(
+    Guid Id,
+    string CityCode,
+    Guid OrganizationId,
+    string Name,
+    string? ShapeWkb,
+    int Priority,
+    bool CoversAllCategories,
+    IReadOnlyList<string> Categories,
     DateTimeOffset ValidFrom,
     DateTimeOffset? ValidTo);
 

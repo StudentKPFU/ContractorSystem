@@ -261,6 +261,47 @@ public sealed class FacilityResponsibilityProjection
     public DateTimeOffset? ValidTo { get; set; }
 }
 
+/// <summary>Проекция зоны обслуживания организации.</summary>
+public sealed class CoverageAreaProjection
+{
+    /// <summary>Идентификатор зоны.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Код города.</summary>
+    public string CityCode { get; set; } = string.Empty;
+
+    /// <summary>Организация, обслуживающая зону.</summary>
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Наименование зоны.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Геометрия зоны в PostGIS (WGS84): полигон или мультиполигон.</summary>
+    public Geometry? Shape { get; set; }
+
+    /// <summary>Приоритет зоны: меньшее значение важнее.</summary>
+    public int Priority { get; set; }
+
+    /// <summary>Признак покрытия всех категорий.</summary>
+    public bool CoversAllCategories { get; set; }
+
+    /// <summary>Начало действия.</summary>
+    public DateTimeOffset ValidFrom { get; set; }
+
+    /// <summary>Окончание действия; <c>null</c> — зона действует.</summary>
+    public DateTimeOffset? ValidTo { get; set; }
+}
+
+/// <summary>Проекция категории зоны обслуживания.</summary>
+public sealed class CoverageAreaCategoryProjection
+{
+    /// <summary>Зона обслуживания.</summary>
+    public Guid CoverageAreaId { get; set; }
+
+    /// <summary>Код категории инцидента.</summary>
+    public string CategoryCode { get; set; } = string.Empty;
+}
+
 /// <summary>Проекция норматива SLA.</summary>
 public sealed class SlaRuleProjection
 {

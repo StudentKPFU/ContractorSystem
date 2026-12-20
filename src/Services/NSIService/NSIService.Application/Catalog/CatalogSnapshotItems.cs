@@ -36,6 +36,9 @@ public sealed record CatalogSnapshotItems
     /// <summary>Ответственность организаций за объекты.</summary>
     public IReadOnlyList<FacilityResponsibilityItem> Responsibilities { get; init; } = [];
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    public IReadOnlyList<CoverageAreaItem> CoverageAreas { get; init; } = [];
+
     /// <summary>Сотрудники.</summary>
     public IReadOnlyList<EmployeeItem> Employees { get; init; } = [];
 
@@ -205,6 +208,29 @@ public sealed record FacilityResponsibilityItem(
     string CategoryCode,
     Guid OrganizationId,
     int Priority,
+    DateTimeOffset ValidFrom,
+    DateTimeOffset? ValidTo);
+
+/// <summary>Зона обслуживания в снимке справочника.</summary>
+/// <param name="Id">Идентификатор зоны.</param>
+/// <param name="CityCode">Код города.</param>
+/// <param name="OrganizationId">Организация, обслуживающая зону.</param>
+/// <param name="Name">Наименование зоны.</param>
+/// <param name="ShapeWkb">Геометрия зоны в base64 EWKB.</param>
+/// <param name="Priority">Приоритет зоны: меньшее значение важнее.</param>
+/// <param name="CoversAllCategories">Признак покрытия всех категорий.</param>
+/// <param name="Categories">Категории зоны (отсортированы по коду).</param>
+/// <param name="ValidFrom">Начало действия.</param>
+/// <param name="ValidTo">Окончание действия; <c>null</c> — действует.</param>
+public sealed record CoverageAreaItem(
+    Guid Id,
+    string CityCode,
+    Guid OrganizationId,
+    string Name,
+    string? ShapeWkb,
+    int Priority,
+    bool CoversAllCategories,
+    IReadOnlyList<string> Categories,
     DateTimeOffset ValidFrom,
     DateTimeOffset? ValidTo);
 

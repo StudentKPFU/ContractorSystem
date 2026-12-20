@@ -31,13 +31,14 @@ public static class CatalogScopes
     /// <summary>Нормативы SLA.</summary>
     public const string SlaRules = "SLARules";
 
-    /// <summary>Зоны обслуживания. Появятся вместе с PostGIS (N-03), сейчас не публикуются.</summary>
+    /// <summary>Зоны обслуживания организаций (N-03).</summary>
     public const string CoverageAreas = "CoverageAreas";
 
     /// <summary>Справочники, которые NSI умеет публиковать и отдавать снимком.</summary>
     public static readonly IReadOnlyList<string> Supported =
     [
         Cities,
+        CoverageAreas,
         Organizations,
         Categories,
         Facilities,

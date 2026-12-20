@@ -215,6 +215,33 @@ public sealed class NsiProjectionSynchronizer(
                     }));
                 break;
 
+            case NsiCatalogScopes.CoverageAreas:
+                DetachReplaced<CoverageAreaCategoryProjection>();
+                DetachReplaced<CoverageAreaProjection>();
+                await dbContext.CoverageAreaCategoryProjections.ExecuteDeleteAsync(cancellationToken);
+                await dbContext.CoverageAreaProjections.ExecuteDeleteAsync(cancellationToken);
+
+                dbContext.CoverageAreaProjections.AddRange(snapshot.CoverageAreas.Select(area => new CoverageAreaProjection
+                {
+                    Id = area.Id,
+                    CityCode = area.CityCode,
+                    OrganizationId = area.OrganizationId,
+                    Name = area.Name,
+                    Shape = WkbCodec.Decode(area.ShapeWkb),
+                    Priority = area.Priority,
+                    CoversAllCategories = area.CoversAllCategories,
+                    ValidFrom = area.ValidFrom,
+                    ValidTo = area.ValidTo,
+                }));
+
+                dbContext.CoverageAreaCategoryProjections.AddRange(snapshot.CoverageAreas.SelectMany(area =>
+                    area.Categories.Select(categoryCode => new CoverageAreaCategoryProjection
+                    {
+                        CoverageAreaId = area.Id,
+                        CategoryCode = categoryCode,
+                    })));
+                break;
+
             case NsiCatalogScopes.SlaRules:
                 DetachReplaced<SlaRuleProjection>();
                 await dbContext.SlaRuleProjections.ExecuteDeleteAsync(cancellationToken);

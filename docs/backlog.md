@@ -61,7 +61,7 @@
 |---|---|---|---|---|---|
 | N-01 | NSI: `CITY`, `ORGANIZATION`, `ORGANIZATION_TYPE`, `INCIDENT_CATEGORY` с `duplicateWindowHours`, `duplicateRadiusMeters` | A | P0 | F-08 | Миграция применяется |
 | N-02 | NSI: `ASSET_KIND`, `FACILITY`, `STREET`, `FACILITY_RESPONSIBILITY` | A | P0 | N-01 | Миграция применяется |
-| N-03 | NSI: `COVERAGE_AREA`, `COVERAGE_AREA_CATEGORY` на PostGIS | A | P0 | N-01 | Пространственный индекс создан |
+| N-03 | NSI: `COVERAGE_AREA`, `COVERAGE_AREA_CATEGORY` на PostGIS | A | P0 | N-01 | Реализовано: зоны обслуживания, scope `CoverageAreas`, проекция Dispatch и зональный fallback (GIST-индексы) |
 | N-04 | NSI: `SLA_RULE`, `SLA_RULE_VERSION`, `NSI_CATALOG_VERSION` (без календаря) | A | P0 | N-01 | Миграция применяется |
 | N-05 | NSI: `EMPLOYEE`, `CONTRACTOR_TEAM_REF`, `TEAM_MEMBER` | A | P0 | N-01 | `EMPLOYEE.id` = `employeeId` из LDAP |
 | N-06 | NSI: API снимка справочника по версии | A | P0 | N-01 … N-05 | Снимок отдаётся по версии |

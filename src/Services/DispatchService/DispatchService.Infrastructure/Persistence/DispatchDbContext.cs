@@ -95,6 +95,12 @@ public sealed class DispatchDbContext(DbContextOptions<DispatchDbContext> option
     /// <summary>Проекция ответственности за объекты.</summary>
     public DbSet<FacilityResponsibilityProjection> FacilityResponsibilityProjections => Set<FacilityResponsibilityProjection>();
 
+    /// <summary>Проекция зон обслуживания организаций.</summary>
+    public DbSet<CoverageAreaProjection> CoverageAreaProjections => Set<CoverageAreaProjection>();
+
+    /// <summary>Проекция категорий зон обслуживания.</summary>
+    public DbSet<CoverageAreaCategoryProjection> CoverageAreaCategoryProjections => Set<CoverageAreaCategoryProjection>();
+
     /// <summary>Проекция нормативов SLA.</summary>
     public DbSet<SlaRuleProjection> SlaRuleProjections => Set<SlaRuleProjection>();
 

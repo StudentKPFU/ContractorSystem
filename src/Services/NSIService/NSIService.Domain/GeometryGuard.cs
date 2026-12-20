@@ -12,6 +12,18 @@ namespace NSIService.Domain;
 /// </remarks>
 internal static class GeometryGuard
 {
+    /// <summary>Проверяет обязательную геометрию.</summary>
+    /// <param name="geometry">Проверяемая геометрия.</param>
+    /// <param name="paramName">Имя параметра для сообщения об ошибке.</param>
+    /// <param name="allowedTypes">Допустимые типы NetTopologySuite.</param>
+    /// <returns>Исходная геометрия.</returns>
+    public static Geometry Required(Geometry? geometry, string paramName, params Type[] allowedTypes)
+    {
+        ArgumentNullException.ThrowIfNull(geometry, paramName);
+
+        return Optional(geometry, paramName, allowedTypes)!;
+    }
+
     /// <summary>Проверяет необязательную геометрию и возвращает её без изменений.</summary>
     /// <param name="geometry">Проверяемая геометрия или <c>null</c>.</param>
     /// <param name="paramName">Имя параметра для сообщения об ошибке.</param>

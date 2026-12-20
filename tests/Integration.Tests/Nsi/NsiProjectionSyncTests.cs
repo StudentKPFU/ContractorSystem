@@ -181,6 +181,49 @@ public sealed class NsiProjectionSyncTests(PostgresFixture postgres) : IAsyncLif
         Assert.Equal(4326, street.Centerline!.SRID);
     }
 
+    [Fact]
+    public async Task Synchronize_CoverageAreas_DecodesGeometryAndCategories()
+    {
+        var areaId = Guid.CreateVersion7();
+        var organizationId = Guid.CreateVersion7();
+        var shape = GeometryFromWkt("POLYGON((49.18 55.74, 49.19 55.74, 49.19 55.75, 49.18 55.75, 49.18 55.74))");
+
+        _client.Set(EmptySnapshot(NsiCatalogScopes.CoverageAreas, 1) with
+        {
+            CoverageAreas =
+            [
+                new NsiCoverageArea(
+                    areaId,
+                    "KZN",
+                    organizationId,
+                    "Зона водоснабжения",
+                    WkbCodec.Encode(shape),
+                    2,
+                    false,
+                    ["WATER", "HEAT"],
+                    PublishedAt,
+                    null),
+            ],
+        });
+
+        await _synchronizer.SynchronizeAsync(NsiCatalogScopes.CoverageAreas, CancellationToken.None);
+        await _dbContext.SaveChangesAsync();
+
+        var area = await _dbContext.CoverageAreaProjections.AsNoTracking().SingleAsync();
+        var categories = await _dbContext.CoverageAreaCategoryProjections
+            .AsNoTracking()
+            .OrderBy(category => category.CategoryCode)
+            .Select(category => category.CategoryCode)
+            .ToListAsync();
+
+        Assert.IsType<Polygon>(area.Shape);
+        Assert.Equal(4326, area.Shape!.SRID);
+        Assert.Equal(organizationId, area.OrganizationId);
+        Assert.Equal(2, area.Priority);
+        Assert.False(area.CoversAllCategories);
+        Assert.Equal(["HEAT", "WATER"], categories);
+    }
+
     private static Geometry GeometryFromWkt(string wkt)
     {
         var geometry = new WKTReader().Read(wkt);

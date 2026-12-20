@@ -31,6 +31,8 @@ public sealed class NsiModelTests
                 "asset_kind",
                 "city",
                 "contractor_team_ref",
+                "coverage_area",
+                "coverage_area_category",
                 "employee",
                 "facility",
                 "facility_address",

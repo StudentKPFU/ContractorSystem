@@ -7,6 +7,7 @@ using NSIService.Application.Catalog;
 using NSIService.Domain.Assets;
 using NSIService.Domain.Catalog;
 using NSIService.Domain.Cities;
+using NSIService.Domain.Organizations;
 using NSIService.Infrastructure.Catalog;
 using NSIService.Infrastructure.Persistence;
 using Xunit;
@@ -226,6 +227,50 @@ public sealed class CatalogPublishTests(PostgresFixture postgres) : IAsyncLifeti
         Assert.Equal(2013, facilityItem.YearBuilt);
         Assert.InRange(facilityItem.Latitude!.Value, 55.742, 55.744);
         Assert.InRange(facilityItem.Longitude!.Value, 49.184, 49.186);
+    }
+
+    [Fact]
+    public async Task Publish_CoverageAreas_ReturnsGeometryAndStampsVersion()
+    {
+        var city = await SeedCityAsync();
+        var organizationType = OrganizationType.Create("ManagementCompany", "УК", canOwnCoverage: true, canReceiveFromDispatch: true);
+        var organization = Organization.Create(
+            Guid.CreateVersion7(),
+            "ald",
+            city.Id,
+            organizationType.Code,
+            "ООО «АЛД»",
+            Now);
+        var category = IncidentCategory.Create(Guid.CreateVersion7(), "WATER", "Авария водоснабжения");
+        var coverageArea = CoverageArea.Create(
+            Guid.CreateVersion7(),
+            city.Id,
+            organization.Id,
+            "Зона водоснабжения",
+            GeometryFromWkt("POLYGON((49.18 55.74, 49.19 55.74, 49.19 55.75, 49.18 55.75, 49.18 55.74))"),
+            Now,
+            priority: 2);
+        coverageArea.AddCategory(category.Code);
+
+        _dbContext.OrganizationTypes.Add(organizationType);
+        _dbContext.Organizations.Add(organization);
+        _dbContext.IncidentCategories.Add(category);
+        _dbContext.CoverageAreas.Add(coverageArea);
+        await _dbContext.SaveChangesAsync();
+
+        var published = await _publisher.PublishAsync(CatalogScopes.CoverageAreas, Actor(), CancellationToken.None);
+        var snapshot = await _snapshotService.GetAsync(CatalogScopes.CoverageAreas, null, CancellationToken.None);
+        var stored = await _dbContext.CoverageAreas.AsNoTracking().SingleAsync();
+        var version = await _dbContext.CatalogVersions.AsNoTracking().SingleAsync();
+
+        var item = Assert.Single(snapshot.CoverageAreas!);
+        Assert.Equal(coverageArea.Id, item.Id);
+        Assert.Equal(organization.Id, item.OrganizationId);
+        Assert.Equal(2, item.Priority);
+        Assert.Equal(["WATER"], item.Categories);
+        Assert.IsType<Polygon>(Decode(item.ShapeWkb));
+        Assert.Equal(version.Id, stored.CatalogVersionId);
+        Assert.Equal(1, published.ItemCount);
     }
 
     private static Geometry GeometryFromWkt(string wkt)
