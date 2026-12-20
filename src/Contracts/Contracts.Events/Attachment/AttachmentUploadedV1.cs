@@ -10,14 +10,9 @@ namespace Contracts.Events.Attachment;
 /// чтобы не раскрывать внутреннюю раскладку хранилища. Схема —
 /// <c>contracts/attachment/attachment-uploaded.schema.json</c>.
 /// </remarks>
-public sealed record AttachmentUploadedV1 : IEventContract
+[EventContract("AttachmentUploaded", 1, Topics.AttachmentEvents, "Attachment")]
+public sealed partial record AttachmentUploadedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.AttachmentUploaded;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор вложения.</summary>
     [JsonPropertyName("attachmentId")]
     public required Guid AttachmentId { get; init; }

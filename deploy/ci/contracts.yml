@@ -2,7 +2,7 @@
 #
 # Генерируется из docs/events/catalog.md командой
 #   node deploy/ci/generate-contracts.mjs
-# implemented: true  — контракт реализован (класс с EventType в Contracts.Events).
+# implemented: true  — контракт реализован (атрибут EventContract в Contracts.Events).
 # Проверка в CI: node deploy/ci/check-schemas.mjs.
 
 version: 1

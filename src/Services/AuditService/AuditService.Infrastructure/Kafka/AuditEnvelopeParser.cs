@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using AuditService.Infrastructure.ClickHouse;
+using Contracts.Events;
 
 namespace AuditService.Infrastructure.Kafka;
 
@@ -63,7 +64,7 @@ internal static class AuditEnvelopeParser
                 partition,
                 offset,
                 !string.IsNullOrWhiteSpace(aggregateType) && aggregateType.Length <= 128
-                    ? aggregateType : ResolveAggregateType(eventType),
+                    ? aggregateType : ResolveAggregateType(eventType, eventVersion),
                 kafkaKey,
                 eventType,
                 checked((uint)eventVersion),
@@ -85,26 +86,10 @@ internal static class AuditEnvelopeParser
         }
     }
 
-    private static string ResolveAggregateType(string eventType)
-        => eventType switch
-        {
-            "ReportCreated" or "IncidentRejected" => "Report",
-            "IncidentCreated" or "IncidentStatusChanged"
-                or "ResidentDecisionReceived" or "IncidentClosed" => "Incident",
-            "WorkOrderAssigned" or "WorkOrderAccepted" or "WorkOrderRejectedByContractor"
-                or "WorkOrderReassigned" or "WorkOrderAssignedToWorker"
-                or "WorkOrderAssignedToTeamMembers" or "WorkOrderAssignedToWholeCrew"
-                or "WorkStarted" or "WorkCompletionSubmitted" or "WorkCompletionRejected"
-                or "WorkOrderWorkersReassigned" or "WorkOrderResolved" or "WorkOrderClosed"
-                or "WorkOrderReopenedForRework" or "SlaViolationDetected"
-                or "ManualReviewDecisionRecorded" => "WorkOrder",
-            "PenaltyIssued" or "PenaltyDisputed" or "PenaltyResolved" => "Penalty",
-            "InvoiceIssued" or "InvoicePaymentRegistered" => "Invoice",
-            "AttachmentUploaded" or "AttachmentScanCompleted" or "AttachmentOrphanDetected" => "Attachment",
-            "NotificationDelivered" or "NotificationFailed" => "Notification",
-            "CatalogVersionPublished" or "FacilityResponsibilityChanged" => "CatalogScope",
-            _ => "Unknown",
-        };
+    private static string ResolveAggregateType(string eventType, int eventVersion)
+        => EventContracts.TryGet(eventType, eventVersion, out var contract)
+            ? contract.AggregateType
+            : "Unknown";
 
     private static bool TryRequiredGuid(JsonElement root, string name, out Guid value)
     {

@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/sla-violation-detected.schema.json</c>.
 /// Значения — снапшот на момент обнаружения и в дальнейшем не пересчитываются.
 /// </remarks>
-public sealed record SlaViolationDetectedV1 : IEventContract
+[EventContract("SlaViolationDetected", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record SlaViolationDetectedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.SlaViolationDetected;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор зафиксированного нарушения.</summary>
     [JsonPropertyName("violationId")]
     public required Guid ViolationId { get; init; }

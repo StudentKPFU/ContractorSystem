@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-order-assigned-to-whole-crew.schema.json</c>.
 /// <see cref="WorkerIds"/> включает <see cref="ForemanId"/>.
 /// </remarks>
-public sealed record WorkOrderAssignedToWholeCrewV1 : IEventContract
+[EventContract("WorkOrderAssignedToWholeCrew", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderAssignedToWholeCrewV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderAssignedToWholeCrew;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

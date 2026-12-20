@@ -10,14 +10,9 @@ namespace Contracts.Events.Catalog;
 /// (ADR-003). Ключ партиции — <c>scope</c>, поэтому все версии одного справочника идут по порядку.
 /// Схема — <c>contracts/nsi/catalog-version-published.schema.json</c>.
 /// </remarks>
-public sealed record CatalogVersionPublishedV1 : IEventContract
+[EventContract("CatalogVersionPublished", 1, Topics.NsiCatalogEvents, "CatalogScope")]
+public sealed partial record CatalogVersionPublishedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.CatalogVersionPublished;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Имя справочника: <c>Cities</c>, <c>Facilities</c>, <c>SLARules</c> и другие.</summary>
     [JsonPropertyName("scope")]
     public required string Scope { get; init; }

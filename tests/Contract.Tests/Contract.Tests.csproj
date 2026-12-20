@@ -18,5 +18,8 @@
     <Content Include="..\..\contracts\**\*.schema.json"
              Link="contracts\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\events\contracts\**\*.schema.json"
+             Link="docs\events\contracts\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

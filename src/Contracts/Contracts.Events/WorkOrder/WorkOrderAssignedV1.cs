@@ -10,14 +10,9 @@ namespace Contracts.Events.WorkOrder;
 /// и объекта — снимок на момент назначения. Интервал SLA (<c>slaInterval</c>) необязателен
 /// в схеме, но заполняется для каждого назначенного наряда.
 /// </remarks>
-public sealed record WorkOrderAssignedV1 : IEventContract
+[EventContract("WorkOrderAssigned", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderAssignedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderAssigned;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-completion-submitted.schema.json</c>.
 /// SLA продолжает идти до решения диспетчера; вложения передаются идентификаторами File Storage.
 /// </remarks>
-public sealed record WorkCompletionSubmittedV1 : IEventContract
+[EventContract("WorkCompletionSubmitted", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkCompletionSubmittedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkCompletionSubmitted;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-started.schema.json</c>.
 /// Для одиночного назначения <see cref="WorkerIds"/> отсутствует; для группового содержит весь состав.
 /// </remarks>
-public sealed record WorkStartedV1 : IEventContract
+[EventContract("WorkStarted", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkStartedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkStarted;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

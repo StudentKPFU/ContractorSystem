@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-order-assigned-to-worker.schema.json</c>.
 /// Назначение выполняется только внутри организации, которой принадлежит наряд.
 /// </remarks>
-public sealed record WorkOrderAssignedToWorkerV1 : IEventContract
+[EventContract("WorkOrderAssignedToWorker", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderAssignedToWorkerV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderAssignedToWorker;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

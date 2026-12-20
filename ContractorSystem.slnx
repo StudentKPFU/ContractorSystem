@@ -14,6 +14,9 @@
     <Project Path="src/Contracts/Contracts.Messaging/Contracts.Messaging.csproj" />
     <Project Path="src/Contracts/Contracts.Nsi/Contracts.Nsi.csproj" />
   </Folder>
+  <Folder Name="/Generators/">
+    <Project Path="src/Generators/Contracts.Generators/Contracts.Generators.csproj" />
+  </Folder>
   <Folder Name="/IncidentService/">
     <Project Path="src/Services/IncidentService/IncidentService.Api/IncidentService.Api.csproj" />
     <Project Path="src/Services/IncidentService/IncidentService.Application/IncidentService.Application.csproj" />
@@ -60,6 +63,7 @@
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
     <Project Path="tests/Contract.Tests/Contract.Tests.csproj" />
     <Project Path="tests/Domain.Tests/Domain.Tests.csproj" />
+    <Project Path="tests/Generators.Tests/Generators.Tests.csproj" />
     <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
   </Folder>
 </Solution>

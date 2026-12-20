@@ -9,14 +9,9 @@ namespace Contracts.Events.Incident;
 /// Схема — <c>contracts/incident/resident-decision-received.schema.json</c>.
 /// Подтверждение публикуется отдельным событием <c>IncidentClosed</c> и сюда не попадает.
 /// </remarks>
-public sealed record ResidentDecisionReceivedV1 : IEventContract
+[EventContract("ResidentDecisionReceived", 1, Topics.IncidentEvents, "Incident")]
+public sealed partial record ResidentDecisionReceivedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.ResidentDecisionReceived;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Инцидент, по которому принято решение.</summary>
     [JsonPropertyName("incidentId")]
     public required Guid IncidentId { get; init; }
