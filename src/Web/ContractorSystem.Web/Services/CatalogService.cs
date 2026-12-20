@@ -11,6 +11,7 @@ public sealed class CatalogService(ApiClient api)
 {
     private IReadOnlyList<CategoryItem>? _categories;
     private IReadOnlyList<AssetKindItem>? _assetKinds;
+    private OrganizationsSnapshot? _organizations;
 
     /// <summary>Возвращает активные категории инцидентов.</summary>
     /// <param name="cancellationToken">Отмена операции.</param>
@@ -50,5 +51,18 @@ public sealed class CatalogService(ApiClient api)
         _assetKinds = [.. (snapshot.AssetKinds ?? []).Where(item => item.IsActive)];
 
         return _assetKinds;
+    }
+
+    /// <summary>Возвращает снимок организаций и типов организаций NSI.</summary>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Снимок справочника организаций.</returns>
+    /// <exception cref="ApiException">Сервис вернул ошибку (например, справочник не опубликован).</exception>
+    public async Task<OrganizationsSnapshot> GetOrganizationsSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        _organizations ??= await api.GetAsync<OrganizationsSnapshot>(
+            "/api/nsi/api/v1/catalog/Organizations/snapshot",
+            cancellationToken);
+
+        return _organizations;
     }
 }

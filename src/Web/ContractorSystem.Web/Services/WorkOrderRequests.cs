@@ -2,6 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace ContractorSystem.Web.Services;
 
+/// <summary>Тело запроса отправки отчёта о выполнении работ.</summary>
+public sealed record SubmitWorkCompletionRequest(
+    [property: JsonPropertyName("attachmentIds")] IReadOnlyList<Guid> AttachmentIds,
+    [property: JsonPropertyName("note")] string? Note);
+
 /// <summary>Запрос на отклонение наряда организацией.</summary>
 public sealed record RejectWorkOrderRequest(
     [property: JsonPropertyName("reason")] string Reason);

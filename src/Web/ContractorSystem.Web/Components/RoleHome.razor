@@ -36,11 +36,29 @@ else if (_user.IsInRole(AppRoles.Dispatcher))
 }
 else if (_user.IsInRole(AppRoles.Worker) || _user.IsInRole(AppRoles.Foreman))
 {
-    <ComingSoon Title="Рабочее место исполнителя" Items="@WorkerSections" />
+    <MudPaper Class="pa-6" Elevation="1">
+        <MudText Typo="Typo.h5">Рабочее место исполнителя</MudText>
+        <MudText Typo="Typo.body1" Class="mt-2">
+            Просматривайте назначенные задачи, начинайте работы и отправляйте отчёт с фото и актом.
+        </MudText>
+        <div class="row-actions mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/tasks"
+                       StartIcon="@Icons.Material.Filled.TaskAlt">Мои задачи</MudButton>
+        </div>
+    </MudPaper>
 }
 else if (_user.IsInRole(AppRoles.CityAdmin))
 {
-    <ComingSoon Title="Рабочее место администрации" Items="@AdminSections" />
+    <MudPaper Class="pa-6" Elevation="1">
+        <MudText Typo="Typo.h5">Рабочее место администрации</MudText>
+        <MudText Typo="Typo.body1" Class="mt-2">
+            Разбирайте споры жителей и отказы подрядчиков, принимайте решения по ручному разбору.
+        </MudText>
+        <div class="row-actions mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/manual-reviews"
+                       StartIcon="@Icons.Material.Filled.Gavel">Ручной разбор</MudButton>
+        </div>
+    </MudPaper>
 }
 else
 {
@@ -52,19 +70,6 @@ else
 }
 
 @code {
-    private static readonly IReadOnlyList<string> WorkerSections =
-    [
-        "Мои задачи",
-        "Начало работ",
-        "Отчёт о выполнении с фото и актом",
-    ];
-
-    private static readonly IReadOnlyList<string> AdminSections =
-    [
-        "Очередь ручного разбора",
-        "Решения по ручному разбору",
-    ];
-
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 

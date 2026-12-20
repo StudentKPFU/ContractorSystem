@@ -1,0 +1,678 @@
+@page "/tasks/{WorkOrderId:guid}"
+@attribute [Authorize(Roles = AppRoles.WorkerOrForeman)]
+@implements IDisposable
+@inject WorkOrderService WorkOrders
+@inject WorkOrderActionsService Actions
+@inject CatalogService Catalog
+@inject FileUploadService Uploads
+@inject NotificationHubService Notifications
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Задача</MudText>
+    <div class="row-actions">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/tasks">К задачам</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync"
+                   Disabled="@(_loading || _busy)" StartIcon="@Icons.Material.Filled.Refresh">Обновить</MudButton>
+    </div>
+</div>
+
+@if (_loading && _card is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+@if (_card is not null)
+{
+    @if (!string.IsNullOrEmpty(_actionError))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_actionError</MudAlert>
+    }
+    @if (!string.IsNullOrEmpty(_actionMessage))
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-4">@_actionMessage</MudAlert>
+    }
+
+    <MudPaper Class="pa-4" Elevation="1">
+        <div class="detail-header">
+            <div>
+                <MudText Typo="Typo.h6">@CategoryName(_card.CategoryCode)</MudText>
+                <MudText Typo="Typo.caption">Наряд @_card.Id</MudText>
+            </div>
+            <div class="row-actions">
+                <MudChip T="string" Size="Size.Small" Color="@StatusLabels.WorkOrderColor(_card.Status)">
+                    @StatusLabels.WorkOrder(_card.Status)
+                </MudChip>
+                @if (_card.Complaint is not null)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">По претензии жителя</MudChip>
+                }
+            </div>
+        </div>
+        <MudDivider Class="my-3" />
+
+        <div class="detail-grid">
+            <div>
+                <MudText Typo="Typo.subtitle2">Адрес</MudText>
+                <MudText Typo="Typo.body2">@(_card.AddressText ?? "—")</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Координаты</MudText>
+                <MudText Typo="Typo.body2">
+                    @_card.Latitude.ToString("0.######", CultureInfo.InvariantCulture),
+                    @_card.Longitude.ToString("0.######", CultureInfo.InvariantCulture)
+                </MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Назначен</MudText>
+                <MudText Typo="Typo.body2">@Fmt(_card.AssignedAt)</MudText>
+            </div>
+            @if (_card.AcceptedAt is not null)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Принят организацией</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(_card.AcceptedAt)</MudText>
+                </div>
+            }
+            @if (_card.ClosedAt is not null)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Закрыт</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(_card.ClosedAt)</MudText>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_card.CloseReason))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Причина закрытия</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.WorkOrderCloseReason(_card.CloseReason)</MudText>
+                </div>
+            }
+        </div>
+
+        <MudDivider Class="my-3" />
+        <div class="detail-header">
+            <MudText Typo="Typo.subtitle2">SLA</MudText>
+            @if (_card.SlaInterval is { } currentSla && IsOverdue(currentSla))
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error">Просрочен</MudChip>
+            }
+        </div>
+        @if (_card.SlaInterval is { } sla)
+        {
+            <div class="detail-grid">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Приоритет</MudText>
+                    <MudText Typo="Typo.body2">@sla.Priority</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Срок реакции</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(sla.ReactionDeadline)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Срок устранения</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(sla.ResolutionDeadline)</MudText>
+                </div>
+                @if (sla.StoppedAt is not null)
+                {
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Остановлен</MudText>
+                        <MudText Typo="Typo.body2">@Fmt(sla.StoppedAt) — @StatusLabels.SlaStopReason(sla.StopReason)</MudText>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Активный интервал SLA отсутствует.</MudText>
+        }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Назначение исполнителей</MudText>
+        @if (_card.Assignment is { } assignment)
+        {
+            <div class="detail-grid">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Способ</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.AssignmentKind(assignment.TargetKind)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Состояние</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.AssignmentStatus(assignment.Status)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Бригада</MudText>
+                    <MudText Typo="Typo.body2">@(assignment.TeamName ?? "—")</MudText>
+                </div>
+            </div>
+            <div class="attachment-list mt-1">
+                @foreach (var worker in assignment.Workers)
+                {
+                    <MudText Typo="Typo.body2">
+                        @WorkerDisplay(worker) — @StatusLabels.WorkerRole(worker.Role)
+                    </MudText>
+                }
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Активное назначение отсутствует.</MudText>
+        }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Действия по задаче</MudText>
+        @if (_card.Status == "Accepted")
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">
+                Наряд принят организацией. После начала работ станет доступна отправка отчёта.
+            </MudAlert>
+            <div class="row-actions mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           OnClick="StartWorkAsync" Disabled="@_busy">
+                    @(_busy ? "Отправка…" : "Начать работы")
+                </MudButton>
+            </div>
+        }
+        else if (_card.Status == "InProgress")
+        {
+            @if (!CanSubmitReport)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-2">
+                    Отчёт может отправить главный группы, штатный бригадир или единственный исполнитель.
+                </MudAlert>
+            }
+            else
+            {
+                <div class="action-panel mt-2">
+                    <MudSelect T="string" Label="Тип вложения" Value="_reportUploadKind"
+                               ValueChanged="OnUploadKindChanged" Dense="true" Disabled="@_busy">
+                        <MudSelectItem T="string" Value="@("ActPhoto")">Фото</MudSelectItem>
+                        <MudSelectItem T="string" Value="@("ActDocument")">Документ (акт)</MudSelectItem>
+                    </MudSelect>
+                    <AttachmentUploader Title="Вложения отчёта"
+                                        Hint="JPEG, PNG или PDF, до 10 МБ. Нужен минимум один файл."
+                                        Kind="@_reportUploadKind"
+                                        Accept="image/jpeg,image/png,application/pdf"
+                                        @bind-Value="_reportAttachments"
+                                        UploadingChanged="OnReportUploadingChanged" />
+                    <MudTextField T="string" Label="Комментарий к отчёту"
+                                  @bind-Value="_reportNote" Lines="3" Class="mt-2"
+                                  Disabled="@_busy"
+                                  Error="@(!string.IsNullOrEmpty(_reportError))"
+                                  ErrorText="@_reportError"
+                                  HelperText="Необязательно, до 2000 символов" />
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success"
+                                   OnClick="SubmitReportAsync" Disabled="@(_busy || _reportUploading)">
+                            @(_busy ? "Отправка…" : "Отправить отчёт")
+                        </MudButton>
+                    </div>
+                </div>
+            }
+        }
+        else if (_card.Status == "CompletionReview")
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">
+                Отчёт отправлен и находится на проверке у диспетчера.
+            </MudAlert>
+        }
+        else if (_card.Status == "Assigned")
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">
+                Наряд ожидает принятия организацией.
+            </MudAlert>
+        }
+        else if (_card.Status == "ManualReview")
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">
+                Наряд передан на ручной разбор мэрии. Действия исполнителя недоступны.
+            </MudAlert>
+        }
+        else if (_card.Status is "Closed" or "Resolved")
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">
+                Наряд закрыт. Доступен только просмотр и история.
+            </MudAlert>
+        }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Отчёты о выполнении</MudText>
+        @if (_card.Completions is not { Count: > 0 })
+        {
+            <MudText Typo="Typo.body2">Отчётов пока нет.</MudText>
+        }
+        else
+        {
+            @foreach (var completion in _card.Completions)
+            {
+                <div class="history-item">
+                    <div class="detail-header">
+                        <MudText Typo="Typo.body2">Отчёт от @Fmt(completion.SubmittedAt)</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="@StatusLabels.CompletionColor(completion.Status)">
+                            @StatusLabels.Completion(completion.Status)
+                        </MudChip>
+                    </div>
+                    <MudText Typo="Typo.caption">
+                        Отправил: @CompletionWorkerName(completion.SubmittedByName, completion.SubmittedBy)
+                    </MudText>
+                    @if (!string.IsNullOrWhiteSpace(completion.Note))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">@completion.Note</MudText>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(completion.RejectionComment))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">
+                            Комментарий отклонения: @completion.RejectionComment
+                        </MudText>
+                    }
+                    @if (completion.AttachmentIds.Count > 0)
+                    {
+                        <div class="attachment-links">
+                            @foreach (var (attachmentId, index) in completion.AttachmentIds
+                                .Select((id, position) => (id, position)))
+                            {
+                                @if (_attachmentUrls.TryGetValue(attachmentId, out var url))
+                                {
+                                    <a href="@url" target="_blank" rel="noopener">Открыть вложение @(index + 1)</a>
+                                }
+                                else
+                                {
+                                    <span>Вложение @(index + 1) — ссылка недоступна</span>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        }
+        @if (!string.IsNullOrEmpty(_attachmentsError))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_attachmentsError</MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    private WorkOrderCardDto? _card;
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private readonly Dictionary<Guid, string> _attachmentUrls = [];
+    private string? _attachmentsError;
+    private string? _error;
+    private string? _actionError;
+    private string? _actionMessage;
+    private bool _loading = true;
+    private bool _busy;
+    private Guid? _currentEmployeeId;
+    private CancellationTokenSource? _pollingCts;
+
+    private IReadOnlyList<Guid> _reportAttachments = [];
+    private string _reportUploadKind = "ActPhoto";
+    private string _reportNote = string.Empty;
+    private string? _reportError;
+    private bool _reportUploading;
+
+    /// <summary>Идентификатор наряда из маршрута.</summary>
+    [Parameter]
+    public Guid WorkOrderId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool CanSubmitReport
+    {
+        get
+        {
+            if (_card?.Assignment is not { Status: "Assigned" } assignment)
+            {
+                return false;
+            }
+
+            if (assignment.Workers.Count <= 1)
+            {
+                return true;
+            }
+
+            if (_currentEmployeeId is not { } employeeId)
+            {
+                return false;
+            }
+
+            return assignment.Workers.Any(worker =>
+                worker.WorkerId == employeeId
+                && worker.Role is "LeadWorker" or "Foreman");
+        }
+    }
+
+    private bool HasPendingReport
+        => _reportAttachments.Count > 0 || !string.IsNullOrWhiteSpace(_reportNote);
+
+    protected override void OnInitialized()
+    {
+        Notifications.EntityChanged += OnEntityChanged;
+        _pollingCts = new CancellationTokenSource();
+        _ = PollAsync(_pollingCts.Token);
+    }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        var relevant = signal.EntityId == WorkOrderId
+            || signal.RelatedId == WorkOrderId
+            || signal.Type.StartsWith("WorkCompletion", StringComparison.Ordinal)
+            || signal.Type == "WorkOrderWorkersReassigned";
+
+        if (relevant)
+        {
+            _ = InvokeAsync(SilentRefreshAsync);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        ResetState();
+        await ResolveCurrentEmployeeAsync();
+        await LoadCategoryNamesAsync();
+        await LoadCardAsync(firstLoad: true);
+    }
+
+    private void ResetState()
+    {
+        _card = null;
+        _error = null;
+        _actionError = null;
+        _actionMessage = null;
+        _loading = true;
+        _busy = false;
+        _attachmentsError = null;
+        _attachmentUrls.Clear();
+        _reportAttachments = [];
+        _reportNote = string.Empty;
+        _reportError = null;
+        _reportUploading = false;
+    }
+
+    private async Task ResolveCurrentEmployeeAsync()
+    {
+        _currentEmployeeId = null;
+
+        if (AuthState is null)
+        {
+            return;
+        }
+
+        var user = (await AuthState).User;
+        var claim = user.FindFirst("employeeId")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (Guid.TryParse(claim, out var employeeId))
+        {
+            _currentEmployeeId = employeeId;
+        }
+    }
+
+    private async Task LoadCategoryNamesAsync()
+    {
+        try
+        {
+            var categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = categories.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Название категории не критично: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Название категории не критично: покажем код.
+        }
+    }
+
+    private async Task LoadCardAsync(bool firstLoad)
+    {
+        if (firstLoad)
+        {
+            _loading = true;
+        }
+
+        try
+        {
+            var card = await WorkOrders.GetCardAsync(WorkOrderId);
+            _card = card;
+            _error = null;
+            await LoadAttachmentUrlsAsync(card);
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить задачу: нет соединения с сервером.";
+        }
+        finally
+        {
+            if (firstLoad)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private async Task LoadAttachmentUrlsAsync(WorkOrderCardDto card)
+    {
+        _attachmentsError = null;
+
+        var ids = (card.Completions ?? [])
+            .SelectMany(completion => completion.AttachmentIds)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
+        foreach (var attachmentId in ids)
+        {
+            if (_attachmentUrls.ContainsKey(attachmentId))
+            {
+                continue;
+            }
+
+            try
+            {
+                _attachmentUrls[attachmentId] = await Uploads.GetAttachmentUrlAsync(attachmentId);
+            }
+            catch (ApiException exception)
+            {
+                _attachmentsError = exception.Message;
+            }
+            catch (HttpRequestException)
+            {
+                _attachmentsError = "Не удалось получить ссылки на вложения.";
+            }
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(SilentRefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Компонент закрыт или заменён.
+        }
+    }
+
+    private async Task SilentRefreshAsync()
+    {
+        if (_loading || _busy || _reportUploading || HasPendingReport || _card is null)
+        {
+            return;
+        }
+
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_loading || _busy)
+        {
+            return;
+        }
+
+        _error = null;
+        _actionError = null;
+        _actionMessage = null;
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task StartWorkAsync()
+    {
+        await ExecuteAsync(
+            () => Actions.StartWorkAsync(WorkOrderId),
+            "Работы начаты.");
+    }
+
+    private void OnUploadKindChanged(string value)
+    {
+        _reportUploadKind = string.IsNullOrWhiteSpace(value) ? "ActPhoto" : value;
+    }
+
+    private void OnReportUploadingChanged(bool uploading)
+    {
+        _reportUploading = uploading;
+    }
+
+    private async Task SubmitReportAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var note = _reportNote?.Trim() ?? string.Empty;
+        _reportError = null;
+
+        if (_reportAttachments.Count == 0)
+        {
+            _reportError = "Приложите хотя бы одно фото или документ.";
+            return;
+        }
+
+        if (note.Length > WorkCompletionLimits.MaxNoteLength)
+        {
+            _reportError = $"Комментарий не должен быть длиннее {WorkCompletionLimits.MaxNoteLength} символов.";
+            return;
+        }
+
+        _busy = true;
+        _actionError = null;
+        _actionMessage = null;
+
+        try
+        {
+            await Actions.SubmitCompletionAsync(
+                WorkOrderId,
+                _reportAttachments.ToArray(),
+                note.Length == 0 ? null : note);
+            _reportAttachments = [];
+            _reportNote = string.Empty;
+            _actionMessage = "Отчёт отправлен на проверку.";
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (ApiException exception)
+        {
+            _actionError = exception.Message;
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (HttpRequestException)
+        {
+            _actionError = "Не удалось отправить отчёт: нет соединения с сервером.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExecuteAsync(
+        Func<Task> action,
+        string successMessage)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _actionError = null;
+        _actionMessage = null;
+
+        try
+        {
+            await action();
+            _actionMessage = successMessage;
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (ApiException exception)
+        {
+            _actionError = exception.Message;
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (HttpRequestException)
+        {
+            _actionError = "Не удалось выполнить действие: нет соединения с сервером.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private static string Fmt(DateTimeOffset value)
+        => value.ToString("dd.MM.yyyy HH:mm");
+
+    private static string Fmt(DateTimeOffset? value)
+        => value is { } date ? date.ToString("dd.MM.yyyy HH:mm") : "—";
+
+    private static string WorkerDisplay(WorkOrderAssignmentWorkerDto worker)
+        => !string.IsNullOrWhiteSpace(worker.DisplayName)
+            ? worker.DisplayName
+            : $"Сотрудник {ShortId(worker.WorkerId)}";
+
+    private static string CompletionWorkerName(string? name, Guid id)
+        => !string.IsNullOrWhiteSpace(name) ? name : $"Сотрудник {ShortId(id)}";
+
+    private static string ShortId(Guid id)
+        => id.ToString("N")[..8];
+
+    private static bool IsOverdue(SlaIntervalDto sla)
+        => sla.StoppedAt is null && sla.ResolutionDeadline < DateTimeOffset.UtcNow;
+
+    private static class WorkCompletionLimits
+    {
+        public const int MaxNoteLength = 2000;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Notifications.EntityChanged -= OnEntityChanged;
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+    }
+}

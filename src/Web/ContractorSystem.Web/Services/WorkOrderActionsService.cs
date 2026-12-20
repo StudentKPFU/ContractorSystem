@@ -31,6 +31,33 @@ public sealed class WorkOrderActionsService(ApiClient api)
             new RejectWorkOrderRequest(reason),
             cancellationToken: cancellationToken);
 
+    /// <summary>Начинает работы по принятому наряду.</summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Новое состояние наряда.</returns>
+    public Task<WorkOrderStateResultDto> StartWorkAsync(
+        Guid workOrderId,
+        CancellationToken cancellationToken = default)
+        => api.PostAsync<WorkOrderStateResultDto>(
+            $"{WorkOrdersPath}/{workOrderId}/start",
+            cancellationToken);
+
+    /// <summary>Отправляет отчёт о выполнении работ с вложениями.</summary>
+    /// <param name="workOrderId">Идентификатор наряда.</param>
+    /// <param name="attachmentIds">Идентификаторы подтверждённых вложений.</param>
+    /// <param name="note">Комментарий к отчёту.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Результат отправки отчёта.</returns>
+    public Task<WorkOrderCompletionResultDto> SubmitCompletionAsync(
+        Guid workOrderId,
+        IReadOnlyList<Guid> attachmentIds,
+        string? note,
+        CancellationToken cancellationToken = default)
+        => api.PostAsync<SubmitWorkCompletionRequest, WorkOrderCompletionResultDto>(
+            $"{WorkOrdersPath}/{workOrderId}/completions",
+            new SubmitWorkCompletionRequest(attachmentIds, note),
+            cancellationToken: cancellationToken);
+
     /// <summary>Назначает или переназначает наряд одному исполнителю.</summary>
     /// <param name="workOrderId">Идентификатор наряда.</param>
     /// <param name="workerId">Исполнитель.</param>

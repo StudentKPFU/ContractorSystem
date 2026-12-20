@@ -214,6 +214,71 @@ public static class StatusLabels
         _ => scope,
     };
 
+    /// <summary>Подпись вида ручного разбора.</summary>
+    /// <param name="kind">Значение вида из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string ManualReviewKind(string kind) => kind switch
+    {
+        "ContractorRejected" => "Отказ подрядчика",
+        "ResidentDispute" => "Спор с жителем",
+        "Other" => "Прочее",
+        _ => kind,
+    };
+
+    /// <summary>Цвет вида ручного разбора.</summary>
+    /// <param name="kind">Значение вида из API.</param>
+    /// <returns>Цвет MudBlazor.</returns>
+    public static Color ManualReviewKindColor(string kind) => kind switch
+    {
+        "ContractorRejected" => Color.Warning,
+        "ResidentDispute" => Color.Error,
+        "Other" => Color.Info,
+        _ => Color.Default,
+    };
+
+    /// <summary>Подпись состояния ручного разбора.</summary>
+    /// <param name="status">Значение состояния из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string ManualReviewStatus(string status) => status switch
+    {
+        "Open" => "Ожидает решения",
+        "Decided" => "Решение принято",
+        _ => status,
+    };
+
+    /// <summary>Цвет состояния ручного разбора.</summary>
+    /// <param name="status">Значение состояния из API.</param>
+    /// <returns>Цвет MudBlazor.</returns>
+    public static Color ManualReviewStatusColor(string status) => status switch
+    {
+        "Open" => Color.Warning,
+        "Decided" => Color.Success,
+        _ => Color.Default,
+    };
+
+    /// <summary>Подпись решения мэрии по ручному разбору.</summary>
+    /// <param name="decision">Значение решения из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string ManualReviewDecision(string decision) => decision switch
+    {
+        "Rework" => "Вернуть на доработку",
+        "ConfirmCompletion" => "Подтвердить выполнение",
+        "ReassignContractor" => "Переназначить другому подрядчику",
+        "CancelIncident" => "Отменить инцидент",
+        _ => decision,
+    };
+
+    /// <summary>Подпись роли исполнителя в задаче.</summary>
+    /// <param name="role">Значение роли из API.</param>
+    /// <returns>Текст для пользователя.</returns>
+    public static string MyRole(string? role) => role switch
+    {
+        "Worker" => "Исполнитель",
+        "LeadWorker" => "Главный",
+        "Foreman" => "Бригадир",
+        _ => role ?? "—",
+    };
+
     /// <summary>Подпись фильтра состояния назначения.</summary>
     /// <param name="state">Значение фильтра из API.</param>
     /// <returns>Текст для пользователя.</returns>

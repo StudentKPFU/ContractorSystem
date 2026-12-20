@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject WorkOrderService WorkOrders
 @inject CatalogService Catalog
+@inject NotificationHubService Notifications
 
 <div class="page-header">
     <MudText Typo="Typo.h5">Очередь нарядов</MudText>
@@ -264,10 +265,26 @@
 
         await LoadCatalogAsync();
         await LoadSummaryAsync();
+        Notifications.EntityChanged += OnEntityChanged;
 
         _pollingCts = new CancellationTokenSource();
         _ = PollAsync(_pollingCts.Token);
     }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        if (IsRelevantSignal(signal.Type))
+        {
+            _ = InvokeAsync(SilentRefreshAsync);
+        }
+    }
+
+    private static bool IsRelevantSignal(string type)
+        => type.StartsWith("WorkOrder", StringComparison.Ordinal)
+            || type.StartsWith("WorkCompletion", StringComparison.Ordinal)
+            || type.StartsWith("ManualReview", StringComparison.Ordinal)
+            || type == "WorkStarted"
+            || type == "SlaViolationDetected";
 
     private async Task LoadCatalogAsync()
     {
@@ -494,6 +511,7 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        Notifications.EntityChanged -= OnEntityChanged;
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
     }

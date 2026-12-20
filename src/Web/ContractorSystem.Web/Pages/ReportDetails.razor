@@ -1,8 +1,10 @@
 @page "/reports/{ReportId:guid}"
 @attribute [Authorize(Roles = AppRoles.Resident)]
+@implements IDisposable
 @inject ApiClient Api
 @inject CatalogService Catalog
 @inject FileUploadService Uploads
+@inject NotificationHubService Notifications
 
 <div class="page-header">
     <MudText Typo="Typo.h5">Обращение</MudText>
@@ -231,6 +233,37 @@ else if (_report is not null)
     /// <summary>Идентификатор обращения из маршрута.</summary>
     [Parameter]
     public Guid ReportId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Notifications.EntityChanged += OnEntityChanged;
+    }
+
+    private void OnEntityChanged(NotificationSignalDto signal)
+    {
+        if (signal.Type is "IncidentCreated" or "IncidentRejected" or "ResidentDecisionReceived"
+            or "IncidentClosed" or "WorkOrderAssigned" or "WorkOrderClosed")
+        {
+            _ = InvokeAsync(SilentRefreshAsync);
+        }
+    }
+
+    private async Task SilentRefreshAsync()
+    {
+        if (_loading || _deciding || _confirming || _showRejectForm || _report is null)
+        {
+            return;
+        }
+
+        await RefreshReportAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Notifications.EntityChanged -= OnEntityChanged;
+    }
 
     protected override async Task OnParametersSetAsync()
     {

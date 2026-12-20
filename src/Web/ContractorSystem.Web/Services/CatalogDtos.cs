@@ -10,6 +10,29 @@ public sealed record CategoriesSnapshot(
 public sealed record FacilitiesSnapshot(
     [property: JsonPropertyName("assetKinds")] IReadOnlyList<AssetKindItem>? AssetKinds);
 
+/// <summary>Снимок справочника организаций NSI.</summary>
+public sealed record OrganizationsSnapshot(
+    [property: JsonPropertyName("organizations")] IReadOnlyList<OrganizationItem>? Organizations,
+    [property: JsonPropertyName("organizationTypes")] IReadOnlyList<OrganizationTypeItem>? OrganizationTypes);
+
+/// <summary>Организация из NSI.</summary>
+public sealed record OrganizationItem(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("cityCode")] string CityCode,
+    [property: JsonPropertyName("organizationTypeCode")] string OrganizationTypeCode,
+    [property: JsonPropertyName("legalName")] string LegalName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("isIndependentCrew")] bool IsIndependentCrew);
+
+/// <summary>Тип организации из NSI.</summary>
+public sealed record OrganizationTypeItem(
+    [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("canOwnCoverage")] bool CanOwnCoverage,
+    [property: JsonPropertyName("canReceiveFromDispatch")] bool CanReceiveFromDispatch,
+    [property: JsonPropertyName("isActive")] bool IsActive);
+
 /// <summary>Категория инцидента из NSI.</summary>
 public sealed record CategoryItem(
     [property: JsonPropertyName("code")] string Code,
