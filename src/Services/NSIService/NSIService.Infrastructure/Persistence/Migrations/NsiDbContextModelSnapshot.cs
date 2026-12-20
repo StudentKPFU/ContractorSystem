@@ -179,10 +179,6 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("length_meters");
 
-                    b.Property<Point>("Location")
-                        .HasColumnType("geometry (point)")
-                        .HasColumnName("location");
-
                     b.Property<string>("LocationText")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -197,6 +193,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentRefId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_ref_id");
+
+                    b.Property<Geometry>("Shape")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("shape");
 
                     b.Property<Guid?>("StreetId")
                         .HasColumnType("uuid")
@@ -217,10 +217,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CatalogVersionId");
 
-                    b.HasIndex("Location")
-                        .HasDatabaseName("ix_facility_location");
+                    b.HasIndex("Shape")
+                        .HasDatabaseName("ix_facility_shape");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gist");
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
 
                     b.HasIndex("StreetId")
                         .HasDatabaseName("ix_facility_street");
@@ -348,6 +348,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Geometry>("Centerline")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("centerline");
+
                     b.Property<Guid>("CityId")
                         .HasColumnType("uuid")
                         .HasColumnName("city_id");
@@ -368,6 +372,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnName("name_full");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Centerline")
+                        .HasDatabaseName("ix_street_centerline");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Centerline"), "gist");
 
                     b.HasIndex("CityId", "Name")
                         .HasDatabaseName("ix_street_city_name");
@@ -474,6 +483,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Geometry>("Boundary")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("boundary");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -500,6 +513,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("Code")
                         .HasName("ak_city_code");
+
+                    b.HasIndex("Boundary")
+                        .HasDatabaseName("ix_city_boundary");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Boundary"), "gist");
 
                     b.ToTable("city", (string)null);
                 });

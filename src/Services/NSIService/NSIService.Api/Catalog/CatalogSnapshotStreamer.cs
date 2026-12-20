@@ -193,6 +193,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         Name = item.Name,
         Timezone = item.Timezone,
         IsActive = item.IsActive,
+        BoundaryWkb = item.BoundaryWkb ?? string.Empty,
     };
 
     private static Organization Map(OrganizationItem item) => new()
@@ -244,6 +245,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         Name = item.Name,
         NameFull = item.NameFull ?? string.Empty,
         IsActive = item.IsActive,
+        CenterlineWkb = item.CenterlineWkb ?? string.Empty,
     };
 
     private static Facility Map(FacilityItem item)
@@ -258,6 +260,8 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
             StreetId = item.StreetId?.ToString() ?? string.Empty,
             LocationText = item.LocationText ?? string.Empty,
             IsActive = item.IsActive,
+            ShapeWkb = item.GeometryWkb ?? string.Empty,
+            Description = item.Description ?? string.Empty,
         };
 
         // optional-поля proto выставляются присваиванием: так взводится признак наличия.
@@ -269,6 +273,26 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         if (item.Longitude is { } longitude)
         {
             facility.Longitude = longitude;
+        }
+
+        if (item.LengthMeters is { } lengthMeters)
+        {
+            facility.LengthMeters = (double)lengthMeters;
+        }
+
+        if (item.AreaSqm is { } areaSqm)
+        {
+            facility.AreaSqm = (double)areaSqm;
+        }
+
+        if (item.Floors is { } floors)
+        {
+            facility.Floors = floors;
+        }
+
+        if (item.YearBuilt is { } yearBuilt)
+        {
+            facility.YearBuilt = yearBuilt;
         }
 
         return facility;

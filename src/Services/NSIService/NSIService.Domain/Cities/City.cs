@@ -1,3 +1,5 @@
+using NetTopologySuite.Geometries;
+
 namespace NSIService.Domain.Cities;
 
 /// <summary>
@@ -13,12 +15,13 @@ public sealed class City
     {
     }
 
-    private City(Guid id, string code, string name, string timezone)
+    private City(Guid id, string code, string name, string timezone, Geometry? boundary)
     {
         Id = id;
         Code = code;
         Name = name;
         Timezone = timezone;
+        Boundary = boundary;
         IsActive = true;
     }
 
@@ -31,8 +34,11 @@ public sealed class City
     /// <summary>Наименование города.</summary>
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>Часовой пояс IANA, например <c>Asia/Yekaterinburg</c>.</summary>
+    /// <summary>Часовой пояс IANA, например <c>Europe/Moscow</c>.</summary>
     public string Timezone { get; private set; } = string.Empty;
+
+    /// <summary>Граница города (PostGIS, WGS84); необязательна.</summary>
+    public Geometry? Boundary { get; private set; }
 
     /// <summary>Признак того, что город используется в справочниках.</summary>
     public bool IsActive { get; private set; }
@@ -42,13 +48,15 @@ public sealed class City
     /// <param name="code">Читаемый код.</param>
     /// <param name="name">Наименование.</param>
     /// <param name="timezone">Часовой пояс IANA.</param>
+    /// <param name="boundary">Граница города в WGS84; необязательна.</param>
     /// <returns>Новый город.</returns>
-    public static City Create(Guid id, string code, string name, string timezone)
+    public static City Create(Guid id, string code, string name, string timezone, Geometry? boundary = null)
         => new(
             Guard.NotEmpty(id, nameof(id)),
             Guard.NotEmpty(code, nameof(code), 32),
             Guard.NotEmpty(name, nameof(name), 200),
-            Guard.NotEmpty(timezone, nameof(timezone), 64));
+            Guard.NotEmpty(timezone, nameof(timezone), 64),
+            GeometryGuard.Optional(boundary, nameof(boundary), typeof(Polygon), typeof(MultiPolygon)));
 
     /// <summary>Выводит город из справочников.</summary>
     public void Deactivate() => IsActive = false;

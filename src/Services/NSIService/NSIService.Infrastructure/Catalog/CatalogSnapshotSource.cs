@@ -38,11 +38,22 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
     }
 
     private async Task<IReadOnlyList<CityItem>> BuildCitiesAsync(CancellationToken cancellationToken)
-        => await dbContext.Cities
+    {
+        var cities = await dbContext.Cities
             .AsNoTracking()
             .OrderBy(city => city.Code)
-            .Select(city => new CityItem(city.Code, city.Name, city.Timezone, city.IsActive))
             .ToListAsync(cancellationToken);
+
+        return
+        [
+            .. cities.Select(city => new CityItem(
+                city.Code,
+                city.Name,
+                city.Timezone,
+                city.IsActive,
+                WkbCodec.Encode(city.Boundary))),
+        ];
+    }
 
     private async Task<IReadOnlyList<OrganizationItem>> BuildOrganizationsAsync(CancellationToken cancellationToken)
         => await dbContext.Organizations
@@ -104,7 +115,7 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 kind.IsActive))
             .ToListAsync(cancellationToken);
 
-        var streets = await dbContext.Streets
+        var streetRows = await dbContext.Streets
             .AsNoTracking()
             .Join(
                 dbContext.Cities.AsNoTracking(),
@@ -112,8 +123,17 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 city => city.Id,
                 (street, city) => new { street, city.Code })
             .OrderBy(row => row.street.Name).ThenBy(row => row.street.Id)
-            .Select(row => new StreetItem(row.street.Id, row.Code, row.street.Name, row.street.NameFull, row.street.IsActive))
             .ToListAsync(cancellationToken);
+
+        var streets = streetRows
+            .Select(row => new StreetItem(
+                row.street.Id,
+                row.Code,
+                row.street.Name,
+                row.street.NameFull,
+                row.street.IsActive,
+                WkbCodec.Encode(row.street.Centerline)))
+            .ToList();
 
         var facilityRows = await dbContext.Facilities
             .AsNoTracking()
@@ -126,17 +146,27 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
             .ToListAsync(cancellationToken);
 
         var facilities = facilityRows
-            .Select(row => new FacilityItem(
-                row.facility.Id,
-                row.Code,
-                row.facility.AssetKindCode,
-                row.facility.ParentRefId,
-                row.facility.Name,
-                row.facility.StreetId,
-                row.facility.LocationText,
-                row.facility.Location?.Y,
-                row.facility.Location?.X,
-                row.facility.IsActive))
+            .Select(row =>
+            {
+                var representative = row.facility.Shape?.PointOnSurface;
+                return new FacilityItem(
+                    row.facility.Id,
+                    row.Code,
+                    row.facility.AssetKindCode,
+                    row.facility.ParentRefId,
+                    row.facility.Name,
+                    row.facility.StreetId,
+                    row.facility.LocationText,
+                    representative?.Y,
+                    representative?.X,
+                    row.facility.IsActive,
+                    WkbCodec.Encode(row.facility.Shape),
+                    row.facility.Description,
+                    row.facility.LengthMeters,
+                    row.facility.AreaSqm,
+                    row.facility.Floors,
+                    row.facility.YearBuilt);
+            })
             .ToList();
 
         var addresses = await dbContext.FacilityAddresses

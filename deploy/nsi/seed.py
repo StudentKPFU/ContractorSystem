@@ -121,12 +121,12 @@ def build_sql(env):
     for slug, name, kind, street, house, latitude, longitude in facilities:
         facility_id = uid('facility:' + slug)
         facility_rows.append(
-            'INSERT INTO facility (id, city_id, asset_kind_code, name, street_id, location_text, location,'
+            'INSERT INTO facility (id, city_id, asset_kind_code, name, street_id, location_text, shape,'
             ' is_active, updated_at) VALUES ('
             f"{sql_text(facility_id)}, {sql_text(city_id)}, {sql_text(kind)}, {sql_text(name)},"
             f" {sql_text(streets[street])}, {sql_text('г. Пермь, ' + street + ', ' + house)},"
             f" ST_SetSRID(ST_MakePoint({longitude}, {latitude}), 4326), true, now())"
-            ' ON CONFLICT (id) DO UPDATE SET location = EXCLUDED.location, name = EXCLUDED.name;')
+            ' ON CONFLICT (id) DO UPDATE SET shape = EXCLUDED.shape, name = EXCLUDED.name;')
         address_rows.append(
             'INSERT INTO facility_address (id, facility_id, street, house, is_primary) VALUES ('
             f"{sql_text(uid('address:' + slug))}, {sql_text(facility_id)}, {sql_text(street)},"

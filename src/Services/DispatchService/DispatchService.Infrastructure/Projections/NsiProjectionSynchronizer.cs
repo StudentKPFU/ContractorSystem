@@ -91,6 +91,7 @@ public sealed class NsiProjectionSynchronizer(
                     Code = city.Code,
                     Name = city.Name,
                     Timezone = city.Timezone,
+                    Boundary = WkbCodec.Decode(city.BoundaryWkb),
                     IsActive = city.IsActive,
                 }));
                 break;
@@ -164,6 +165,7 @@ public sealed class NsiProjectionSynchronizer(
                     CityCode = street.CityCode,
                     Name = street.Name,
                     NameFull = street.NameFull,
+                    Centerline = WkbCodec.Decode(street.CenterlineWkb),
                     IsActive = street.IsActive,
                 }));
 
@@ -178,9 +180,15 @@ public sealed class NsiProjectionSynchronizer(
                     LocationText = facility.LocationText,
                     Latitude = facility.Latitude,
                     Longitude = facility.Longitude,
-                    Location = facility.Latitude is { } latitude && facility.Longitude is { } longitude
-                        ? new NetTopologySuite.Geometries.Point(longitude, latitude) { SRID = 4326 }
-                        : null,
+                    Shape = WkbCodec.Decode(facility.GeometryWkb)
+                        ?? (facility.Latitude is { } latitude && facility.Longitude is { } longitude
+                            ? new NetTopologySuite.Geometries.Point(longitude, latitude) { SRID = 4326 }
+                            : null),
+                    Description = facility.Description,
+                    LengthMeters = facility.LengthMeters,
+                    AreaSqm = facility.AreaSqm,
+                    Floors = facility.Floors,
+                    YearBuilt = facility.YearBuilt,
                     IsActive = facility.IsActive,
                 }));
 

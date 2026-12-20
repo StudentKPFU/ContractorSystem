@@ -1,18 +1,21 @@
+using System.Data;
+using System.Data.Common;
 using DispatchService.Application.Routing;
 using DispatchService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DispatchService.Infrastructure.Routing;
 
 /// <summary>
-/// Маршрутизатор по объектам: ближайший объект в радиусе, ответственность по категории,
-/// тип организации с правом получать наряд.
+/// Маршрутизатор по объектам через PostGIS: попадание точки в геометрию или ближайший объект
+/// в радиусе 50 метров, ответственность по категории и тип организации с правом получать наряд.
 /// </summary>
 /// <remarks>
-/// Радиус ограничен, чтобы не назначить наряд по объекту с другого конца города. Среди
-/// кандидатов выигрывает совпадение вида объекта (если житель его выбрал), затем близость,
-/// затем меньший приоритет записи ответственности. Нет кандидатов — ручной разбор.
+/// Если житель указал вид объекта, рассматриваются только объекты этого вида; иначе — объекты
+/// любых видов. Среди кандидатов выигрывают попадание в геометрию, затем меньшее расстояние,
+/// затем меньший приоритет ответственности. Нет кандидатов — ручной разбор.
 /// </remarks>
 /// <param name="dbContext">Контекст базы Dispatch.</param>
 /// <param name="logger">Журнал.</param>
@@ -21,7 +24,32 @@ public sealed class FacilityRoutingService(
     ILogger<FacilityRoutingService> logger) : IIncidentRoutingService
 {
     /// <summary>Радиус поиска объекта, метры.</summary>
-    private const double SearchRadiusMeters = 150d;
+    private const double SearchRadiusMeters = 50d;
+
+    private const string RoutingSql = """
+        SELECT r.priority,
+               f.id AS facility_id,
+               f.asset_kind_code,
+               f.city_code,
+               o.id AS contractor_id,
+               CASE WHEN ST_Intersects(f.shape, p.geom) THEN true ELSE false END AS inside,
+               ST_Distance(f.shape::geography, p.geom::geography) AS distance_m
+        FROM facility_responsibility_projection r
+        JOIN facility_projection f ON f.id = r.facility_id
+        JOIN organization_projection o ON o.id = r.organization_id
+        JOIN organization_type_projection t ON t.code = o.organization_type_code
+        CROSS JOIN (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326) AS geom) p
+        WHERE r.category_code = @category
+          AND r.valid_from <= @now
+          AND (r.valid_to IS NULL OR r.valid_to > @now)
+          AND f.is_active
+          AND f.shape IS NOT NULL
+          AND o.status = 'Active'
+          AND t.is_active
+          AND t.can_receive_from_dispatch
+          AND (ST_Intersects(f.shape, p.geom)
+               OR ST_DWithin(f.shape::geography, p.geom::geography, @radius))
+        """;
 
     /// <inheritdoc />
     public async Task<RoutingDecision> RouteAsync(
@@ -45,68 +73,133 @@ public sealed class FacilityRoutingService(
             return new RoutingDecision(false, null, null, 1, "Проекция справочников не загружена");
         }
 
-        var candidates = await (
-                from responsibility in dbContext.FacilityResponsibilityProjections
-                join facility in dbContext.FacilityProjections on responsibility.FacilityId equals facility.Id
-                join organization in dbContext.OrganizationProjections on responsibility.OrganizationId equals organization.Id
-                join type in dbContext.OrganizationTypeProjections on organization.OrganizationTypeCode equals type.Code
-                where responsibility.CategoryCode == categoryCode
-                      && responsibility.ValidFrom <= now
-                      && (responsibility.ValidTo == null || responsibility.ValidTo > now)
-                      && facility.IsActive
-                      && facility.Latitude != null
-                      && facility.Longitude != null
-                      && organization.Status == "Active"
-                      && type.IsActive
-                      && type.CanReceiveFromDispatch
-                select new
-                {
-                    responsibility.Priority,
-                    FacilityId = facility.Id,
-                    facility.AssetKindCode,
-                    facility.CityCode,
-                    Latitude = facility.Latitude!.Value,
-                    Longitude = facility.Longitude!.Value,
-                    ContractorId = organization.Id,
-                })
-            .ToListAsync(cancellationToken);
+        var candidate = await FindBestCandidateAsync(
+            categoryCode,
+            assetKindCode,
+            latitude,
+            longitude,
+            now,
+            cancellationToken);
 
-        var scored = candidates
-            .Select(candidate => new
-            {
-                Candidate = candidate,
-                Distance = GeoDistance.CalculateMeters(latitude, longitude, candidate.Latitude, candidate.Longitude),
-                KindMatches = assetKindCode is null || candidate.AssetKindCode == assetKindCode,
-            })
-            .Where(item => item.Distance <= SearchRadiusMeters)
-            .OrderByDescending(item => item.KindMatches)
-            .ThenBy(item => item.Distance)
-            .ThenBy(item => item.Candidate.Priority)
-            .ToList();
-
-        if (scored.Count == 0)
+        if (candidate is null)
         {
             logger.LogInformation(
                 "Ответственная организация не найдена: категория {Category}, вид {AssetKind}, радиус {Radius} м.",
-                categoryCode, assetKindCode ?? "любой", SearchRadiusMeters);
+                categoryCode,
+                assetKindCode ?? "любой",
+                SearchRadiusMeters);
 
-            return new RoutingDecision(false, null, null, projectionVersion,
-                $"Нет ответственного объекта в радиусе {SearchRadiusMeters} м");
+            return new RoutingDecision(
+                false,
+                null,
+                null,
+                projectionVersion,
+                BuildNotFoundReason(assetKindCode));
         }
 
-        var best = scored[0];
+        var reason = candidate.Inside
+            ? $"Объект {candidate.FacilityId} содержит точку обращения"
+            : $"Объект {candidate.FacilityId} в {candidate.DistanceMeters:F0} м";
 
         logger.LogInformation(
             "Инцидент маршрутизирован: организация {ContractorId}, объект {FacilityId}, расстояние {Distance:F0} м.",
-            best.Candidate.ContractorId, best.Candidate.FacilityId, best.Distance);
+            candidate.ContractorId,
+            candidate.FacilityId,
+            candidate.DistanceMeters);
 
         return new RoutingDecision(
             true,
-            best.Candidate.ContractorId,
-            best.Candidate.FacilityId,
+            candidate.ContractorId,
+            candidate.FacilityId,
             projectionVersion,
-            $"Объект {best.Candidate.FacilityId} в {best.Distance:F0} м",
-            best.Candidate.CityCode);
+            reason,
+            candidate.CityCode);
     }
+
+    private async Task<RoutingCandidate?> FindBestCandidateAsync(
+        string categoryCode,
+        string? assetKindCode,
+        double latitude,
+        double longitude,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var sql = RoutingSql;
+        if (assetKindCode is not null)
+        {
+            sql += "\n          AND f.asset_kind_code = @asset_kind";
+        }
+
+        sql += "\nORDER BY inside DESC, distance_m ASC, r.priority ASC, f.id ASC\nLIMIT 1";
+
+        var connection = dbContext.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+
+        if (shouldClose)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
+
+            AddParameter(command, "category", categoryCode);
+            AddParameter(command, "lat", latitude);
+            AddParameter(command, "lon", longitude);
+            AddParameter(command, "radius", SearchRadiusMeters);
+            AddParameter(command, "now", now);
+            if (assetKindCode is not null)
+            {
+                AddParameter(command, "asset_kind", assetKindCode);
+            }
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+            {
+                return null;
+            }
+
+            return new RoutingCandidate(
+                reader.GetGuid(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetGuid(4),
+                reader.GetInt32(0),
+                reader.GetBoolean(5),
+                reader.GetDouble(6));
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    private static void AddParameter(DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
+
+    private static string BuildNotFoundReason(string? assetKindCode)
+        => assetKindCode is null
+            ? $"Нет ответственного объекта в радиусе {SearchRadiusMeters} м"
+            : $"Нет ответственного объекта вида {assetKindCode} в радиусе {SearchRadiusMeters} м";
+
+    private sealed record RoutingCandidate(
+        Guid FacilityId,
+        string AssetKindCode,
+        string CityCode,
+        Guid ContractorId,
+        int Priority,
+        bool Inside,
+        double DistanceMeters);
 
 }
