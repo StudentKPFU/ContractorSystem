@@ -27,6 +27,8 @@ public sealed class EventTopicResolver : IEventTopicResolver
         [EventTypeNames.WorkCompletionSubmitted] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkCompletionRejected] = Topics.WorkOrderEvents,
         [EventTypeNames.WorkOrderClosed] = Topics.WorkOrderEvents,
+        [EventTypeNames.ManualReviewOpened] = Topics.WorkOrderEvents,
+        [EventTypeNames.ManualReviewDecisionRecorded] = Topics.WorkOrderEvents,
         [EventTypeNames.SlaViolationDetected] = Topics.WorkOrderEvents,
         [EventTypeNames.CatalogVersionPublished] = Topics.NsiCatalogEvents,
         [EventTypeNames.AttachmentUploaded] = Topics.AttachmentEvents,

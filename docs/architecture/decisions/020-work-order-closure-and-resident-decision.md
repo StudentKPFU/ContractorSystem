@@ -29,5 +29,10 @@
 
 - W-10 публикует `WorkOrderClosed`, поэтому отдельная задача C-01 на закрытие наряда поглощается W-10; C-02 открывает окно по этому событию.
 - Каталог и схемы обновляются: у `WorkOrderClosed` появляются `incidentIds`, `closedBy`, `attachmentIds`, `completionId`; `WorkOrderResolved` и `WorkOrderReopenedForRework` удаляются.
-- Связь `WorkOrderReassigned` с ADR-012 и новый WorkOrder будет уточнена отдельно при реализации ручного разбора.
+- `WorkOrderReassigned` не используется: переназначение закрывает старый наряд с `Reassigned`
+  и создаёт новый. События решения — `WorkOrderClosed`, `WorkOrderAssigned` нового наряда и
+  `ManualReviewDecisionRecorded`.
 - C-04 фиксирует решение жителя в Incident Service. C-05 в Dispatch сразу сохраняет претензию и создаёт новый наряд либо привязывает инцидент к активному дубликату. Отказ диспетчера от наряда на претензию относится к C-07.
+- Для ручного разбора Dispatch хранит отдельную запись `MANUAL_REVIEW`. Решение мэрии
+  применяется ко всем текущим связям `WORK_ORDER_INCIDENT`; для `ResidentDispute` это
+  наряд на претензию, а не исходный закрытый наряд.

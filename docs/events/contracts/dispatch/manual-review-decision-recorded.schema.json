@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contractorsystem/contracts/dispatch/manual-review-decision-recorded.schema.json",
+  "title": "ManualReviewDecisionRecorded v1",
+  "allOf": [
+    {
+      "$ref": "../event-envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "ManualReviewDecisionRecorded"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "manualReviewId",
+            "workOrderId",
+            "incidentIds",
+            "kind",
+            "decision",
+            "decisionReason",
+            "decidedBy",
+            "decidedAt"
+          ],
+          "properties": {
+            "manualReviewId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "workOrderId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "incidentIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "kind": {
+              "enum": [
+                "ContractorRejected",
+                "ResidentDispute",
+                "Other"
+              ]
+            },
+            "decision": {
+              "enum": [
+                "Rework",
+                "ConfirmCompletion",
+                "ReassignContractor",
+                "CancelIncident"
+              ]
+            },
+            "decisionReason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "newContractorId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "resultWorkOrderId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "decidedBy": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "decidedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "payload"
+      ]
+    }
+  ]
+}

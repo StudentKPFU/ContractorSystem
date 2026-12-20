@@ -259,6 +259,32 @@
     {
       "topic": "work-order.events",
       "publisher": "Dispatch Service",
+      "name": "ManualReviewOpened",
+      "eventVersion": 1,
+      "description": "Наряд передан на ручной разбор мэрии",
+      "fields": {
+        "manualReviewId": "uuid",
+        "workOrderId": "uuid",
+        "incidentId": "uuid",
+        "kind": "string: ContractorRejected | ResidentDispute | Other",
+        "reason": "string",
+        "createdAt": "timestamp"
+      },
+      "partitionKey": "workOrderId",
+      "consumers": [
+        {
+          "Notify Service": "уведомить мэрию"
+        },
+        {
+          "Audit Service": "журнал"
+        }
+      ],
+      "producedWhen": "COMMIT транзакции открытия разбора",
+      "notes": "ResidentDispute создаётся при отказе от наряда по претензии; ContractorRejected — при отказе от обычного наряда; Other — когда маршрутизация или SLA не позволили создать обычный наряд."
+    },
+    {
+      "topic": "work-order.events",
+      "publisher": "Dispatch Service",
       "name": "WorkOrderAssigned",
       "eventVersion": 1,
       "description": "Наряд создан и назначен УК",
@@ -344,37 +370,6 @@
       ],
       "producedWhen": "COMMIT транзакции отклонения",
       "notes": "SLA текущего интервала останавливается с причиной ManualReview; наряд переходит в ManualReview. Для наряда с sourceComplaintId это ResidentDispute, иначе ContractorRejected. Отказ фиксируется в аудите без автоматического штрафа (ADR-012)."
-    },
-    {
-      "topic": "work-order.events",
-      "publisher": "Dispatch Service",
-      "name": "WorkOrderReassigned",
-      "eventVersion": 1,
-      "description": "Мэрия переназначила наряд другой УК",
-      "fields": {
-        "workOrderId": "uuid",
-        "oldContractorId": "uuid",
-        "newContractorId": "uuid",
-        "assignmentVersion": "int",
-        "newSlaInterval": {
-          "intervalIndex": "int",
-          "reactionDeadline": "timestamp",
-          "resolutionDeadline": "timestamp"
-        },
-        "manualReviewId": "uuid|null",
-        "reassignedAt": "timestamp"
-      },
-      "partitionKey": "workOrderId",
-      "consumers": [
-        {
-          "Notify Service": "уведомить новую УК"
-        },
-        {
-          "Audit Service": "журнал"
-        }
-      ],
-      "producedWhen": "COMMIT транзакции переназначения",
-      "notes": "Новый SLA-интервал с нуля для новой УК"
     },
     {
       "topic": "work-order.events",
@@ -614,17 +609,19 @@
       "fields": {
         "manualReviewId": "uuid",
         "workOrderId": "uuid",
+        "incidentIds": "uuid[]",
         "kind": "string: ContractorRejected | ResidentDispute | Other",
         "decision": "string: Rework | ConfirmCompletion | ReassignContractor | CancelIncident",
         "decisionReason": "string",
         "newContractorId": "uuid|null",
+        "resultWorkOrderId": "uuid|null",
         "decidedBy": "uuid",
         "decidedAt": "timestamp"
       },
       "partitionKey": "workOrderId",
       "consumers": [
         {
-          "Incident Service": "ConfirmCompletion и CancelIncident закрывают инцидент"
+          "Incident Service": "ConfirmCompletion и CancelIncident закрывают инциденты из incidentIds"
         },
         {
           "Audit Service": "журнал"
@@ -634,7 +631,7 @@
         }
       ],
       "producedWhen": "COMMIT транзакции решения",
-      "notes": "Решения по ADR-012. SLA на время разбора остановлен (ADR-013). После Rework и ReassignContractor открывается новый интервал SLA."
+      "notes": "Решения по ADR-012. SLA на время разбора остановлен (ADR-013). Rework возвращает тот же наряд в Assigned с новым интервалом; ReassignContractor создаёт новый наряд; ConfirmCompletion и CancelIncident закрывают затронутые инциденты с AdminDecision."
     },
     {
       "topic": "billing.events",

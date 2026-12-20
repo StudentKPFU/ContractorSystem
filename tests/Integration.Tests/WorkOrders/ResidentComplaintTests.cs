@@ -7,6 +7,7 @@ using DispatchService.Application.Complaints;
 using DispatchService.Application.Incidents;
 using DispatchService.Application.WorkOrders;
 using DispatchService.Domain.Complaints;
+using DispatchService.Domain.Reviews;
 using DispatchService.Domain.WorkOrders;
 using DispatchService.Infrastructure.Incidents;
 using DispatchService.Infrastructure.Persistence;
@@ -250,6 +251,10 @@ public sealed class ResidentComplaintTests(WorkOrderDuplicateFixture fixture)
             var interval = Assert.Single(rejected.SlaIntervals);
             Assert.NotNull(interval.StoppedAt);
             Assert.Equal(SlaStopReason.ManualReview, interval.StopReason);
+            var manualReview = await dbContext.ManualReviews.AsNoTracking().SingleAsync();
+            Assert.Equal(ManualReviewKind.ResidentDispute, manualReview.Kind);
+            Assert.Equal("Не согласны с претензией", manualReview.Reason);
+            Assert.Null(manualReview.ResidentComment);
 
             var rejectedEvent = await dbContext.Outbox
                 .AsNoTracking()

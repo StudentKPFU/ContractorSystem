@@ -49,7 +49,12 @@ sequenceDiagram
             else Диспетчер отклоняет наряд
                 OD->>DIS: reject с причиной
                 DIS->>DIS: C-07: WorkOrder ManualReview,<br/>SLA остановлен; sourceComplaintId => ResidentDispute
-                Note over DIS,ADM: C-08 и решения мэрии — следующая задача
+                DIS->>K: ManualReviewOpened(kind=ResidentDispute)
+                K-->>ADM: Карточка в очереди ручного разбора
+                ADM->>DIS: C-08: POST /api/v1/city/manual-reviews/{id}/decide
+                DIS->>DIS: Rework — тот же наряд с новым SLA;<br/>Reassign — новый наряд; Confirm/Cancel — закрытие
+                DIS->>K: ManualReviewDecisionRecorded; WorkOrderClosed/Assigned
+                K-->>INC: ConfirmCompletion или CancelIncident =><br/>IncidentClosed(AdminDecision)
             end
         end
     else Окно истекло без решения

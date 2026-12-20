@@ -160,7 +160,7 @@ public sealed class ResidentDecisionReceivedHandler(
             return;
         }
 
-        var slaPlan = RestoreSlaPlan(slaInterval);
+        var slaPlan = slaInterval.RestorePlan();
         var workOrder = WorkOrder.Assign(
             primaryIncidentId: complaint.IncidentId,
             categoryCode: incidentLink.IncidentCategory,
@@ -194,18 +194,6 @@ public sealed class ResidentDecisionReceivedHandler(
             storedComplaint.Id,
             workOrder.Id,
             workOrder.ContractorId);
-    }
-
-    private static SlaPlan RestoreSlaPlan(SlaInterval interval)
-    {
-        var reactionMinutes = (int)Math.Round((interval.ReactionDeadline - interval.StartedAt).TotalMinutes);
-        var resolutionMinutes = (int)Math.Round((interval.ResolutionDeadline - interval.StartedAt).TotalMinutes);
-
-        return new SlaPlan(
-            interval.SlaRuleId,
-            interval.Priority,
-            reactionMinutes,
-            resolutionMinutes);
     }
 
     private void EnqueueAssignedEvent(

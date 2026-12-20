@@ -52,6 +52,12 @@ public static class EventTypeNames
     /// <summary>Наряд закрыт.</summary>
     public const string WorkOrderClosed = "WorkOrderClosed";
 
+    /// <summary>Наряд передан на ручной разбор мэрии.</summary>
+    public const string ManualReviewOpened = "ManualReviewOpened";
+
+    /// <summary>Мэрия приняла решение по ручному разбору.</summary>
+    public const string ManualReviewDecisionRecorded = "ManualReviewDecisionRecorded";
+
     /// <summary>Зафиксировано нарушение SLA.</summary>
     public const string SlaViolationDetected = "SlaViolationDetected";
 

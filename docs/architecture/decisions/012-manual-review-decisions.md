@@ -25,3 +25,10 @@
 - Конечный набор состояний после разбора — проще реализация и тестирование.
 - Штраф за необоснованный отказ — отдельная задача после MVP.
 - На время разбора SLA остановлен (ADR-013).
+- Разбор хранится отдельной записью `MANUAL_REVIEW` (`Open | Decided`) независимо от статуса
+  наряда. Это позволяет вести очередь для `ContractorRejected`, `ResidentDispute` и `Other`.
+- `Rework` возвращает текущий наряд из `ManualReview` в `Assigned` и добавляет следующий
+  интервал SLA на нём же. `ReassignContractor` закрывает его с `Reassigned` и создаёт новый
+  наряд другой организации. `ConfirmCompletion` и `CancelIncident` закрывают наряд с
+  `Cancelled`, а инциденты — с `AdminDecision`.
+- Решение публикуется в `ManualReviewDecisionRecorded` с полным списком затронутых инцидентов.

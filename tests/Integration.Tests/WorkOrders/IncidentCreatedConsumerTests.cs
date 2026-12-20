@@ -17,6 +17,7 @@ using DispatchService.Infrastructure.Sla;
 using DispatchService.Infrastructure.Incidents;
 using DispatchService.Application.Persistence;
 using DispatchService.Domain.WorkOrders;
+using DispatchService.Domain.Reviews;
 using DispatchService.Infrastructure.Persistence;
 using Integration.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -251,11 +252,16 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
 
         await using var dbContext = CreateContext();
 
-        var outboxCount = await dbContext.Outbox
+        var outbox = await dbContext.Outbox
             .AsNoTracking()
-            .CountAsync(item => item.AggregateId == workOrder.Id.ToString());
+            .Where(item => item.AggregateId == workOrder.Id.ToString())
+            .ToListAsync();
 
-        Assert.Equal(0, outboxCount);
+        var opened = Assert.Single(outbox);
+        Assert.Equal(EventTypeNames.ManualReviewOpened, opened.EventType);
+        Assert.Equal(
+            ManualReviewKind.Other,
+            (await dbContext.ManualReviews.AsNoTracking().SingleAsync()).Kind);
     }
 
     private async Task StartConsumerAsync()

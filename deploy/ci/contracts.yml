@@ -109,14 +109,6 @@ events:
       - audit
       - incident
       - notify
-  - event: WorkOrderReassigned
-    topic: work-order.events
-    implemented: false
-    schemas:
-    consumers:
-      - audit
-      - incident
-      - notify
   - event: WorkOrderAssignedToWorker
     topic: work-order.events
     implemented: true
@@ -198,10 +190,20 @@ events:
       - audit
       - incident
       - notify
+  - event: ManualReviewOpened
+    topic: work-order.events
+    implemented: true
+    schemas:
+      - dispatch/manual-review-opened.schema.json
+    consumers:
+      - audit
+      - incident
+      - notify
   - event: ManualReviewDecisionRecorded
     topic: work-order.events
-    implemented: false
+    implemented: true
     schemas:
+      - dispatch/manual-review-decision-recorded.schema.json
     consumers:
       - audit
       - incident
