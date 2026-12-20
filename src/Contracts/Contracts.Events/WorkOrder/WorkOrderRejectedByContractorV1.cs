@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-order-rejected-by-contractor.schema.json</c>.
 /// Текущий интервал SLA останавливается при переходе наряда в ручной разбор.
 /// </remarks>
-public sealed record WorkOrderRejectedByContractorV1 : IEventContract
+[EventContract("WorkOrderRejectedByContractor", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderRejectedByContractorV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderRejectedByContractor;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

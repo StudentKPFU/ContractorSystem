@@ -9,14 +9,9 @@ namespace Contracts.Events.Incident;
 /// Схема — <c>contracts/incident/incident-created.schema.json</c>. Событие ключевое для Dispatch:
 /// по нему выполняется маршрутизация (объект → зона) и поиск дубликатов (ADR-015).
 /// </remarks>
-public sealed record IncidentCreatedV1 : IEventContract
+[EventContract("IncidentCreated", 1, Topics.IncidentEvents, "Incident")]
+public sealed partial record IncidentCreatedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.IncidentCreated;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор зарегистрированного инцидента.</summary>
     [JsonPropertyName("incidentId")]
     public required Guid IncidentId { get; init; }

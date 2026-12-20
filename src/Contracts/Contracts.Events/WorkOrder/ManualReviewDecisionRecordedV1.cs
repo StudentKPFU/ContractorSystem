@@ -3,14 +3,9 @@ using System.Text.Json.Serialization;
 namespace Contracts.Events.WorkOrder;
 
 /// <summary>Тело события <c>ManualReviewDecisionRecorded</c> v1: мэрия приняла решение по разбору.</summary>
-public sealed record ManualReviewDecisionRecordedV1 : IEventContract
+[EventContract("ManualReviewDecisionRecorded", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record ManualReviewDecisionRecordedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.ManualReviewDecisionRecorded;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор ручного разбора.</summary>
     [JsonPropertyName("manualReviewId")]
     public required Guid ManualReviewId { get; init; }

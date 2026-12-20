@@ -20,10 +20,11 @@ Keycloak/OpenLDAP. Репозиторий **docs-first**: код и докуме
 
 - `ContractorSystem.slnx` — решение (slnx, не .sln).
 - `src/Contracts/` — `Common`, `Events` (конверт, топики, тела событий `*V1`), `Messaging` (Outbox/Inbox/Kafka), `Nsi` (gRPC proto).
+- `src/Generators/` — `Contracts.Generators`: Roslyn-генератор имён, свойств и реестра метаданных событий.
 - `src/Services/<Name>Service/{Domain,Application,Infrastructure,Api}` — сервисы. Реальный код: Incident, Dispatch, NSI, FileStorage, Audit (журнал в ClickHouse), Notify (SignalR-сигналы). Заготовки: Billing.
 - `src/Web/ContractorSystem.Web/` — клиентское приложение Blazor WASM + MudBlazor (UI для всех ролей, ADR-024).
 - `src/ApiGateway/` — YARP-шлюз с Keycloak OIDC (порт 5233): раздача клиента, MVC-контроллеры в `Controllers/`. `src/Client/` — dev-only консоль ручного теста API, не production UI.
-- `tests/` — `Domain.Tests`, `Contract.Tests`, `Integration.Tests` (Testcontainers), `Architecture.Tests` (пустая заготовка).
+- `tests/` — `Domain.Tests`, `Contract.Tests`, `Generators.Tests`, `Integration.Tests` (Testcontainers), `Architecture.Tests` (пустая заготовка).
 - `contracts/` — копии JSON-схем из `docs/events/contracts/` для тестов; **руками не правится**.
 - `docs/generated/` — генерируемые артефакты; руками не правится.
 
@@ -63,7 +64,7 @@ dotnet tool restore && dotnet ef migrations add <Name> --project src/Services/<N
 ## События и Kafka
 
 - Ключ партиционирования — `aggregateId`. Бизнес-изменение и запись в Outbox — в одной транзакции; Inbox дедуплицирует по `(consumerName, eventId)`; исчерпание попыток — DLQ `{topic}.dlq` / `outbox.dlq`.
-- Тело события: `sealed record <Event>V<n> : IEventContract` (`EventType`, `EventVersion`), `[JsonPropertyName]` camelCase, топики только из `Topics`, сериализация только через `EventSerializer`.
+- Тело события: `sealed partial record <Event>V<n> : IEventContract` с `[EventContract("...", n, Topics.X, "AggregateType")]`; `EventType`, `EventVersion`, `EventTypeNames` и реестр генерируются. `[JsonPropertyName]` camelCase, топики только из `Topics`, сериализация только через `EventSerializer` (ADR-027).
 - **Любое новое поле — новая версия контракта**: сериализатор запрещает неизвестные поля.
 - Изменение события: схема в `docs/events/contracts/` → копия в `contracts/` → `catalog.md` и `catalog.json` → `node deploy/ci/generate-contracts.mjs` → контрактный тест.
 

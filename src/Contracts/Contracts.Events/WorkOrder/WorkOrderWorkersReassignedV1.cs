@@ -10,14 +10,9 @@ namespace Contracts.Events.WorkOrder;
 /// <see cref="WorkerIds"/> включает главного/бригадира, если он есть.
 /// Для whole-crew <see cref="LeadWorkerId"/> содержит штатного бригадира.
 /// </remarks>
-public sealed record WorkOrderWorkersReassignedV1 : IEventContract
+[EventContract("WorkOrderWorkersReassigned", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderWorkersReassignedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderWorkersReassigned;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

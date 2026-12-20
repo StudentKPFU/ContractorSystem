@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AuditService.Application\AuditService.Application.csproj" />
     <ProjectReference Include="..\AuditService.Domain\AuditService.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Contracts.Events\Contracts.Events.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Integration.Tests" />

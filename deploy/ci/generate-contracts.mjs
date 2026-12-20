@@ -4,8 +4,8 @@
 // Каталог событий — единственный источник истины: события, топики и
 // потребители. Поле implemented сохраняется из предыдущей версии манифеста,
 // а поле schemas зависит от C#-кода: схема считается реализованной, когда
-// в src/Contracts/Contracts.Events есть класс события с EventType, равным
-// имени события.
+// в src/Contracts/Contracts.Events есть контракт с EventContractAttribute
+// для этого имени события.
 //
 // Запуск из корня репозитория: node deploy/ci/generate-contracts.mjs
 // Проверка после генерации: node deploy/ci/check-schemas.mjs
@@ -81,10 +81,12 @@ const contractFiles = walk(contractsProjectDir)
   .filter((file) => file.endsWith('.cs'))
   .map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 
-// Реализованный контракт — класс, у которого EventType совпадает с именем события.
+// Реализованный контракт — тип с атрибутом EventContract для имени события.
 const classByEvent = new Map();
 for (const { text } of contractFiles) {
-  for (const match of text.matchAll(/public static string EventType => EventTypeNames\.(\w+)/g)) {
+  for (const match of text.matchAll(
+    /^\s*\[\s*(?:global::)?(?:Contracts\.Events\.)?EventContract\(\s*"(\w+)"/gm,
+  )) {
     classByEvent.set(match[1], true);
   }
 }
@@ -105,7 +107,7 @@ const lines = [
   '#',
   '# Генерируется из docs/events/catalog.md командой',
   '#   node deploy/ci/generate-contracts.mjs',
-  '# implemented: true  — контракт реализован (класс с EventType в Contracts.Events).',
+  '# implemented: true  — контракт реализован (атрибут EventContract в Contracts.Events).',
   '# Проверка в CI: node deploy/ci/check-schemas.mjs.',
   '',
   'version: 1',

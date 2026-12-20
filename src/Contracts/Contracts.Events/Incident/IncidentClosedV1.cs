@@ -9,14 +9,9 @@ namespace Contracts.Events.Incident;
 /// Схема — <c>contracts/incident/incident-closed.schema.json</c>. Событие публикуется
 /// при подтверждении жителем и при истечении окна подтверждения.
 /// </remarks>
-public sealed record IncidentClosedV1 : IEventContract
+[EventContract("IncidentClosed", 1, Topics.IncidentEvents, "Incident")]
+public sealed partial record IncidentClosedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.IncidentClosed;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Закрытый инцидент.</summary>
     [JsonPropertyName("incidentId")]
     public required Guid IncidentId { get; init; }

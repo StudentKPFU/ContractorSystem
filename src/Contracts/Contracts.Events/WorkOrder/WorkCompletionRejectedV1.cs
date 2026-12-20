@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-completion-rejected.schema.json</c>.
 /// Работы возвращаются исполнителям, SLA не сбрасывается.
 /// </remarks>
-public sealed record WorkCompletionRejectedV1 : IEventContract
+[EventContract("WorkCompletionRejected", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkCompletionRejectedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkCompletionRejected;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

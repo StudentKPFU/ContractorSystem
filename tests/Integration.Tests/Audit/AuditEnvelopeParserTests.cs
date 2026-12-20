@@ -12,13 +12,14 @@ public sealed class AuditEnvelopeParserTests
     private static readonly Guid CorrelationId = Guid.Parse("e8e1c0c1-03d4-4c62-9ca4-cac3d8f52222");
 
     [Theory]
-    [InlineData("ReportCreated", "Report")]
-    [InlineData("IncidentRejected", "Report")]
-    [InlineData("InvoiceIssued", "Invoice")]
-    [InlineData("InvoicePaymentRegistered", "Invoice")]
-    [InlineData("PenaltyIssued", "Penalty")]
+    [InlineData("IncidentCreated", "Incident")]
+    [InlineData("ResidentDecisionReceived", "Incident")]
+    [InlineData("IncidentClosed", "Incident")]
+    [InlineData("WorkOrderAssigned", "WorkOrder")]
+    [InlineData("ManualReviewOpened", "WorkOrder")]
+    [InlineData("ManualReviewDecisionRecorded", "WorkOrder")]
+    [InlineData("AttachmentUploaded", "Attachment")]
     [InlineData("CatalogVersionPublished", "CatalogScope")]
-    [InlineData("FutureEvent", "Unknown")]
     public void TryParse_preserves_envelope_and_resolves_aggregate(string eventType, string expectedAggregate)
     {
         var raw = CreateEnvelope(eventType);
@@ -43,6 +44,27 @@ public sealed class AuditEnvelopeParserTests
         Assert.Equal(CorrelationId, row.CorrelationId);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant(), row.RawSha256);
         Assert.Equal(Encoding.UTF8.GetString(raw), row.RawEnvelope);
+    }
+
+    [Theory]
+    [InlineData("FutureEvent", 1)]
+    [InlineData("ReportCreated", 1)]
+    [InlineData("WorkOrderAssigned", 2)]
+    public void TryParse_unknown_contract_sets_unknown_aggregate(string eventType, int eventVersion)
+    {
+        var raw = CreateEnvelope(eventType, eventVersion);
+
+        var parsed = AuditEnvelopeParser.TryParse(
+            raw,
+            "incident.events",
+            partition: 2,
+            offset: 15,
+            kafkaKey: "aggregate-42",
+            out var row,
+            out var error);
+
+        Assert.True(parsed, error);
+        Assert.Equal("Unknown", row!.AggregateType);
     }
 
     [Fact]
@@ -135,12 +157,12 @@ public sealed class AuditEnvelopeParserTests
         Assert.Contains("key", error, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static byte[] CreateEnvelope(string eventType)
+    private static byte[] CreateEnvelope(string eventType, int eventVersion = 1)
         => JsonSerializer.SerializeToUtf8Bytes(new
         {
             eventId = EventId,
             eventType,
-            eventVersion = 1,
+            eventVersion,
             occurredAt = new DateTimeOffset(2026, 12, 18, 12, 15, 0, TimeSpan.Zero),
             correlationId = CorrelationId,
             payload = new { value = 1 },

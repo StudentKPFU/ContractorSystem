@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-order-accepted.schema.json</c>. Первый интервал SLA
 /// не сбрасывается: событие фиксирует только факт принятия и его автора.
 /// </remarks>
-public sealed record WorkOrderAcceptedV1 : IEventContract
+[EventContract("WorkOrderAccepted", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderAcceptedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderAccepted;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }

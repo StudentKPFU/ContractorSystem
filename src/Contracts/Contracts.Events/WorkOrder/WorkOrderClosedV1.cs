@@ -9,14 +9,9 @@ namespace Contracts.Events.WorkOrder;
 /// Схема — <c>contracts/dispatch/work-order-closed.schema.json</c>.
 /// Событие несёт все связанные инциденты, включая duplicate, и доказательства принятой работы.
 /// </remarks>
-public sealed record WorkOrderClosedV1 : IEventContract
+[EventContract("WorkOrderClosed", 1, Topics.WorkOrderEvents, "WorkOrder")]
+public sealed partial record WorkOrderClosedV1 : IEventContract
 {
-    /// <inheritdoc />
-    public static string EventType => EventTypeNames.WorkOrderClosed;
-
-    /// <inheritdoc />
-    public static int EventVersion => 1;
-
     /// <summary>Идентификатор наряда.</summary>
     [JsonPropertyName("workOrderId")]
     public required Guid WorkOrderId { get; init; }
