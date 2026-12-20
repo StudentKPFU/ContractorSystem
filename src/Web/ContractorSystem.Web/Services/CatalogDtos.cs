@@ -6,9 +6,33 @@ namespace ContractorSystem.Web.Services;
 public sealed record CategoriesSnapshot(
     [property: JsonPropertyName("categories")] IReadOnlyList<CategoryItem>? Categories);
 
-/// <summary>Снимок справочника объектов NSI (для UI нужны виды объектов).</summary>
+/// <summary>Снимок справочника объектов NSI (виды объектов и геометрии для карты).</summary>
 public sealed record FacilitiesSnapshot(
-    [property: JsonPropertyName("assetKinds")] IReadOnlyList<AssetKindItem>? AssetKinds);
+    [property: JsonPropertyName("assetKinds")] IReadOnlyList<AssetKindItem>? AssetKinds,
+    [property: JsonPropertyName("facilities")] IReadOnlyList<FacilityItem>? Facilities);
+
+/// <summary>Объект инфраструктуры из снимка NSI (поля для карты).</summary>
+public sealed record FacilityItem(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("assetKindCode")] string AssetKindCode,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("geometryWkb")] string? GeometryWkb,
+    [property: JsonPropertyName("latitude")] double? Latitude,
+    [property: JsonPropertyName("longitude")] double? Longitude,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("locationText")] string? LocationText,
+    [property: JsonPropertyName("isActive")] bool IsActive);
+
+/// <summary>Объект, передаваемый на карту Leaflet.</summary>
+public sealed record FacilityMapItem(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("assetKindCode")] string AssetKindCode,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("geometryWkb")] string GeometryWkb,
+    [property: JsonPropertyName("latitude")] double? Latitude,
+    [property: JsonPropertyName("longitude")] double? Longitude,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("locationText")] string? LocationText);
 
 /// <summary>Снимок справочника организаций NSI.</summary>
 public sealed record OrganizationsSnapshot(

@@ -125,7 +125,8 @@ public sealed class IncidentCreatedHandler(
                     sla.ResolutionMinutes),
                 triggerEventId: envelope.EventId,
                 now: now,
-                addressText: incident.AddressText)
+                addressText: incident.AddressText,
+                routedFacilityId: decision.FacilityId)
             : WorkOrder.CreateForManualReview(
                 primaryIncidentId: incident.IncidentId,
                 categoryCode: incident.CategoryCode,
@@ -136,7 +137,8 @@ public sealed class IncidentCreatedHandler(
                 projectionVersion: decision.ProjectionVersion,
                 reason: manualReviewReason ?? decision.Reason,
                 now: now,
-                addressText: incident.AddressText);
+                addressText: incident.AddressText,
+                routedFacilityId: decision.FacilityId);
 
         var link = WorkOrderIncident.LinkPrimary(
             workOrderId: workOrder.Id,

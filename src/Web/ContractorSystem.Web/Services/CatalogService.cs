@@ -11,6 +11,8 @@ public sealed class CatalogService(ApiClient api)
 {
     private IReadOnlyList<CategoryItem>? _categories;
     private IReadOnlyList<AssetKindItem>? _assetKinds;
+    private FacilitiesSnapshot? _facilitiesSnapshot;
+    private IReadOnlyList<FacilityMapItem>? _mapFacilities;
     private OrganizationsSnapshot? _organizations;
 
     /// <summary>Возвращает активные категории инцидентов.</summary>
@@ -44,13 +46,49 @@ public sealed class CatalogService(ApiClient api)
             return _assetKinds;
         }
 
-        var snapshot = await api.GetAsync<FacilitiesSnapshot>(
-            "/api/nsi/api/v1/catalog/Facilities/snapshot",
-            cancellationToken);
-
+        var snapshot = await GetFacilitiesSnapshotAsync(cancellationToken);
         _assetKinds = [.. (snapshot.AssetKinds ?? []).Where(item => item.IsActive)];
 
         return _assetKinds;
+    }
+
+    /// <summary>Возвращает объекты инфраструктуры с геометрией для отображения на карте.</summary>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Активные объекты с EWKB-геометрией.</returns>
+    /// <exception cref="ApiException">Сервис вернул ошибку (например, справочник не опубликован).</exception>
+    public async Task<IReadOnlyList<FacilityMapItem>> GetMapFacilitiesAsync(CancellationToken cancellationToken = default)
+    {
+        if (_mapFacilities is not null)
+        {
+            return _mapFacilities;
+        }
+
+        var snapshot = await GetFacilitiesSnapshotAsync(cancellationToken);
+        _mapFacilities =
+        [
+            .. (snapshot.Facilities ?? [])
+                .Where(item => item.IsActive && !string.IsNullOrWhiteSpace(item.GeometryWkb))
+                .Select(item => new FacilityMapItem(
+                    item.Id,
+                    item.AssetKindCode,
+                    item.Name,
+                    item.GeometryWkb!,
+                    item.Latitude,
+                    item.Longitude,
+                    item.Description,
+                    item.LocationText)),
+        ];
+
+        return _mapFacilities;
+    }
+
+    private async Task<FacilitiesSnapshot> GetFacilitiesSnapshotAsync(CancellationToken cancellationToken)
+    {
+        _facilitiesSnapshot ??= await api.GetAsync<FacilitiesSnapshot>(
+            "/api/nsi/api/v1/catalog/Facilities/snapshot",
+            cancellationToken);
+
+        return _facilitiesSnapshot;
     }
 
     /// <summary>Возвращает снимок организаций и типов организаций NSI.</summary>

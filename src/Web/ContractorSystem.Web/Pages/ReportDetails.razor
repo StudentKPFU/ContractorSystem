@@ -89,6 +89,11 @@ else if (_report is not null)
             <MudAlert Severity="Severity.Success" Class="mt-3">@_actionMessage</MudAlert>
         }
 
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Местоположение на карте</MudText>
+        <MapPicker Latitude="_report.Latitude" Longitude="_report.Longitude"
+                   Interactive="false" AssetKindCode="@_report.AssetKindCode" Height="280" />
+
         @if (_report.Incident.CurrentWindow is { } window)
         {
             <MudDivider Class="my-3" />

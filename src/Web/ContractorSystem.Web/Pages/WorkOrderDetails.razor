@@ -134,6 +134,12 @@
             }
         </div>
 
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Местоположение на карте</MudText>
+        <MapPicker Latitude="_card.Latitude" Longitude="_card.Longitude"
+                   Interactive="false" HighlightFacilityId="@_card.RoutedFacilityId"
+                   HighlightByPoint="false" Height="280" />
+
         @if (_card.Complaint is { } complaint)
         {
             <MudDivider Class="my-3" />

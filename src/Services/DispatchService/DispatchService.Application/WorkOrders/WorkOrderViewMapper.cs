@@ -72,7 +72,8 @@ public static class WorkOrderViewMapper
                 .. workOrder.SlaIntervals
                     .OrderBy(item => item.IntervalIndex)
                     .Select(MapInterval),
-            ]);
+            ],
+            RoutedFacilityId: workOrder.RoutedFacilityId);
     }
 
     private static WorkOrderAssignmentView MapAssignment(WorkOrderAssignment assignment)

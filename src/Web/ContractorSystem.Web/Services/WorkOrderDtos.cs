@@ -91,7 +91,8 @@ public sealed record WorkOrderCardDto(
     [property: JsonPropertyName("complaint")] ResidentComplaintDto? Complaint,
     [property: JsonPropertyName("assignments")] IReadOnlyList<WorkOrderAssignmentDto>? Assignments,
     [property: JsonPropertyName("completions")] IReadOnlyList<WorkOrderCompletionDto>? Completions,
-    [property: JsonPropertyName("slaIntervals")] IReadOnlyList<SlaIntervalDto>? SlaIntervals);
+    [property: JsonPropertyName("slaIntervals")] IReadOnlyList<SlaIntervalDto>? SlaIntervals,
+    [property: JsonPropertyName("routedFacilityId")] Guid? RoutedFacilityId = null);
 
 /// <summary>Интервал SLA в карточке наряда.</summary>
 public sealed record SlaIntervalDto(
