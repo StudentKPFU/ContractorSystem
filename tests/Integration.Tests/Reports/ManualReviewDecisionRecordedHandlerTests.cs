@@ -1,5 +1,7 @@
 using Contracts.Events;
+using Contracts.Events.Incident;
 using Contracts.Events.WorkOrder;
+using Contracts.Messaging.Outbox;
 using IncidentService.Domain.Incidents;
 using IncidentService.Infrastructure.Persistence;
 using IncidentService.Infrastructure.WorkOrders;
@@ -62,6 +64,19 @@ public sealed class ManualReviewDecisionRecordedHandlerTests(PostgresFixture pos
             Assert.Equal(IncidentCloseReason.AdminDecision, incident.CloseReason);
             Assert.Equal(DecidedAt, incident.ClosedAt);
         });
+
+        await using var checkScope = _factory.Services.CreateAsyncScope();
+        var checkContext = checkScope.ServiceProvider.GetRequiredService<IncidentDbContext>();
+        var outbox = await checkContext.Outbox.AsNoTracking().ToListAsync();
+        Assert.Equal(2, outbox.Count);
+        Assert.All(outbox, message =>
+        {
+            Assert.Equal(EventTypeNames.IncidentClosed, message.EventType);
+            var closed = EventSerializer.Deserialize<EventEnvelope<IncidentClosedV1>>(message.Payload);
+            Assert.Equal("AdminDecision", closed.Payload.CloseReason);
+            Assert.Equal(envelope.Payload.DecidedBy, closed.Payload.ClosedBy);
+            Assert.Equal(DecidedAt, closed.Payload.ClosedAt);
+        });
     }
 
     [Fact]
@@ -87,6 +102,7 @@ public sealed class ManualReviewDecisionRecordedHandlerTests(PostgresFixture pos
         var dbContext = scope.ServiceProvider.GetRequiredService<IncidentDbContext>();
         var handler = new ManualReviewDecisionRecordedHandler(
             dbContext,
+            new OutboxWriter(dbContext),
             NullLogger<ManualReviewDecisionRecordedHandler>.Instance);
         await handler.HandleAsync(envelope, CancellationToken.None);
         await dbContext.SaveChangesAsync();

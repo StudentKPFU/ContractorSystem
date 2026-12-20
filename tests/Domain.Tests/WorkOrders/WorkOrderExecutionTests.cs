@@ -71,11 +71,23 @@ public sealed class WorkOrderExecutionTests
             Guid.CreateVersion7(),
             leadWorkerId: null,
             note: null,
-            attachmentIds: [],
+            attachmentIds: [Guid.CreateVersion7()],
             submittedAt: Now.AddMinutes(2));
 
         Assert.Throws<InvalidOperationException>(
             () => workOrder.SubmitCompletion(completion, Now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void WorkCompletion_WithoutAttachments_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => WorkCompletion.Submit(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            leadWorkerId: null,
+            note: null,
+            attachmentIds: [],
+            submittedAt: Now));
     }
 
     [Fact]

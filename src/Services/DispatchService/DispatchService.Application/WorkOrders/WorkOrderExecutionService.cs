@@ -142,6 +142,11 @@ public sealed class WorkOrderExecutionService(
                 $"Отправить отчёт в состоянии {workOrder.Status} нельзя.");
         }
 
+        if (attachmentIds.Length == 0)
+        {
+            throw new WorkOrderValidationException("Отчёт должен содержать хотя бы одно вложение.");
+        }
+
         var submittedAt = DateTimeOffset.UtcNow.TruncateToMicroseconds();
         var completion = WorkCompletion.Submit(
             workOrder.Id,

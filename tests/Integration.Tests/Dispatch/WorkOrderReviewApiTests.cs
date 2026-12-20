@@ -358,7 +358,7 @@ public sealed class WorkOrderReviewApiTests(PostgresFixture postgres) : IAsyncLi
             "completions",
             seed.WorkerId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Акт приложен" }));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Акт приложен" }));
         Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
         var submittedBody = await submitted.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
         var newCompletionId = submittedBody!.CompletionId;

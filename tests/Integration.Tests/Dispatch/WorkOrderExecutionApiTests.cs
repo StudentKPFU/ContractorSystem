@@ -216,7 +216,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             leadId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = (string?)null })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = (string?)null })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<WorkOrderCompletionResult>();
@@ -224,7 +224,24 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
 
         var envelope = await GetSingleEventAsync<WorkCompletionSubmittedV1>(workOrderId);
         Assert.Equal(leadId, envelope.Payload.LeadWorkerId);
-        Assert.Empty(envelope.Payload.AttachmentIds);
+        Assert.Single(envelope.Payload.AttachmentIds);
+    }
+
+    [Fact]
+    public async Task SubmitCompletion_WithoutAttachments_ReturnsUnprocessableEntity()
+    {
+        var actorId = Guid.CreateVersion7();
+        var workOrderId = await SeedWorkerAssignmentAsync(actorId, started: true);
+
+        var response = await _client.SendAsync(CreateRequest(
+            workOrderId,
+            "completions",
+            actorId,
+            "Worker",
+            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>() })));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Empty(await GetOutboxAsync(workOrderId));
     }
 
     [Fact]
@@ -239,7 +256,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             workerId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>() })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() } })));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await GetOutboxAsync(workOrderId));
@@ -257,7 +274,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             foremanId,
             "Foreman",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>() })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() } })));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var envelope = await GetSingleEventAsync<WorkCompletionSubmittedV1>(workOrderId);
@@ -269,7 +286,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
     {
         var actorId = Guid.CreateVersion7();
         var workOrderId = await SeedWorkerAssignmentAsync(actorId, started: true);
-        var body = new { attachmentIds = Array.Empty<Guid>(), note = "Готово" };
+        var body = new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Готово" };
 
         var first = await _client.SendAsync(CreateRequest(
             workOrderId,
@@ -301,13 +318,13 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Первый" })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Первый" })));
         var second = await _client.SendAsync(CreateRequest(
             workOrderId,
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Второй" })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Второй" })));
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
@@ -319,7 +336,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
     {
         var actorId = Guid.CreateVersion7();
         var workOrderId = await SeedWorkerAssignmentAsync(actorId, started: true);
-        var body = new { attachmentIds = Array.Empty<Guid>(), note = "Готово" };
+        var body = new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Готово" };
 
         var first = _client.SendAsync(CreateRequest(
             workOrderId,
@@ -352,13 +369,13 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Первый" })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Первый" })));
         var second = _client.SendAsync(CreateRequest(
             workOrderId,
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Второй" })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Второй" })));
 
         var responses = await Task.WhenAll(first, second);
 
@@ -378,7 +395,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>() })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() } })));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
@@ -424,7 +441,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "Worker",
             JsonContent.Create(new
             {
-                attachmentIds = Array.Empty<Guid>(),
+                attachmentIds = new[] { Guid.CreateVersion7() },
                 note = new string('x', WorkCompletion.MaxNoteLength + 1),
             })));
 
@@ -441,7 +458,7 @@ public sealed class WorkOrderExecutionApiTests(PostgresFixture postgres) : IAsyn
             "completions",
             actorId,
             "Worker",
-            JsonContent.Create(new { attachmentIds = Array.Empty<Guid>(), note = "Готово" })));
+            JsonContent.Create(new { attachmentIds = new[] { Guid.CreateVersion7() }, note = "Готово" })));
 
         var response = await _client.SendAsync(CreateRequest(
             workOrderId,

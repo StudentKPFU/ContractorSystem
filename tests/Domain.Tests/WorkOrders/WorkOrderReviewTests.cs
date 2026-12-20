@@ -48,7 +48,7 @@ public sealed class WorkOrderReviewTests
             Guid.CreateVersion7(),
             leadWorkerId: null,
             note: "Готово",
-            attachmentIds: [],
+            attachmentIds: [Guid.CreateVersion7()],
             submittedAt: Now);
         var reviewerId = Guid.CreateVersion7();
 
@@ -64,7 +64,7 @@ public sealed class WorkOrderReviewTests
             Guid.CreateVersion7(),
             leadWorkerId: null,
             note: null,
-            attachmentIds: [],
+            attachmentIds: [Guid.CreateVersion7()],
             submittedAt: Now);
 
         rejected.Reject(reviewerId, "  Нужен акт  ", Now.AddMinutes(2));
@@ -82,7 +82,7 @@ public sealed class WorkOrderReviewTests
             Guid.CreateVersion7(),
             leadWorkerId: null,
             note: null,
-            attachmentIds: [],
+            attachmentIds: [Guid.CreateVersion7()],
             submittedAt: Now);
 
         Assert.Throws<ArgumentException>(
@@ -161,7 +161,7 @@ public sealed class WorkOrderReviewTests
                 Guid.CreateVersion7(),
                 leadWorkerId: null,
                 note: "Готово",
-                attachmentIds: [],
+                attachmentIds: [Guid.CreateVersion7()],
                 submittedAt: Now.AddMinutes(3)),
             Now.AddMinutes(3));
         return workOrder;

@@ -1,6 +1,9 @@
+using Contracts.Common;
 using Contracts.Events;
+using Contracts.Events.Incident;
 using Contracts.Events.WorkOrder;
 using Contracts.Messaging.Kafka;
+using Contracts.Messaging.Outbox;
 using IncidentService.Domain.Incidents;
 using IncidentService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +13,11 @@ namespace IncidentService.Infrastructure.WorkOrders;
 
 /// <summary>Закрывает инциденты по решению мэрии.</summary>
 /// <param name="dbContext">Контекст базы Incident.</param>
+/// <param name="outbox">Запись события в Outbox текущей транзакции.</param>
 /// <param name="logger">Журнал.</param>
 public sealed class ManualReviewDecisionRecordedHandler(
     IncidentDbContext dbContext,
+    IOutboxWriter outbox,
     ILogger<ManualReviewDecisionRecordedHandler> logger) : IEventHandler<ManualReviewDecisionRecordedV1>
 {
     /// <inheritdoc />
@@ -56,6 +61,32 @@ public sealed class ManualReviewDecisionRecordedHandler(
             }
 
             incident.CloseByAdminDecision(payload.DecidedAt);
+            EnqueueIncidentClosed(envelope, incident, payload.DecidedBy, payload.DecidedAt);
         }
+    }
+
+    private void EnqueueIncidentClosed(
+        EventEnvelope<ManualReviewDecisionRecordedV1> source,
+        Incident incident,
+        Guid decidedBy,
+        DateTimeOffset decidedAt)
+    {
+        var payload = new IncidentClosedV1
+        {
+            IncidentId = incident.Id,
+            CloseReason = IncidentCloseReason.AdminDecision.ToString(),
+            ClosedBy = decidedBy,
+            ClosedAt = decidedAt,
+        };
+        var envelope = EventEnvelope<IncidentClosedV1>.Create(
+            payload,
+            source.CorrelationId,
+            decidedAt) with
+        {
+            ActorId = decidedBy,
+            ActorRole = "CityAdmin",
+        };
+
+        outbox.Enqueue(envelope, AggregateTypes.Incident, incident.Id.ToString());
     }
 }
