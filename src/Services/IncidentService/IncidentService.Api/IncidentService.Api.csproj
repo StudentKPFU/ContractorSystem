@@ -3,6 +3,7 @@
   <PropertyGroup>
     <RootNamespace>IncidentService.Api</RootNamespace>
     <AssemblyName>IncidentService.Api</AssemblyName>
+    <UserSecretsId>a3b17fdf-9583-438e-abf0-2e4dd741b822</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\IncidentService.Application\IncidentService.Application.csproj" />

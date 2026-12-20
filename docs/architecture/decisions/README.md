@@ -50,3 +50,4 @@
 | [025](025-dispatcher-work-order-queue-extensions.md) | Расширение API очереди и карточки наряда для панели диспетчера | Принято |
 | [026](026-notify-signalr-signals-mvp.md) | SignalR-сигналы Notify без хранения и email в MVP | Принято |
 | [027](027-event-contract-source-generator.md) | Метаданные контрактов событий из Roslyn-генератора | Принято |
+| [028](028-ai-category-suggestion.md) | Необязательная AI-подсказка категории обращения | Принято |

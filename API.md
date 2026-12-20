@@ -76,6 +76,7 @@ API Gateway, внутренние методы NSI, служебные health/Op
 | Метод | Путь через шлюз | Роли | Описание |
 |---|---|---|---|
 | POST | `/api/incident/api/v1/reports` | `Resident` | Регистрирует обращение и инцидент. Обязателен заголовок `Idempotency-Key` (повтор с тем же ключом возвращает 200 и прежний результат, нового инцидента не создаёт). Тело: `categoryCode` (≤64), `description` (10..4000), `addressText?` (≤500), `latitude` (-90..90), `longitude` (-180..180), `assetKindCode?` (≤64), `attachmentIds` (≤20). Ответ 201/200: `{reportId, incidentId, status, registeredAt}`. |
+| POST | `/api/incident/api/v1/reports/category-suggestions` | `Resident` | Необязательная AI-подсказка одной категории по описанию. Тело: `description` (10..4000), `assetKindCode?` (≤64). Ответ 200: `{suggestion: {categoryCode, categoryName, reason} | null}`; `reason` — plain text до 150 символов. До 5 запросов на жителя в минуту (429); при отключённой или недоступной модели — 503. Не создаёт обращение и не публикует события. |
 | GET | `/api/incident/api/v1/reports` | `Resident` | Список обращений текущего жителя. Query: `incidentStatus?`, `page?`, `pageSize?`; постранично. |
 | GET | `/api/incident/api/v1/reports/{reportId}` | `Resident` (владелец), `CityAdmin` | Карточка обращения: категория, описание, адрес, координаты, вид объекта, `attachmentIds`, статус, карточка инцидента (статус, причина закрытия, даты, текущее окно подтверждения, история решений). Чужое обращение — 404. |
 | GET | `/api/incident/api/v1/me/incidents` | `Resident` | Список инцидентов текущего жителя. Query: `status?`, `windowStatus?`, `categoryCode?`, `page?`, `pageSize?`. |
@@ -280,4 +281,3 @@ SignalR-сигналы об изменении данных.
 - `422 Unprocessable Entity` — бизнес-валидация: например, отчёт без вложений, слишком
   длинный комментарий, несовпадение типа/размера файла.
 - `503 Service Unavailable` — недоступна зависимость (например, ClickHouse у Audit).
-
