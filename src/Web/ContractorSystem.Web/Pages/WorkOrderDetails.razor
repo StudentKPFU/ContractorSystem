@@ -1,0 +1,939 @@
+@page "/work-orders/{WorkOrderId:guid}"
+@attribute [Authorize(Roles = AppRoles.Dispatcher)]
+@implements IDisposable
+@inject WorkOrderService WorkOrders
+@inject WorkOrderActionsService Actions
+@inject CatalogService Catalog
+@inject FileUploadService Uploads
+
+<div class="page-header">
+    <MudText Typo="Typo.h5">Карточка наряда</MudText>
+    <div class="row-actions">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/work-orders">К очереди</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync"
+                   Disabled="@(_loading || _busy)"
+                   StartIcon="@Icons.Material.Filled.Refresh">Обновить</MudButton>
+    </div>
+</div>
+
+@if (_loading && _card is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+}
+
+@if (_card is not null)
+{
+    @if (!string.IsNullOrEmpty(_actionError))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_actionError</MudAlert>
+    }
+    @if (!string.IsNullOrEmpty(_actionMessage))
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-4">@_actionMessage</MudAlert>
+    }
+
+    <MudPaper Class="pa-4" Elevation="1">
+        <div class="detail-header">
+            <div>
+                <MudText Typo="Typo.h6">@CategoryName(_card.CategoryCode)</MudText>
+                <MudText Typo="Typo.caption">
+                    Наряд @_card.Id · исходный инцидент @_card.PrimaryIncidentId
+                </MudText>
+            </div>
+            <div class="row-actions">
+                <MudChip T="string" Size="Size.Small" Color="@StatusLabels.WorkOrderColor(_card.Status)">
+                    @StatusLabels.WorkOrder(_card.Status)
+                </MudChip>
+                @if (_card.Complaint is not null)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Претензия жителя</MudChip>
+                }
+            </div>
+        </div>
+        <MudDivider Class="my-3" />
+
+        <div class="detail-grid">
+            <div>
+                <MudText Typo="Typo.subtitle2">Адрес</MudText>
+                <MudText Typo="Typo.body2">@(_card.AddressText ?? "—")</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Город</MudText>
+                <MudText Typo="Typo.body2">@(_card.CityCode ?? "—")</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Координаты</MudText>
+                <MudText Typo="Typo.body2">
+                    @_card.Latitude.ToString("0.######", CultureInfo.InvariantCulture),
+                    @_card.Longitude.ToString("0.######", CultureInfo.InvariantCulture)
+                </MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Подрядчик</MudText>
+                <MudText Typo="Typo.body2">@(_card.ContractorName ?? _card.ContractorId.ToString())</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Создан</MudText>
+                <MudText Typo="Typo.body2">@Fmt(_card.CreatedAt)</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.subtitle2">Назначен организации</MudText>
+                <MudText Typo="Typo.body2">@Fmt(_card.AssignedAt)</MudText>
+            </div>
+            @if (_card.AcceptedAt is not null)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Принят организацией</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(_card.AcceptedAt)</MudText>
+                </div>
+            }
+            @if (_card.RejectedAt is not null)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Отклонён организацией</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(_card.RejectedAt)</MudText>
+                </div>
+            }
+            <div>
+                <MudText Typo="Typo.subtitle2">Обновлён</MudText>
+                <MudText Typo="Typo.body2">@Fmt(_card.UpdatedAt)</MudText>
+            </div>
+            @if (_card.ClosedAt is not null)
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Закрыт</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(_card.ClosedAt)</MudText>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_card.CloseReason))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Причина закрытия</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.WorkOrderCloseReason(_card.CloseReason)</MudText>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_card.RejectionReason))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Причина отказа</MudText>
+                    <MudText Typo="Typo.body2">@_card.RejectionReason</MudText>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_card.ManualReviewReason))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Причина ручного разбора</MudText>
+                    <MudText Typo="Typo.body2">@_card.ManualReviewReason</MudText>
+                </div>
+            }
+        </div>
+
+        @if (_card.Complaint is { } complaint)
+        {
+            <MudDivider Class="my-3" />
+            <MudText Typo="Typo.subtitle2">Претензия жителя</MudText>
+            <div class="detail-grid">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Исходный наряд</MudText>
+                    <MudText Typo="Typo.body2">@complaint.SourceWorkOrderId</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Момент решения</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(complaint.DecidedAt)</MudText>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(complaint.Comment))
+                {
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Комментарий жителя</MudText>
+                        <MudText Typo="Typo.body2">@complaint.Comment</MudText>
+                    </div>
+                }
+            </div>
+        }
+
+        <MudDivider Class="my-3" />
+        <div class="detail-header">
+            <MudText Typo="Typo.subtitle2">SLA</MudText>
+            @if (_card.SlaInterval is { } currentSla && IsOverdue(currentSla))
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error">Просрочен</MudChip>
+            }
+        </div>
+        @if (_card.SlaInterval is { } sla)
+        {
+            <div class="detail-grid">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Приоритет</MudText>
+                    <MudText Typo="Typo.body2">@sla.Priority</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Начало интервала</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(sla.StartedAt)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Срок реакции</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(sla.ReactionDeadline)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Срок устранения</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(sla.ResolutionDeadline)</MudText>
+                </div>
+                @if (sla.StoppedAt is not null)
+                {
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Остановлен</MudText>
+                        <MudText Typo="Typo.body2">
+                            @Fmt(sla.StoppedAt) — @StatusLabels.SlaStopReason(sla.StopReason)
+                        </MudText>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Активный интервал SLA отсутствует.</MudText>
+        }
+
+        @if (_card.SlaIntervals is { Count: > 0 } intervals)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-3">История интервалов SLA</MudText>
+            @foreach (var interval in intervals)
+            {
+                <div class="history-item">
+                    <MudText Typo="Typo.body2">
+                        №@interval.IntervalIndex · @interval.Priority ·
+                        реакция @Fmt(interval.ReactionDeadline) ·
+                        устранение @Fmt(interval.ResolutionDeadline)
+                    </MudText>
+                    <MudText Typo="Typo.caption">
+                        Начат @Fmt(interval.StartedAt)
+                        @if (interval.StoppedAt is not null)
+                        {
+                            <text> · остановлен @Fmt(interval.StoppedAt): @StatusLabels.SlaStopReason(interval.StopReason)</text>
+                        }
+                    </MudText>
+                </div>
+            }
+        }
+
+        <MudDivider Class="my-3" />
+        @if (_card.Status == "Assigned")
+        {
+            <MudText Typo="Typo.subtitle2">Действия по наряду</MudText>
+            @if (!_rejectWorkOrderOpen)
+            {
+                <div class="row-actions mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success"
+                               OnClick="AcceptWorkOrderAsync" Disabled="@_busy">
+                        @(_busy ? "Отправка…" : "Принять наряд")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="StartRejectWorkOrder" Disabled="@_busy">Отклонить наряд</MudButton>
+                </div>
+            }
+            else
+            {
+                <div class="action-panel">
+                    @if (_card.Complaint is not null)
+                    {
+                        <MudAlert Severity="Severity.Warning" Class="mb-2">
+                            Наряд создан по претензии жителя: при отказе он будет передан на ручной разбор мэрии.
+                        </MudAlert>
+                    }
+                    <MudTextField T="string" Label="Причина отказа" @bind-Value="_rejectReason" Lines="3"
+                                  Disabled="@_busy"
+                                  Error="@(!string.IsNullOrEmpty(_rejectReasonError))"
+                                  ErrorText="@_rejectReasonError"
+                                  HelperText="Обязательно, до 2000 символов" />
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Error"
+                                   OnClick="RejectWorkOrderAsync" Disabled="@_busy">
+                            @(_busy ? "Отправка…" : "Отклонить наряд")
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="CancelRejectWorkOrder" Disabled="@_busy">
+                            Отмена
+                        </MudButton>
+                    </div>
+                </div>
+            }
+        }
+        else if (_card.Status == "ManualReview")
+        {
+            <MudAlert Severity="Severity.Warning">
+                Наряд передан на ручной разбор мэрии. Действия диспетчера недоступны.
+            </MudAlert>
+        }
+        else if (_card.Status is "Closed" or "Resolved")
+        {
+            <MudAlert Severity="Severity.Info">
+                Наряд закрыт. Доступен только просмотр и история.
+            </MudAlert>
+        }
+
+        <MudDivider Class="my-3" />
+        <div class="detail-header">
+            <MudText Typo="Typo.subtitle2">Назначение исполнителей</MudText>
+            @if (CanManageAssignment)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                           OnClick="OpenAssignmentForm" Disabled="@_busy">
+                    @(IsReassign ? "Переназначить" : "Назначить исполнителей")
+                </MudButton>
+            }
+        </div>
+
+        @if (_assignmentFormOpen)
+        {
+            <div class="action-panel">
+                <WorkOrderAssignmentForm WorkOrderId="@WorkOrderId"
+                                         CurrentAssignment="@_card.Assignment"
+                                         Reassign="@IsReassign"
+                                         OnCompleted="OnAssignmentCompleted"
+                                         OnConflict="OnAssignmentConflict"
+                                         OnCancel="CloseAssignmentForm" />
+            </div>
+        }
+
+        @if (_card.Assignment is { } currentAssignment)
+        {
+            <div class="detail-grid">
+                <div>
+                    <MudText Typo="Typo.subtitle2">Способ</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.AssignmentKind(currentAssignment.TargetKind)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Состояние</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabels.AssignmentStatus(currentAssignment.Status)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Назначено</MudText>
+                    <MudText Typo="Typo.body2">@Fmt(currentAssignment.AssignedAt)</MudText>
+                </div>
+                <div>
+                    <MudText Typo="Typo.subtitle2">Бригада</MudText>
+                    <MudText Typo="Typo.body2">@(currentAssignment.TeamName ?? "—")</MudText>
+                </div>
+                @if (currentAssignment.ClosedAt is not null)
+                {
+                    <div>
+                        <MudText Typo="Typo.subtitle2">Завершено</MudText>
+                        <MudText Typo="Typo.body2">@Fmt(currentAssignment.ClosedAt)</MudText>
+                    </div>
+                }
+            </div>
+            <MudText Typo="Typo.subtitle2" Class="mt-2">Исполнители</MudText>
+            <div class="attachment-list">
+                @foreach (var worker in currentAssignment.Workers)
+                {
+                    <MudText Typo="Typo.body2">
+                        @WorkerDisplay(worker) — @StatusLabels.WorkerRole(worker.Role)
+                    </MudText>
+                }
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Активное назначение отсутствует.</MudText>
+        }
+
+        @if (_card.Assignments is { Count: > 0 } assignmentHistory)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-3">История назначений</MudText>
+            @foreach (var assignment in assignmentHistory)
+            {
+                <div class="history-item">
+                    <div class="detail-header">
+                        <MudText Typo="Typo.body2">
+                            @StatusLabels.AssignmentKind(assignment.TargetKind) ·
+                            @Fmt(assignment.AssignedAt)
+                        </MudText>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default">
+                            @StatusLabels.AssignmentStatus(assignment.Status)
+                        </MudChip>
+                    </div>
+                    <MudText Typo="Typo.caption">
+                        @if (!string.IsNullOrWhiteSpace(assignment.TeamName))
+                        {
+                            <text>Бригада: @assignment.TeamName · </text>
+                        }
+                        @string.Join(", ", assignment.Workers.Select(worker => $"{WorkerDisplay(worker)} ({StatusLabels.WorkerRole(worker.Role)})"))
+                        @if (assignment.ClosedAt is not null)
+                        {
+                            <text> · завершено @Fmt(assignment.ClosedAt)</text>
+                        }
+                    </MudText>
+                </div>
+            }
+        }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Отчёты о выполнении</MudText>
+        @if (_card.Completions is not { Count: > 0 })
+        {
+            <MudText Typo="Typo.body2">Отчётов пока нет.</MudText>
+        }
+        else
+        {
+            @foreach (var completion in _card.Completions)
+            {
+                <div class="history-item">
+                    <div class="detail-header">
+                        <MudText Typo="Typo.body2">Отчёт от @Fmt(completion.SubmittedAt)</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="@StatusLabels.CompletionColor(completion.Status)">
+                            @StatusLabels.Completion(completion.Status)
+                        </MudChip>
+                    </div>
+                    <MudText Typo="Typo.caption">
+                        Отправил: @CompletionWorkerName(completion.SubmittedByName, completion.SubmittedBy)
+                        @if (completion.LeadWorkerId is { } leadWorkerId)
+                        {
+                            <text> · главный: @CompletionWorkerName(completion.LeadWorkerName, leadWorkerId)</text>
+                        }
+                    </MudText>
+                    @if (!string.IsNullOrWhiteSpace(completion.Note))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">@completion.Note</MudText>
+                    }
+                    @if (completion.ReviewedBy is not null
+                        || completion.ReviewedAt is not null
+                        || !string.IsNullOrWhiteSpace(completion.RejectionComment))
+                    {
+                        <MudText Typo="Typo.caption">
+                            Проверил:
+                            @(completion.ReviewedBy is { } reviewedBy
+                                ? CompletionWorkerName(completion.ReviewedByName, reviewedBy)
+                                : "—")
+                            @if (completion.ReviewedAt is not null)
+                            {
+                                <text> · @Fmt(completion.ReviewedAt)</text>
+                            }
+                        </MudText>
+                        @if (!string.IsNullOrWhiteSpace(completion.RejectionComment))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Error">
+                                Комментарий отклонения: @completion.RejectionComment
+                            </MudText>
+                        }
+                    }
+                    @if (completion.AttachmentIds.Count > 0)
+                    {
+                        <div class="attachment-links">
+                            @foreach (var (attachmentId, index) in completion.AttachmentIds
+                                .Select((id, position) => (id, position)))
+                            {
+                                @if (_attachmentUrls.TryGetValue(attachmentId, out var url))
+                                {
+                                    <a href="@url" target="_blank" rel="noopener">Открыть вложение @(index + 1)</a>
+                                }
+                                else
+                                {
+                                    <span>Вложение @(index + 1) — ссылка недоступна</span>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        }
+        @if (!string.IsNullOrEmpty(_attachmentsError))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_attachmentsError</MudText>
+        }
+
+        @if (_card.Status == "CompletionReview" && _card.Completion is { Status: "Submitted" })
+        {
+            <MudDivider Class="my-3" />
+            <MudText Typo="Typo.subtitle2">Проверка отчёта</MudText>
+            @if (!_confirmAcceptCompletion && !_rejectCompletionOpen)
+            {
+                <div class="row-actions mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success"
+                               OnClick="StartAcceptCompletion" Disabled="@_busy">Принять отчёт</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="StartRejectCompletion" Disabled="@_busy">Отклонить отчёт</MudButton>
+                </div>
+            }
+            else if (_confirmAcceptCompletion)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-2">
+                    После приёмки наряд будет закрыт, а жителю откроется окно подтверждения.
+                    Отменить приёмку нельзя.
+                </MudAlert>
+                <div class="row-actions mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Success"
+                               OnClick="AcceptCompletionAsync" Disabled="@_busy">
+                        @(_busy ? "Отправка…" : "Да, принять отчёт")
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="CancelCompletionReview" Disabled="@_busy">
+                        Отмена
+                    </MudButton>
+                </div>
+            }
+            else
+            {
+                <div class="action-panel">
+                    <MudTextField T="string" Label="Причина отклонения отчёта"
+                                  @bind-Value="_completionRejectComment" Lines="3"
+                                  Disabled="@_busy"
+                                  Error="@(!string.IsNullOrEmpty(_completionRejectCommentError))"
+                                  ErrorText="@_completionRejectCommentError"
+                                  HelperText="Обязательно, до 2000 символов" />
+                    <div class="row-actions mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Error"
+                                   OnClick="RejectCompletionAsync" Disabled="@_busy">
+                            @(_busy ? "Отправка…" : "Отклонить отчёт")
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="CancelCompletionReview" Disabled="@_busy">
+                            Отмена
+                        </MudButton>
+                    </div>
+                </div>
+            }
+        }
+    </MudPaper>
+}
+
+@code {
+    private WorkOrderCardDto? _card;
+    private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
+    private readonly Dictionary<Guid, string> _attachmentUrls = [];
+    private string? _attachmentsError;
+    private string? _error;
+    private string? _actionError;
+    private string? _actionMessage;
+    private bool _loading = true;
+    private bool _busy;
+    private CancellationTokenSource? _pollingCts;
+
+    private bool _rejectWorkOrderOpen;
+    private string _rejectReason = string.Empty;
+    private string? _rejectReasonError;
+
+    private bool _assignmentFormOpen;
+
+    private bool _confirmAcceptCompletion;
+    private bool _rejectCompletionOpen;
+    private string _completionRejectComment = string.Empty;
+    private string? _completionRejectCommentError;
+
+    /// <summary>Идентификатор наряда из маршрута.</summary>
+    [Parameter]
+    public Guid WorkOrderId { get; set; }
+
+    private bool CanManageAssignment
+        => _card is not null && _card.Status is "Accepted" or "InProgress";
+
+    private bool IsReassign
+        => _card is not null && (_card.Assignment is not null || _card.Status == "InProgress");
+
+    private bool HasOpenActionForm
+        => _rejectWorkOrderOpen
+            || _assignmentFormOpen
+            || _confirmAcceptCompletion
+            || _rejectCompletionOpen;
+
+    protected override void OnInitialized()
+    {
+        _pollingCts = new CancellationTokenSource();
+        _ = PollAsync(_pollingCts.Token);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        ResetState();
+        await LoadCategoryNamesAsync();
+        await LoadCardAsync(firstLoad: true);
+    }
+
+    private void ResetState()
+    {
+        _card = null;
+        _error = null;
+        _actionError = null;
+        _actionMessage = null;
+        _loading = true;
+        _busy = false;
+        _attachmentsError = null;
+        _attachmentUrls.Clear();
+        _rejectWorkOrderOpen = false;
+        _rejectReason = string.Empty;
+        _rejectReasonError = null;
+        _assignmentFormOpen = false;
+        _confirmAcceptCompletion = false;
+        _rejectCompletionOpen = false;
+        _completionRejectComment = string.Empty;
+        _completionRejectCommentError = null;
+    }
+
+    private async Task LoadCategoryNamesAsync()
+    {
+        try
+        {
+            var categories = await Catalog.GetCategoriesAsync();
+            _categoryNames = categories.ToDictionary(item => item.Code, item => item.Name);
+        }
+        catch (ApiException)
+        {
+            // Название категории не критично: покажем код.
+        }
+        catch (HttpRequestException)
+        {
+            // Название категории не критично: покажем код.
+        }
+    }
+
+    private async Task LoadCardAsync(bool firstLoad)
+    {
+        if (firstLoad)
+        {
+            _loading = true;
+        }
+
+        try
+        {
+            var card = await WorkOrders.GetCardAsync(WorkOrderId);
+            _card = card;
+            _error = null;
+            await LoadAttachmentUrlsAsync(card);
+        }
+        catch (ApiException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Не удалось загрузить наряд: нет соединения с сервером.";
+        }
+        finally
+        {
+            if (firstLoad)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private async Task LoadAttachmentUrlsAsync(WorkOrderCardDto card)
+    {
+        _attachmentsError = null;
+
+        var ids = (card.Completions ?? [])
+            .SelectMany(completion => completion.AttachmentIds)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
+        foreach (var attachmentId in ids)
+        {
+            if (_attachmentUrls.ContainsKey(attachmentId))
+            {
+                continue;
+            }
+
+            try
+            {
+                _attachmentUrls[attachmentId] = await Uploads.GetAttachmentUrlAsync(attachmentId);
+            }
+            catch (ApiException exception)
+            {
+                _attachmentsError = exception.Message;
+            }
+            catch (HttpRequestException)
+            {
+                _attachmentsError = "Не удалось получить ссылки на вложения.";
+            }
+        }
+    }
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(SilentRefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Компонент закрыт или заменён.
+        }
+    }
+
+    private async Task SilentRefreshAsync()
+    {
+        if (_loading || _busy || HasOpenActionForm || _card is null)
+        {
+            return;
+        }
+
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_loading || _busy)
+        {
+            return;
+        }
+
+        _error = null;
+        _actionError = null;
+        _actionMessage = null;
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AcceptWorkOrderAsync()
+    {
+        if (_card is null)
+        {
+            return;
+        }
+
+        await ExecuteAsync(
+            () => Actions.AcceptAsync(WorkOrderId),
+            "Наряд принят организацией.");
+    }
+
+    private void StartRejectWorkOrder()
+    {
+        _rejectWorkOrderOpen = true;
+        _rejectReason = string.Empty;
+        _rejectReasonError = null;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void CancelRejectWorkOrder()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _rejectWorkOrderOpen = false;
+        _rejectReason = string.Empty;
+        _rejectReasonError = null;
+    }
+
+    private async Task RejectWorkOrderAsync()
+    {
+        var reason = _rejectReason?.Trim() ?? string.Empty;
+
+        if (reason.Length == 0)
+        {
+            _rejectReasonError = "Опишите причину отказа.";
+            return;
+        }
+
+        if (reason.Length > 2000)
+        {
+            _rejectReasonError = "Причина не должна быть длиннее 2000 символов.";
+            return;
+        }
+
+        _rejectReasonError = null;
+
+        await ExecuteAsync(
+            () => Actions.RejectAsync(WorkOrderId, reason),
+            "Наряд отклонён и передан на ручной разбор.",
+            () =>
+            {
+                _rejectWorkOrderOpen = false;
+                _rejectReason = string.Empty;
+            });
+    }
+
+    private void OpenAssignmentForm()
+    {
+        _assignmentFormOpen = true;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void CloseAssignmentForm()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _assignmentFormOpen = false;
+    }
+
+    private async Task OnAssignmentCompleted(string message)
+    {
+        _assignmentFormOpen = false;
+        _actionError = null;
+        _actionMessage = message;
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnAssignmentConflict(string message)
+    {
+        _assignmentFormOpen = false;
+        _actionError = message;
+        _actionMessage = null;
+        await LoadCardAsync(firstLoad: false);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void StartAcceptCompletion()
+    {
+        _confirmAcceptCompletion = true;
+        _rejectCompletionOpen = false;
+        _completionRejectCommentError = null;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void StartRejectCompletion()
+    {
+        _rejectCompletionOpen = true;
+        _confirmAcceptCompletion = false;
+        _completionRejectCommentError = null;
+        _actionError = null;
+        _actionMessage = null;
+    }
+
+    private void CancelCompletionReview()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _confirmAcceptCompletion = false;
+        _rejectCompletionOpen = false;
+        _completionRejectCommentError = null;
+    }
+
+    private async Task AcceptCompletionAsync()
+    {
+        if (_card?.Completion is not { Status: "Submitted" } completion)
+        {
+            return;
+        }
+
+        await ExecuteAsync(
+            () => Actions.AcceptCompletionAsync(WorkOrderId, completion.Id),
+            "Отчёт принят. Наряд закрыт.",
+            () =>
+            {
+                _confirmAcceptCompletion = false;
+                _rejectCompletionOpen = false;
+            });
+    }
+
+    private async Task RejectCompletionAsync()
+    {
+        if (_card?.Completion is not { Status: "Submitted" } completion)
+        {
+            return;
+        }
+
+        var comment = _completionRejectComment?.Trim() ?? string.Empty;
+
+        if (comment.Length == 0)
+        {
+            _completionRejectCommentError = "Опишите причину отклонения отчёта.";
+            return;
+        }
+
+        if (comment.Length > 2000)
+        {
+            _completionRejectCommentError = "Комментарий не должен быть длиннее 2000 символов.";
+            return;
+        }
+
+        _completionRejectCommentError = null;
+
+        await ExecuteAsync(
+            () => Actions.RejectCompletionAsync(WorkOrderId, completion.Id, comment),
+            "Отчёт отклонён, наряд возвращён в работу.",
+            () =>
+            {
+                _rejectCompletionOpen = false;
+                _completionRejectComment = string.Empty;
+            });
+    }
+
+    private async Task ExecuteAsync(
+        Func<Task> action,
+        string successMessage,
+        Action? onSuccess = null)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _actionError = null;
+        _actionMessage = null;
+
+        try
+        {
+            await action();
+            onSuccess?.Invoke();
+            _actionMessage = successMessage;
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (ApiException exception)
+        {
+            _actionError = exception.Message;
+            await LoadCardAsync(firstLoad: false);
+        }
+        catch (HttpRequestException)
+        {
+            _actionError = "Не удалось выполнить действие: нет соединения с сервером.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string CategoryName(string code)
+        => _categoryNames.TryGetValue(code, out var name) ? name : code;
+
+    private static string Fmt(DateTimeOffset value)
+        => value.ToString("dd.MM.yyyy HH:mm");
+
+    private static string Fmt(DateTimeOffset? value)
+        => value is { } date ? date.ToString("dd.MM.yyyy HH:mm") : "—";
+
+    private static string WorkerDisplay(WorkOrderAssignmentWorkerDto worker)
+        => !string.IsNullOrWhiteSpace(worker.DisplayName)
+            ? worker.DisplayName
+            : $"Сотрудник {ShortId(worker.WorkerId)}";
+
+    private static string CompletionWorkerName(string? name, Guid id)
+        => !string.IsNullOrWhiteSpace(name) ? name : $"Сотрудник {ShortId(id)}";
+
+    private static string ShortId(Guid id)
+        => id.ToString("N")[..8];
+
+    private static bool IsOverdue(SlaIntervalDto sla)
+        => sla.StoppedAt is null && sla.ResolutionDeadline < DateTimeOffset.UtcNow;
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _pollingCts?.Cancel();
+        _pollingCts?.Dispose();
+    }
+}

@@ -42,3 +42,45 @@ public sealed record AssigneeTeamMember(
     bool IsActive,
     DateTimeOffset? LeftAt,
     AssigneeWorker? Worker);
+
+/// <summary>Варианты назначения для диспетчера: доступные исполнители и бригады организации.</summary>
+/// <param name="Workers">Активные сотрудники с допустимой ролью, которых можно назначить.</param>
+/// <param name="Teams">Активные бригады с активным допустимым составом.</param>
+public sealed record AssignmentOptions(
+    IReadOnlyList<AssignmentWorkerOption> Workers,
+    IReadOnlyList<AssignmentTeamOption> Teams);
+
+/// <summary>Исполнитель, доступный для назначения в интерфейсе диспетчера.</summary>
+/// <param name="Id">Идентификатор сотрудника.</param>
+/// <param name="DisplayName">Отображаемое имя.</param>
+/// <param name="Role">Роль сотрудника в NSI.</param>
+/// <param name="CanBeLead">Может ли быть главным в назначенной группе.</param>
+public sealed record AssignmentWorkerOption(
+    Guid Id,
+    string DisplayName,
+    string Role,
+    bool CanBeLead);
+
+/// <summary>Бригада, доступная для назначения в интерфейсе диспетчера.</summary>
+/// <param name="Id">Идентификатор бригады.</param>
+/// <param name="Name">Наименование бригады.</param>
+/// <param name="ForemanWorkerId">Штатный бригадир из проекции бригады.</param>
+/// <param name="ForemanDisplayName">Имя штатного бригадира, если проекция сотрудника найдена.</param>
+/// <param name="Members">Активные участники бригады, которых можно назначить.</param>
+public sealed record AssignmentTeamOption(
+    Guid Id,
+    string Name,
+    Guid? ForemanWorkerId,
+    string? ForemanDisplayName,
+    IReadOnlyList<AssignmentTeamMemberOption> Members);
+
+/// <summary>Участник бригады, доступный для назначения.</summary>
+/// <param name="WorkerId">Идентификатор сотрудника.</param>
+/// <param name="DisplayName">Отображаемое имя.</param>
+/// <param name="Role">Роль сотрудника в NSI.</param>
+/// <param name="CanBeLead">Может ли быть главным в назначенной группе.</param>
+public sealed record AssignmentTeamMemberOption(
+    Guid WorkerId,
+    string DisplayName,
+    string Role,
+    bool CanBeLead);

@@ -26,4 +26,9 @@ public interface IWorkOrderReadQuery
         Guid workOrderId,
         WorkOrderActor actor,
         CancellationToken cancellationToken);
+
+    /// <summary>Счётчики вкладок очереди для Dispatcher.</summary>
+    Task<WorkOrderSummary> GetDispatcherSummaryAsync(
+        WorkOrderActor actor,
+        CancellationToken cancellationToken);
 }

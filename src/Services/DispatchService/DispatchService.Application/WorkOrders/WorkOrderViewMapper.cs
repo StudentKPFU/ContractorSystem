@@ -8,7 +8,7 @@ namespace DispatchService.Application.WorkOrders;
 public static class WorkOrderViewMapper
 {
     /// <summary>Строит карточку наряда.</summary>
-    /// <param name="workOrder">Наряд с загруженными интервалами SLA.</param>
+    /// <param name="workOrder">Наряд с загруженными интервалами SLA, назначениями и отчётами.</param>
     /// <returns>Карточка наряда.</returns>
     public static WorkOrderView Map(WorkOrder workOrder)
     {
@@ -45,44 +45,74 @@ public static class WorkOrderViewMapper
             CloseReason: workOrder.CloseReason?.ToString(),
             SlaInterval: interval is null
                 ? null
-                : new SlaIntervalView(
-                    interval.Id,
-                    interval.IntervalIndex,
-                    interval.SlaRuleId,
-                    interval.Priority,
-                    interval.StartedAt,
-                    interval.ReactionDeadline,
-                    interval.ResolutionDeadline,
-                    interval.StoppedAt,
-                    interval.StopReason?.ToString()),
+                : MapInterval(interval),
             Assignment: workOrder.CurrentAssignment is { } assignment
-                ? new WorkOrderAssignmentView(
-                    assignment.Id,
-                    assignment.Status.ToString(),
-                    assignment.TargetKind.ToString(),
-                    assignment.TeamId,
-                    assignment.AssignedAt,
-                    [
-                        .. assignment.Workers
-                            .OrderBy(worker => worker.WorkerId)
-                            .Select(worker => new WorkOrderAssignmentWorkerView(
-                                worker.WorkerId,
-                                worker.Role.ToString())),
-                    ])
+                ? MapAssignment(assignment)
                 : null,
             Completion: workOrder.LatestCompletion is { } completion
-                ? new WorkOrderCompletionView(
-                    completion.Id,
-                    completion.Status.ToString(),
-                    completion.SubmittedBy,
-                    completion.LeadWorkerId,
-                    completion.AttachmentIds,
-                    completion.Note,
-                    completion.SubmittedAt,
-                    completion.ReviewedBy,
-                    completion.RejectionComment,
-                    completion.ReviewedAt)
+                ? MapCompletion(completion)
                 : null,
-            AddressText: workOrder.AddressText);
+            AddressText: workOrder.AddressText,
+            Assignments:
+            [
+                .. workOrder.Assignments
+                    .OrderByDescending(assignment => assignment.AssignedAt)
+                    .ThenByDescending(assignment => assignment.Id)
+                    .Select(MapAssignment),
+            ],
+            Completions:
+            [
+                .. workOrder.Completions
+                    .OrderByDescending(completion => completion.SubmittedAt)
+                    .ThenByDescending(completion => completion.Id)
+                    .Select(MapCompletion),
+            ],
+            SlaIntervals:
+            [
+                .. workOrder.SlaIntervals
+                    .OrderBy(item => item.IntervalIndex)
+                    .Select(MapInterval),
+            ]);
     }
+
+    private static WorkOrderAssignmentView MapAssignment(WorkOrderAssignment assignment)
+        => new(
+            assignment.Id,
+            assignment.Status.ToString(),
+            assignment.TargetKind.ToString(),
+            assignment.TeamId,
+            assignment.AssignedAt,
+            [
+                .. assignment.Workers
+                    .OrderBy(worker => worker.WorkerId)
+                    .Select(worker => new WorkOrderAssignmentWorkerView(
+                        worker.WorkerId,
+                        worker.Role.ToString())),
+            ],
+            ClosedAt: assignment.ClosedAt);
+
+    private static WorkOrderCompletionView MapCompletion(WorkCompletion completion)
+        => new(
+            completion.Id,
+            completion.Status.ToString(),
+            completion.SubmittedBy,
+            completion.LeadWorkerId,
+            completion.AttachmentIds,
+            completion.Note,
+            completion.SubmittedAt,
+            completion.ReviewedBy,
+            completion.RejectionComment,
+            completion.ReviewedAt);
+
+    private static SlaIntervalView MapInterval(SlaInterval interval)
+        => new(
+            interval.Id,
+            interval.IntervalIndex,
+            interval.SlaRuleId,
+            interval.Priority,
+            interval.StartedAt,
+            interval.ReactionDeadline,
+            interval.ResolutionDeadline,
+            interval.StoppedAt,
+            interval.StopReason?.ToString());
 }

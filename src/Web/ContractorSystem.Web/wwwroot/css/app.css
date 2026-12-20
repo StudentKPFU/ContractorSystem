@@ -45,6 +45,45 @@
     margin-bottom: 1rem;
 }
 
+.scope-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.filter-actions {
+    display: flex;
+    align-items: center;
+}
+
+.action-panel {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 4px;
+}
+
+.detail-section {
+    margin-top: 1rem;
+}
+
+.history-item {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.history-item:last-child {
+    border-bottom: none;
+}
+
 .map-picker {
     height: 320px;
     width: 100%;

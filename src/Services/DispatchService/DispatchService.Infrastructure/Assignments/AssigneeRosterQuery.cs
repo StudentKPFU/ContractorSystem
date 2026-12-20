@@ -11,6 +11,8 @@ namespace DispatchService.Infrastructure.Assignments;
 public sealed class AssigneeRosterQuery(DispatchDbContext dbContext) : IAssigneeRosterQuery
 {
     private const string ActiveStatus = "Active";
+    private const string WorkerRole = "Worker";
+    private const string ForemanRole = "Foreman";
 
     /// <inheritdoc />
     public async Task<AssigneeWorker?> FindWorkerAsync(
@@ -101,5 +103,130 @@ public sealed class AssigneeRosterQuery(DispatchDbContext dbContext) : IAssignee
             team.IsActive,
             team.ForemanUserId,
             members);
+    }
+
+    /// <inheritdoc />
+    public async Task<AssignmentOptions> GetAssignmentOptionsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var workers = await dbContext.WorkerProjections
+            .AsNoTracking()
+            .Where(item => item.OrganizationId == organizationId
+                && item.Status == ActiveStatus
+                && (item.Role == WorkerRole || item.Role == ForemanRole))
+            .Select(item => new
+            {
+                item.Id,
+                item.DisplayName,
+                item.Role,
+                item.CanBeLead,
+            })
+            .ToListAsync(cancellationToken);
+
+        var teams = await dbContext.TeamProjections
+            .AsNoTracking()
+            .Where(item => item.OrganizationId == organizationId && item.IsActive)
+            .Select(item => new
+            {
+                item.Id,
+                item.Name,
+                item.ForemanUserId,
+            })
+            .ToListAsync(cancellationToken);
+
+        var teamIds = teams.Select(team => team.Id).ToArray();
+        var membersByTeam = new Dictionary<Guid, List<AssignmentTeamMemberOption>>();
+
+        if (teamIds.Length > 0)
+        {
+            var memberRows = await (
+                    from member in dbContext.TeamMemberProjections.AsNoTracking()
+                    join worker in dbContext.WorkerProjections.AsNoTracking()
+                        on member.EmployeeId equals worker.Id
+                    where teamIds.Contains(member.TeamId)
+                        && member.IsActive
+                        && member.LeftAt == null
+                        && worker.OrganizationId == organizationId
+                        && worker.Status == ActiveStatus
+                        && (worker.Role == WorkerRole || worker.Role == ForemanRole)
+                    select new
+                    {
+                        member.TeamId,
+                        member.EmployeeId,
+                        worker.DisplayName,
+                        worker.Role,
+                        worker.CanBeLead,
+                    })
+                .ToListAsync(cancellationToken);
+
+            foreach (var row in memberRows)
+            {
+                if (!membersByTeam.TryGetValue(row.TeamId, out var members))
+                {
+                    members = [];
+                    membersByTeam[row.TeamId] = members;
+                }
+
+                members.Add(new AssignmentTeamMemberOption(
+                    row.EmployeeId,
+                    row.DisplayName,
+                    row.Role,
+                    row.CanBeLead));
+            }
+
+            foreach (var members in membersByTeam.Values)
+            {
+                members.Sort(static (left, right) =>
+                {
+                    var byName = StringComparer.Ordinal.Compare(left.DisplayName, right.DisplayName);
+                    return byName != 0 ? byName : left.WorkerId.CompareTo(right.WorkerId);
+                });
+            }
+        }
+
+        var foremanIds = teams
+            .Where(team => team.ForemanUserId is not null)
+            .Select(team => team.ForemanUserId!.Value)
+            .Distinct()
+            .ToArray();
+        Dictionary<Guid, string> foremanNames = foremanIds.Length == 0
+            ? []
+            : await dbContext.WorkerProjections
+                .AsNoTracking()
+                .Where(item => item.OrganizationId == organizationId && foremanIds.Contains(item.Id))
+                .ToDictionaryAsync(item => item.Id, item => item.DisplayName, cancellationToken);
+
+        var workerOptions = workers
+            .OrderBy(worker => worker.DisplayName, StringComparer.Ordinal)
+            .ThenBy(worker => worker.Id)
+            .Select(worker => new AssignmentWorkerOption(
+                worker.Id,
+                worker.DisplayName,
+                worker.Role,
+                worker.CanBeLead))
+            .ToArray();
+
+        var teamOptions = teams
+            .OrderBy(team => team.Name, StringComparer.Ordinal)
+            .ThenBy(team => team.Id)
+            .Select(team =>
+            {
+                IReadOnlyList<AssignmentTeamMemberOption> members =
+                    membersByTeam.TryGetValue(team.Id, out var teamMembers) ? teamMembers : [];
+                var foremanName = team.ForemanUserId is { } foremanId
+                    ? foremanNames.GetValueOrDefault(foremanId)
+                    : null;
+
+                return new AssignmentTeamOption(
+                    team.Id,
+                    team.Name,
+                    team.ForemanUserId,
+                    foremanName,
+                    members);
+            })
+            .ToArray();
+
+        return new AssignmentOptions(workerOptions, teamOptions);
     }
 }

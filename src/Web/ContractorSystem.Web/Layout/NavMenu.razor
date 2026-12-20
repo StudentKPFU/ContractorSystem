@@ -8,6 +8,10 @@
                 <MudNavLink Href="/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">Мои обращения</MudNavLink>
                 <MudNavLink Href="/reports/new" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Add">Новое обращение</MudNavLink>
             }
+            @if (authState.User.IsInRole(AppRoles.Dispatcher))
+            {
+                <MudNavLink Href="/work-orders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.List">Очередь нарядов</MudNavLink>
+            }
             @foreach (var item in PlannedSections(authState.User))
             {
                 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="px-4 py-1">@item</MudText>
@@ -45,11 +49,6 @@
     private static IReadOnlyList<string> PlannedSections(ClaimsPrincipal user)
     {
         var sections = new List<string>();
-
-        if (user.IsInRole(AppRoles.Dispatcher))
-        {
-            sections.AddRange(["Очередь нарядов", "Карточка наряда"]);
-        }
 
         if (user.IsInRole(AppRoles.Worker) || user.IsInRole(AppRoles.Foreman))
         {

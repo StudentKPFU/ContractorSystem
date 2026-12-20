@@ -21,7 +21,18 @@ else if (_user.IsInRole(AppRoles.Resident))
 }
 else if (_user.IsInRole(AppRoles.Dispatcher))
 {
-    <ComingSoon Title="Рабочее место диспетчера" Items="@DispatcherSections" />
+    <MudPaper Class="pa-6" Elevation="1">
+        <MudText Typo="Typo.h5">Рабочее место диспетчера</MudText>
+        <MudText Typo="Typo.body1" Class="mt-2">
+            Принимайте наряды организации, назначайте исполнителей и проверяйте отчёты о выполнении работ.
+        </MudText>
+        <div class="row-actions mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/work-orders"
+                       StartIcon="@Icons.Material.Filled.List">Очередь нарядов</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="/work-orders?scope=acceptance"
+                       StartIcon="@Icons.Material.Filled.PendingActions">Требуют принятия</MudButton>
+        </div>
+    </MudPaper>
 }
 else if (_user.IsInRole(AppRoles.Worker) || _user.IsInRole(AppRoles.Foreman))
 {
@@ -41,13 +52,6 @@ else
 }
 
 @code {
-    private static readonly IReadOnlyList<string> DispatcherSections =
-    [
-        "Очередь нарядов",
-        "Принятие и отклонение наряда",
-        "Назначение и переназначение исполнителей",
-    ];
-
     private static readonly IReadOnlyList<string> WorkerSections =
     [
         "Мои задачи",

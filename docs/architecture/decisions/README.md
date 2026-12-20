@@ -47,3 +47,4 @@
 | [022](022-command-responses-without-full-card.md) | Ответы команд не возвращают полную карточку наряда | Принято |
 | [023](023-audit-clickhouse-event-store.md) | ClickHouse как журнал Audit Service | Принято |
 | [024](024-frontend-blazor-wasm.md) | Клиентское приложение: Blazor WASM и раздача через шлюз | Принято |
+| [025](025-dispatcher-work-order-queue-extensions.md) | Расширение API очереди и карточки наряда для панели диспетчера | Принято |

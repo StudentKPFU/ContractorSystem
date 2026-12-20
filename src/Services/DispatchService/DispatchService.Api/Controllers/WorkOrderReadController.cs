@@ -52,6 +52,36 @@ public sealed class WorkOrderReadController(
         }
     }
 
+    /// <summary>Счётчики вкладок очереди нарядов своей организации для Dispatcher.</summary>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpGet("summary")]
+    [Authorize(Roles = DispatchRoles.Dispatcher)]
+    [ProducesResponseType(typeof(WorkOrderSummary), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetDispatcherSummary(CancellationToken cancellationToken)
+    {
+        if (ResolveActor(WorkOrderActorRole.Dispatcher, out var actor) is { } problem)
+        {
+            return problem;
+        }
+
+        try
+        {
+            var result = await readQuery.GetDispatcherSummaryAsync(actor, cancellationToken);
+            return Ok(result);
+        }
+        catch (WorkOrderValidationException exception)
+        {
+            return ProblemResult(StatusCodes.Status400BadRequest, "Некорректный запрос", exception.Message);
+        }
+        catch (WorkOrderAccessDeniedException exception)
+        {
+            return ProblemResult(StatusCodes.Status403Forbidden, "Доступ запрещён", exception.Message);
+        }
+    }
+
     /// <summary>Список собственных заданий Worker/Foreman.</summary>
     /// <param name="request">Фильтры и пагинация.</param>
     /// <param name="cancellationToken">Отмена операции.</param>

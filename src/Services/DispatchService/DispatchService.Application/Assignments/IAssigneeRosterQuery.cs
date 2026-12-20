@@ -28,4 +28,12 @@ public interface IAssigneeRosterQuery
         Guid teamId,
         Guid organizationId,
         CancellationToken cancellationToken);
+
+    /// <summary>Возвращает варианты назначения организации для интерфейса диспетчера.</summary>
+    /// <param name="organizationId">Организация сотрудника.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Активные допустимые исполнители и бригады организации.</returns>
+    Task<AssignmentOptions> GetAssignmentOptionsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken);
 }

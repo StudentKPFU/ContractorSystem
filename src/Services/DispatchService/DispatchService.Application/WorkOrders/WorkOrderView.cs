@@ -30,6 +30,9 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="AddressText">Адрес инцидента — снимок наряда.</param>
 /// <param name="ContractorName">Отображаемое название организации; заполняется read-запросом карточки.</param>
 /// <param name="Complaint">Претензия, по которой создан наряд, если он является повторной работой.</param>
+/// <param name="Assignments">Все назначения наряда (новые первыми) для истории карточки.</param>
+/// <param name="Completions">Все отчёты о выполнении (новые первыми) для истории карточки.</param>
+/// <param name="SlaIntervals">Все интервалы SLA по возрастанию номера.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -59,7 +62,10 @@ public sealed record WorkOrderView(
     WorkOrderCompletionView? Completion = null,
     string? AddressText = null,
     string? ContractorName = null,
-    ResidentComplaintView? Complaint = null);
+    ResidentComplaintView? Complaint = null,
+    IReadOnlyList<WorkOrderAssignmentView>? Assignments = null,
+    IReadOnlyList<WorkOrderCompletionView>? Completions = null,
+    IReadOnlyList<SlaIntervalView>? SlaIntervals = null);
 
 /// <summary>Претензия жителя в карточке созданного по ней наряда.</summary>
 /// <param name="Id">Идентификатор претензии.</param>
@@ -80,6 +86,7 @@ public sealed record ResidentComplaintView(
 /// <param name="AssignedAt">Момент назначения.</param>
 /// <param name="TeamName">Отображаемое название бригады; заполняется read-запросом карточки.</param>
 /// <param name="Workers">Назначенные исполнители и их роли.</param>
+/// <param name="ClosedAt">Момент завершения или замены назначения.</param>
 public sealed record WorkOrderAssignmentView(
     Guid Id,
     string Status,
@@ -87,7 +94,8 @@ public sealed record WorkOrderAssignmentView(
     Guid? TeamId,
     DateTimeOffset AssignedAt,
     IReadOnlyList<WorkOrderAssignmentWorkerView> Workers,
-    string? TeamName = null);
+    string? TeamName = null,
+    DateTimeOffset? ClosedAt = null);
 
 /// <summary>Исполнитель в текущем назначении.</summary>
 /// <param name="WorkerId">Идентификатор сотрудника.</param>
@@ -109,6 +117,9 @@ public sealed record WorkOrderAssignmentWorkerView(
 /// <param name="ReviewedBy">Кто проверил; заполняется W-10.</param>
 /// <param name="RejectionComment">Комментарий отклонения; заполняется W-10.</param>
 /// <param name="ReviewedAt">Момент проверки; заполняется W-10.</param>
+/// <param name="SubmittedByName">ФИО отправившего отчёт; заполняется read-запросом карточки.</param>
+/// <param name="LeadWorkerName">ФИО главного/бригадира; заполняется read-запросом карточки.</param>
+/// <param name="ReviewedByName">ФИО проверившего; заполняется read-запросом карточки.</param>
 public sealed record WorkOrderCompletionView(
     Guid Id,
     string Status,
@@ -119,7 +130,10 @@ public sealed record WorkOrderCompletionView(
     DateTimeOffset SubmittedAt,
     Guid? ReviewedBy,
     string? RejectionComment,
-    DateTimeOffset? ReviewedAt);
+    DateTimeOffset? ReviewedAt,
+    string? SubmittedByName = null,
+    string? LeadWorkerName = null,
+    string? ReviewedByName = null);
 
 /// <summary>Интервал SLA в карточке наряда.</summary>
 /// <param name="Id">Идентификатор интервала.</param>

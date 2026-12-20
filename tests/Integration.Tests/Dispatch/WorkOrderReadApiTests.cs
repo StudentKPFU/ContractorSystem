@@ -198,6 +198,43 @@ public sealed class WorkOrderReadApiTests(PostgresFixture postgres) : IAsyncLife
     }
 
     [Fact]
+    public async Task DispatcherList_EnrichesAssignmentNames()
+    {
+        var seed = await SeedAsync();
+
+        var response = await GetListAsync("/api/v1/work-orders?scope=all", _contractorId, "Dispatcher");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await response.Content.ReadFromJsonAsync<PagedResult<WorkOrderListItem>>();
+        var accepted = Assert.Single(page!.Items, item => item.Id == seed.AcceptedId);
+        Assert.NotNull(accepted.Assignment);
+        Assert.Equal("Crew 1", accepted.Assignment!.TeamName);
+        Assert.Equal("Ivan Petrov", Assert.Single(accepted.Assignment.WorkerNames!));
+    }
+
+    [Fact]
+    public async Task DispatcherSummary_CountsByScope()
+    {
+        await SeedAsync();
+
+        var response = await GetListAsync("/api/v1/work-orders/summary", _contractorId, "Dispatcher");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var summary = await response.Content.ReadFromJsonAsync<WorkOrderSummary>();
+        Assert.Equal(new WorkOrderSummary(4, 1, 1, 5), summary);
+    }
+
+    [Fact]
+    public async Task DispatcherSummary_WorkerForbidden()
+    {
+        await SeedAsync();
+
+        var response = await GetListAsync("/api/v1/work-orders/summary", _workerId, "Worker");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Card_EnrichesFioTeamAndAddress_ForDispatcher()
     {
         var seed = await SeedAsync();
@@ -215,6 +252,32 @@ public sealed class WorkOrderReadApiTests(PostgresFixture postgres) : IAsyncLife
         Assert.NotNull(card.Assignment);
         Assert.Equal("Crew 1", card.Assignment!.TeamName);
         Assert.Equal("Ivan Petrov", Assert.Single(card.Assignment.Workers).DisplayName);
+        Assert.Single(card.Assignments!);
+        Assert.Single(card.SlaIntervals!);
+    }
+
+    [Fact]
+    public async Task Card_IncludesCompletionHistoryAndNames()
+    {
+        var seed = await SeedAsync();
+
+        var response = await GetCardAsync(
+            seed.ClosedId,
+            Guid.CreateVersion7(),
+            "Dispatcher",
+            _contractorId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var card = await response.Content.ReadFromJsonAsync<WorkOrderView>();
+        var assignment = Assert.Single(card!.Assignments!);
+        Assert.Equal("Completed", assignment.Status);
+        Assert.NotNull(assignment.ClosedAt);
+        Assert.Equal("Crew 1", assignment.TeamName);
+        Assert.Equal("Ivan Petrov", Assert.Single(assignment.Workers).DisplayName);
+        var completion = Assert.Single(card.Completions!);
+        Assert.Equal("Accepted", completion.Status);
+        Assert.Equal("Ivan Petrov", completion.SubmittedByName);
+        Assert.Single(card.SlaIntervals!);
     }
 
     [Fact]
