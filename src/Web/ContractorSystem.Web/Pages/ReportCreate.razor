@@ -57,7 +57,8 @@
             Кликните по карте, перетащите маркер или введите координаты вручную.
         </MudText>
 
-        <MapPicker @bind-Latitude="_latitude" @bind-Longitude="_longitude" />
+        <MapPicker @bind-Latitude="_latitude" @bind-Longitude="_longitude"
+                   AssetKindCode="@_assetKindCode" Height="360" />
 
         <div class="coords-row">
             <MudNumericField T="double?" Label="Широта" @bind-Value="_latitude" Min="-90" Max="90" Step="0.000001"

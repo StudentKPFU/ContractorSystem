@@ -47,6 +47,16 @@ public sealed record ManualReviewCardDto(
     [property: JsonPropertyName("decidedAt")] DateTimeOffset? DecidedAt,
     [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt);
 
+/// <summary>Данные исходного обращения жителя для карточки ручного разбора.</summary>
+public sealed record IncidentDetailsDto(
+    [property: JsonPropertyName("incidentId")] Guid IncidentId,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("addressText")] string? AddressText,
+    [property: JsonPropertyName("assetKindCode")] string? AssetKindCode,
+    [property: JsonPropertyName("latitude")] double Latitude,
+    [property: JsonPropertyName("longitude")] double Longitude,
+    [property: JsonPropertyName("attachmentIds")] IReadOnlyList<Guid>? AttachmentIds);
+
 /// <summary>Запрос решения мэрии по ручному разбору.</summary>
 public sealed record DecideManualReviewRequest(
     [property: JsonPropertyName("decision")] string Decision,

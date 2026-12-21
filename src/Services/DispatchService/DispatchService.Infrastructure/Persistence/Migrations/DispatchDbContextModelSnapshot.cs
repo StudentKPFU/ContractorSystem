@@ -563,6 +563,10 @@ namespace DispatchService.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
+                    b.Property<Guid?>("RoutedFacilityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("routed_facility_id");
+
                     b.Property<Guid?>("SourceComplaintId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_complaint_id");

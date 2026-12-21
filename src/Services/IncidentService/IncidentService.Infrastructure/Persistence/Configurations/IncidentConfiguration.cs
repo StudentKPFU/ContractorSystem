@@ -28,6 +28,7 @@ public sealed class IncidentConfiguration : IEntityTypeConfiguration<Incident>
         builder.Property(incident => incident.Longitude).HasColumnName("longitude").IsRequired();
         builder.Property(incident => incident.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(incident => incident.CloseReason).HasColumnName("close_reason").HasConversion<string>().HasMaxLength(32);
+        builder.Property(incident => incident.CloseComment).HasColumnName("close_comment").HasMaxLength(2000);
         builder.Property(incident => incident.RegisteredAt).HasColumnName("registered_at").IsRequired();
         builder.Property(incident => incident.ResolvedAt).HasColumnName("resolved_at");
         builder.Property(incident => incident.ClosedAt).HasColumnName("closed_at");

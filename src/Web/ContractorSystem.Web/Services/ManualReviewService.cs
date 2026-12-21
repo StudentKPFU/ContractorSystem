@@ -89,6 +89,17 @@ public sealed class ManualReviewService(ApiClient api)
         => api.GetAsync<WorkOrderCardDto>(
             $"{CityWorkOrdersPath}/{workOrderId}",
             cancellationToken);
+
+    /// <summary>Загружает описание и вложения исходного обращения через Incident API (доступно CityAdmin).</summary>
+    /// <param name="incidentId">Идентификатор инцидента.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Данные обращения жителя.</returns>
+    public Task<IncidentDetailsDto> GetIncidentDetailsAsync(
+        Guid incidentId,
+        CancellationToken cancellationToken = default)
+        => api.GetAsync<IncidentDetailsDto>(
+            $"/api/incident/api/v1/incidents/{incidentId}",
+            cancellationToken);
 }
 
 /// <summary>Параметры запроса очереди ручных разборов.</summary>

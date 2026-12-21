@@ -25,6 +25,9 @@ public sealed class WorkOrder
     /// <summary>Первый инцидент группы. Без внешнего ключа: инцидент живёт в другой базе.</summary>
     public Guid PrimaryIncidentId { get; private set; }
 
+    /// <summary>Объект инфраструктуры, по которому маршрутизатор выбрал организацию; необязателен.</summary>
+    public Guid? RoutedFacilityId { get; private set; }
+
     /// <summary>Код категории из справочника NSI — снимок на момент назначения.</summary>
     public string CategoryCode { get; private set; } = string.Empty;
 
@@ -480,7 +483,9 @@ public sealed class WorkOrder
     /// <param name="slaPlan">Выбранный норматив SLA.</param>
     /// <param name="triggerEventId">Событие, по которому запущен интервал SLA.</param>
     /// <param name="now">Момент назначения.</param>
+    /// <param name="addressText">Адрес инцидента — снимок наряда.</param>
     /// <param name="sourceComplaintId">Претензия, по которой создан наряд, если применимо.</param>
+    /// <param name="routedFacilityId">Объект, по которому маршрутизатор выбрал организацию.</param>
     /// <returns>Новый наряд в статусе <see cref="WorkOrderStatus.Assigned"/>.</returns>
     /// <exception cref="ArgumentException">Нарушен инвариант наряда.</exception>
     public static WorkOrder Assign(
@@ -496,7 +501,8 @@ public sealed class WorkOrder
         Guid triggerEventId,
         DateTimeOffset now,
         string? addressText = null,
-        Guid? sourceComplaintId = null)
+        Guid? sourceComplaintId = null,
+        Guid? routedFacilityId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(contractorId, Guid.Empty);
@@ -524,6 +530,7 @@ public sealed class WorkOrder
             Latitude = latitude,
             Longitude = longitude,
             ContractorId = contractorId,
+            RoutedFacilityId = routedFacilityId,
             SourceComplaintId = sourceComplaintId,
             Status = WorkOrderStatus.Assigned,
             ProjectionVersion = projectionVersion,
@@ -554,6 +561,7 @@ public sealed class WorkOrder
     /// <param name="reason">Причина передачи на ручной разбор.</param>
     /// <param name="now">Момент создания.</param>
     /// <param name="addressText">Адрес инцидента, если известен.</param>
+    /// <param name="routedFacilityId">Объект, по которому маршрутизатор выбрал организацию.</param>
     /// <returns>Наряд в статусе <see cref="WorkOrderStatus.ManualReview"/> без организации.</returns>
     public static WorkOrder CreateForManualReview(
         Guid primaryIncidentId,
@@ -565,7 +573,8 @@ public sealed class WorkOrder
         long projectionVersion,
         string reason,
         DateTimeOffset now,
-        string? addressText = null)
+        string? addressText = null,
+        Guid? routedFacilityId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(primaryIncidentId, Guid.Empty);
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryCode);
@@ -583,6 +592,7 @@ public sealed class WorkOrder
             Latitude = latitude,
             Longitude = longitude,
             ContractorId = Guid.Empty,
+            RoutedFacilityId = routedFacilityId,
             Status = WorkOrderStatus.ManualReview,
             ProjectionVersion = projectionVersion,
             AssignmentVersion = 0,

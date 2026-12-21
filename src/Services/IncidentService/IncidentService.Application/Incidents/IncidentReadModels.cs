@@ -155,6 +155,7 @@ public sealed record IncidentListItem(
 /// <param name="CurrentWindow">Последнее окно подтверждения.</param>
 /// <param name="Decisions">История решений жителя.</param>
 /// <param name="AttachmentIds">Вложения обращения.</param>
+/// <param name="CloseComment">Комментарий к причине закрытия; для <c>AdminDecision</c> — обоснование решения мэрии.</param>
 public sealed record IncidentView(
     Guid IncidentId,
     Guid ReportId,
@@ -173,7 +174,8 @@ public sealed record IncidentView(
     DateTimeOffset UpdatedAt,
     ComplaintWindowView? CurrentWindow,
     IReadOnlyList<ResidentDecisionView> Decisions,
-    IReadOnlyList<Guid> AttachmentIds);
+    IReadOnlyList<Guid> AttachmentIds,
+    string? CloseComment = null);
 
 /// <summary>Краткое состояние результата для решения жителя.</summary>
 /// <param name="IncidentId">Идентификатор инцидента.</param>

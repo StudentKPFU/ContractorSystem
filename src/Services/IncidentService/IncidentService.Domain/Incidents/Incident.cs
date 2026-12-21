@@ -127,10 +127,12 @@ public sealed class Incident
 
     /// <summary>Закрывает инцидент решением мэрии.</summary>
     /// <param name="at">Момент решения.</param>
+    /// <param name="comment">Обоснование решения мэрии; показывается жителю в карточке обращения.</param>
     /// <exception cref="InvalidOperationException">
     /// Инцидент уже закрыт или ожидает решения жителя.
     /// </exception>
-    public void CloseByAdminDecision(DateTimeOffset at)
+    /// <exception cref="ArgumentException">Комментарий длиннее 2000 символов.</exception>
+    public void CloseByAdminDecision(DateTimeOffset at, string? comment = null)
     {
         if (Status is IncidentStatus.Closed or IncidentStatus.Cancelled)
         {
@@ -144,8 +146,17 @@ public sealed class Incident
                 $"Инцидент {Id} ожидает решения жителя и не может быть закрыт решением мэрии.");
         }
 
+        var normalizedComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        if (normalizedComment is { Length: > 2000 })
+        {
+            throw new ArgumentException(
+                "Обоснование решения мэрии не должно быть длиннее 2000 символов.",
+                nameof(comment));
+        }
+
         Status = IncidentStatus.Closed;
         CloseReason = IncidentCloseReason.AdminDecision;
+        CloseComment = normalizedComment;
         ClosedAt = at;
         UpdatedAt = at;
     }
@@ -155,6 +166,9 @@ public sealed class Incident
 
     /// <summary>Причина закрытия.</summary>
     public IncidentCloseReason? CloseReason { get; private set; }
+
+    /// <summary>Комментарий к причине закрытия; для <c>AdminDecision</c> — обоснование решения мэрии.</summary>
+    public string? CloseComment { get; private set; }
 
     /// <summary>Момент регистрации.</summary>
     public DateTimeOffset RegisteredAt { get; private set; }
