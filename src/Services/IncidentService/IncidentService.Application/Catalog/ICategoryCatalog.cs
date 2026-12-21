@@ -15,4 +15,9 @@ public interface ICategoryCatalog
     /// <param name="cancellationToken">Отмена операции.</param>
     /// <returns><c>true</c>, если категорию можно использовать.</returns>
     Task<bool> IsActiveAsync(string code, CancellationToken cancellationToken);
+
+    /// <summary>Возвращает активные категории в стабильном порядке по коду.</summary>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Активные категории с кодами и названиями.</returns>
+    Task<IReadOnlyList<CategoryOption>> GetActiveAsync(CancellationToken cancellationToken);
 }

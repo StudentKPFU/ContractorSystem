@@ -9,6 +9,7 @@
 |---|---|
 | [domain/](domain/) | Единый язык, бизнес-правила, границы MVP |
 | [architecture/](architecture/) | Обзор архитектуры, карта контекстов, архитектурные решения |
+| [architecture/ai-category-suggestion-plan.md](architecture/ai-category-suggestion-plan.md) | План AI-подсказки категории обращения |
 | [events/](events/) | Каталог событий и контракты обмена сообщениями |
 | [diagrams/](diagrams/) | Исходники всех схем: контексты, компоненты, последовательности, базы данных |
 | [generated/](generated/) | Сгенерированные артефакты: HTML-просмотрщики, PNG/SVG |

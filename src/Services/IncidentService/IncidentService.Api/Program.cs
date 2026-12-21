@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Contracts.Events;
 using Contracts.Events.WorkOrder;
 using Contracts.Nsi.Grpc;
@@ -6,16 +8,20 @@ using Contracts.Messaging.Kafka;
 using IncidentService.Api.Middleware;
 using IncidentService.Api.Security;
 using IncidentService.Application.Abstractions;
+using IncidentService.Application.Catalog;
 using IncidentService.Application.Incidents;
 using IncidentService.Application.Reports;
+using IncidentService.Infrastructure.Ai;
 using IncidentService.Infrastructure.Catalog;
 using IncidentService.Infrastructure.Incidents;
 using IncidentService.Infrastructure.Persistence;
-using IncidentService.Infrastructure.WorkOrders;
 using IncidentService.Infrastructure.Reports;
+using IncidentService.Infrastructure.WorkOrders;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace IncidentService.Api;
@@ -95,6 +101,36 @@ public sealed class Program
         builder.Services.AddScoped<IncidentService.Application.Catalog.ICategoryCatalog, CategoryCatalog>();
         builder.Services.AddHostedService<CategoryProjectionSyncService>();
 
+        // Необязательная AI-подсказка категории. Внешний вызов делает только Infrastructure;
+        // ключ приходит из окружения или user-secrets и в appsettings не хранится.
+        builder.Services.AddOptions<CategorySuggestionOptions>()
+            .Bind(builder.Configuration.GetSection(CategorySuggestionOptions.SectionName))
+            .Validate(
+                settings => Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out _),
+                "CategorySuggestion:BaseUrl must be an absolute URI.")
+            .Validate(
+                settings => !string.IsNullOrWhiteSpace(settings.Model),
+                "CategorySuggestion:Model must not be empty.")
+            .Validate(
+                settings => settings.Timeout > TimeSpan.Zero,
+                "CategorySuggestion:Timeout must be positive.")
+            .Validate(
+                settings => settings.MaxRequestsPerMinute > 0,
+                "CategorySuggestion:MaxRequestsPerMinute must be positive.")
+            .Validate(
+                settings => !settings.Enabled || !string.IsNullOrWhiteSpace(settings.ApiKey),
+                "CategorySuggestion:ApiKey is required when CategorySuggestion:Enabled is true.")
+            .ValidateOnStart();
+
+        builder.Services.AddHttpClient<IReportCategoryAdvisor, DeepSeekReportCategoryAdvisor>(
+            (provider, client) =>
+            {
+                var settings = provider.GetRequiredService<IOptions<CategorySuggestionOptions>>().Value;
+                client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
+                client.Timeout = settings.Timeout;
+            });
+        builder.Services.AddScoped<IReportCategorySuggestionHandler, ReportCategorySuggestionHandler>();
+
         // Статусы наряда приходят событием из Dispatch (ADR-006).
         builder.Services.AddKafkaConsumer<IncidentDbContext>(builder.Configuration);
         builder.Services.AddEventHandler<WorkOrderAssignedV1, WorkOrderAssignedHandler>();
@@ -115,6 +151,46 @@ public sealed class Program
 
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.AddPolicy(CategorySuggestionRateLimitPolicy.Name, httpContext =>
+            {
+                var settings = httpContext.RequestServices
+                    .GetRequiredService<IOptions<CategorySuggestionOptions>>()
+                    .Value;
+                var residentId = httpContext.User.FindFirstValue("sub");
+                var partitionKey = !string.IsNullOrWhiteSpace(residentId)
+                    ? $"resident:{residentId}"
+                    : $"anonymous:{httpContext.Connection.RemoteIpAddress}";
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey,
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = settings.MaxRequestsPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    });
+            });
+
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Слишком много запросов",
+                    Detail = "Попробуйте подобрать категорию немного позже.",
+                };
+                problem.Extensions["correlationId"] = CorrelationContext.Current;
+
+                await Results.Json(
+                        problem,
+                        contentType: "application/problem+json",
+                        statusCode: StatusCodes.Status429TooManyRequests)
+                    .ExecuteAsync(context.HttpContext);
+            };
+        });
 
         // Ошибки валидации модели тоже отдаём как problem+json с correlationId,
         // иначе клиент получает другой формат, чем в ручных 400.
@@ -158,6 +234,7 @@ public sealed class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
 
         if (app.Environment.IsDevelopment())
         {

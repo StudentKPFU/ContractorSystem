@@ -51,3 +51,4 @@
 | [026](026-notify-signalr-signals-mvp.md) | SignalR-сигналы Notify без хранения и email в MVP | Принято |
 | [027](027-event-contract-source-generator.md) | Метаданные контрактов событий из Roslyn-генератора | Принято |
 | [028](028-postgis-geometry-and-routing.md) | Геометрия объектов и маршрутизация по PostGIS | Принято |
+| [029](029-ai-category-suggestion.md) | Необязательная AI-подсказка категории обращения | Принято |

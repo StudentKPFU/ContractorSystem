@@ -1,10 +1,12 @@
 using Contracts.Events;
 using IncidentService.Api.Contracts;
+using IncidentService.Api.Security;
 using IncidentService.Application.Abstractions;
 using IncidentService.Application.Incidents;
 using IncidentService.Application.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace IncidentService.Api.Controllers;
 
@@ -22,6 +24,7 @@ namespace IncidentService.Api.Controllers;
 [Route("api/v1/reports")]
 public sealed class ReportsController(
     IRegisterReportHandler handler,
+    IReportCategorySuggestionHandler categorySuggestionHandler,
     IIncidentReadQuery readQuery,
     ICurrentUser currentUser) : ControllerBase
 {
@@ -109,6 +112,82 @@ public sealed class ReportsController(
         return result.Created
             ? Created($"/api/v1/reports/{result.ReportId}", body)
             : Ok(body);
+    }
+
+    /// <summary>
+    /// Подбирает одну категорию обращения по описанию через необязательную AI-подсказку.
+    /// </summary>
+    /// <param name="request">Описание проблемы и необязательный вид объекта.</param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    [HttpPost("category-suggestions")]
+    [Authorize(Roles = ResidentRole)]
+    [EnableRateLimiting(CategorySuggestionRateLimitPolicy.Name)]
+    [ProducesResponseType(typeof(ReportCategorySuggestionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> SuggestCategory(
+        [FromBody] SuggestReportCategoryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (currentUser.UserId is null)
+        {
+            return ProblemResult(
+                StatusCodes.Status401Unauthorized,
+                "Пользователь не определён",
+                "В токене нет идентификатора пользователя.");
+        }
+
+        var description = request.Description.Trim();
+
+        if (description.Length is < ReportCategorySuggestionRules.MinDescriptionLength
+            or > ReportCategorySuggestionRules.MaxDescriptionLength)
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Некорректное описание",
+                "Описание должно содержать от 10 до 4000 символов.");
+        }
+
+        var assetKindCode = string.IsNullOrWhiteSpace(request.AssetKindCode)
+            ? null
+            : request.AssetKindCode.Trim();
+
+        if (assetKindCode is { Length: > ReportCategorySuggestionRules.MaxAssetKindCodeLength })
+        {
+            return ProblemResult(
+                StatusCodes.Status400BadRequest,
+                "Некорректный вид объекта",
+                "Код вида объекта не должен быть длиннее 64 символов.");
+        }
+
+        try
+        {
+            var suggestion = await categorySuggestionHandler.HandleAsync(
+                new SuggestReportCategoryQuery(description, assetKindCode),
+                cancellationToken);
+
+            var response = new ReportCategorySuggestionResponse(
+                suggestion is null
+                    ? null
+                    : new ReportCategorySuggestionDto(
+                        suggestion.CategoryCode,
+                        suggestion.CategoryName,
+                        suggestion.Reason));
+
+            return Ok(response);
+        }
+        catch (ReportCategorySuggestionUnavailableException)
+        {
+            return ProblemResult(
+                StatusCodes.Status503ServiceUnavailable,
+                "Подсказка категории временно недоступна",
+                "Выберите категорию вручную или попробуйте позже.");
+        }
     }
 
     /// <summary>Список обращений текущего жителя.</summary>

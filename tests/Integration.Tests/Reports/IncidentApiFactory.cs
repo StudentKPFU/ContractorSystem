@@ -1,3 +1,5 @@
+using IncidentService.Application.Catalog;
+using IncidentService.Application.Reports;
 using IncidentService.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -24,10 +26,20 @@ namespace Integration.Tests.Reports;
 /// <param name="connectionString">Строка подключения к базе Incident.</param>
 /// <param name="kafkaBootstrapServers">Адрес брокера для публикатора.</param>
 /// <param name="startBackgroundServices">Запускать ли фоновые службы (публикатор Outbox).</param>
+/// <param name="categoryAdvisor">Подмена обращения к языковой модели для тестов подсказки категории.</param>
+/// <param name="categorySuggestionEnabled">Включает AI-подсказку в тестовой конфигурации.</param>
+/// <param name="categorySuggestionMaxRequestsPerMinute">Лимит запросов подсказки на жителя в минуту.</param>
+/// <param name="categoryCatalog">Подмена проекции категорий для тестов без базы данных.</param>
+/// <param name="migrateDatabase">Применять ли миграции при старте тестового приложения.</param>
 internal sealed class IncidentApiFactory(
     string connectionString,
     string kafkaBootstrapServers,
-    bool startBackgroundServices) : WebApplicationFactory<IncidentService.Api.Program>
+    bool startBackgroundServices,
+    IReportCategoryAdvisor? categoryAdvisor = null,
+    bool categorySuggestionEnabled = false,
+    int categorySuggestionMaxRequestsPerMinute = 5,
+    ICategoryCatalog? categoryCatalog = null,
+    bool migrateDatabase = true) : WebApplicationFactory<IncidentService.Api.Program>
 {
     /// <summary>Очищает таблицы Incident между тестами.</summary>
     public async Task ResetDatabaseAsync()
@@ -65,7 +77,7 @@ internal sealed class IncidentApiFactory(
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:IncidentDb"] = connectionString,
-                ["Database:AutoMigrate"] = "true",
+                ["Database:AutoMigrate"] = migrateDatabase ? "true" : "false",
                 ["Kafka:BootstrapServers"] = kafkaBootstrapServers,
 
                 // Потребитель статусов наряда стартует вместе с сервисом: без группы он падает.
@@ -79,6 +91,14 @@ internal sealed class IncidentApiFactory(
                 // потому что сервис проверяет его наличие при старте.
                 ["Keycloak:Authority"] = "http://localhost:1/realms/test",
                 ["Keycloak:Audience"] = "contractor-api",
+
+                ["CategorySuggestion:Enabled"] = categorySuggestionEnabled ? "true" : "false",
+                ["CategorySuggestion:BaseUrl"] = "https://api.deepseek.test/",
+                ["CategorySuggestion:Model"] = "deepseek-flash",
+                ["CategorySuggestion:ApiKey"] = "test-api-key",
+                ["CategorySuggestion:Timeout"] = "00:00:02",
+                ["CategorySuggestion:MaxRequestsPerMinute"] =
+                    categorySuggestionMaxRequestsPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
             }));
 
         builder.ConfigureTestServices(services =>
@@ -91,6 +111,18 @@ internal sealed class IncidentApiFactory(
             if (!startBackgroundServices)
             {
                 services.RemoveAll<IHostedService>();
+            }
+
+            if (categoryAdvisor is not null)
+            {
+                services.RemoveAll<IReportCategoryAdvisor>();
+                services.AddSingleton(categoryAdvisor);
+            }
+
+            if (categoryCatalog is not null)
+            {
+                services.RemoveAll<ICategoryCatalog>();
+                services.AddSingleton(categoryCatalog);
             }
         });
     }
