@@ -115,6 +115,27 @@
     margin-top: 0.5rem;
 }
 
+.suggestion-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.suggestion-hint {
+    display: block;
+    margin-top: 0.25rem;
+}
+
+.suggestion-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+}
+
 .attachment-list {
     display: flex;
     flex-direction: column;
