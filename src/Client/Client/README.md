@@ -40,7 +40,15 @@
 | ALD · Foreman | `ald-foreman-01` | `Foreman` | `ald` |
 | Water · Dispatcher | `water-dispatcher-01` | `Dispatcher` | `water` |
 | Water · Worker | `water-worker-01` | `Worker` | `water` |
+| Heat · Dispatcher | `heat-dispatcher-01` | `Dispatcher` | `heat` |
+| Electric · Dispatcher | `electric-dispatcher-01` | `Dispatcher` | `electric` |
+| Roads · Dispatcher | `roads-dispatcher-01` | `Dispatcher` | `roads` |
+| Garbage · Dispatcher | `garbage-dispatcher-01` | `Dispatcher` | `garbage` |
 | CityAdmin | `city-admin-01` | `CityAdmin` | нет |
+
+Для организаций `heat`, `electric`, `roads`, `garbage` также заведены бригадиры
+`<org>-foreman-01/02` и исполнители `<org>-worker-01..06`; у `ald` и `water` — по две
+бригады по 4 человека.
 
 Житель создаётся отдельно:
 

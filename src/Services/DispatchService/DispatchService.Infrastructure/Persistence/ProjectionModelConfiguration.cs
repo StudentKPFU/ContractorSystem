@@ -39,7 +39,9 @@ internal static class ProjectionModelConfiguration
             entity.Property(city => city.Code).HasColumnName("code").HasMaxLength(32);
             entity.Property(city => city.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
             entity.Property(city => city.Timezone).HasColumnName("timezone").HasMaxLength(64).IsRequired();
+            entity.Property(city => city.Boundary).HasColumnName("boundary").HasColumnType("geometry (geometry)");
             entity.Property(city => city.IsActive).HasColumnName("is_active").IsRequired();
+            entity.HasIndex(city => city.Boundary).HasDatabaseName("ix_city_projection_boundary").HasMethod("gist");
         });
 
         modelBuilder.Entity<OrganizationProjection>(entity =>
@@ -94,7 +96,9 @@ internal static class ProjectionModelConfiguration
             entity.Property(street => street.CityCode).HasColumnName("city_code").HasMaxLength(32).IsRequired();
             entity.Property(street => street.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
             entity.Property(street => street.NameFull).HasColumnName("name_full").HasMaxLength(300);
+            entity.Property(street => street.Centerline).HasColumnName("centerline").HasColumnType("geometry (geometry)");
             entity.Property(street => street.IsActive).HasColumnName("is_active").IsRequired();
+            entity.HasIndex(street => street.Centerline).HasDatabaseName("ix_street_projection_centerline").HasMethod("gist");
         });
 
         modelBuilder.Entity<OrganizationTypeProjection>(entity =>
@@ -121,13 +125,18 @@ internal static class ProjectionModelConfiguration
             entity.Property(facility => facility.LocationText).HasColumnName("location_text").HasMaxLength(500);
             entity.Property(facility => facility.Latitude).HasColumnName("latitude");
             entity.Property(facility => facility.Longitude).HasColumnName("longitude");
-            entity.Property(facility => facility.Location).HasColumnName("location").HasColumnType("geometry (point)");
+            entity.Property(facility => facility.Shape).HasColumnName("shape").HasColumnType("geometry (geometry)");
+            entity.Property(facility => facility.Description).HasColumnName("description").HasMaxLength(2000);
+            entity.Property(facility => facility.LengthMeters).HasColumnName("length_meters").HasPrecision(12, 2);
+            entity.Property(facility => facility.AreaSqm).HasColumnName("area_sqm").HasPrecision(14, 2);
+            entity.Property(facility => facility.Floors).HasColumnName("floors");
+            entity.Property(facility => facility.YearBuilt).HasColumnName("year_built");
             entity.Property(facility => facility.IsActive).HasColumnName("is_active").IsRequired();
 
             entity.HasIndex(facility => new { facility.CityCode, facility.IsActive })
                 .HasDatabaseName("ix_facility_projection_city_active");
             entity.HasIndex(facility => facility.StreetId).HasDatabaseName("ix_facility_projection_street");
-            entity.HasIndex(facility => facility.Location).HasDatabaseName("ix_facility_projection_location").HasMethod("gist");
+            entity.HasIndex(facility => facility.Shape).HasDatabaseName("ix_facility_projection_shape").HasMethod("gist");
         });
 
         modelBuilder.Entity<FacilityAddressProjection>(entity =>
@@ -166,6 +175,37 @@ internal static class ProjectionModelConfiguration
                 .HasDatabaseName("ix_facility_responsibility_projection_organization");
             entity.HasIndex(responsibility => new { responsibility.FacilityId, responsibility.CategoryCode })
                 .HasDatabaseName("ix_facility_responsibility_projection_lookup");
+        });
+
+        modelBuilder.Entity<CoverageAreaProjection>(entity =>
+        {
+            entity.ToTable("coverage_area_projection");
+            entity.HasKey(area => area.Id);
+            entity.Property(area => area.Id).HasColumnName("id");
+            entity.Property(area => area.CityCode).HasColumnName("city_code").HasMaxLength(32).IsRequired();
+            entity.Property(area => area.OrganizationId).HasColumnName("organization_id").IsRequired();
+            entity.Property(area => area.Name).HasColumnName("name").HasMaxLength(300).IsRequired();
+            entity.Property(area => area.Shape).HasColumnName("shape").HasColumnType("geometry (geometry)");
+            entity.Property(area => area.Priority).HasColumnName("priority").IsRequired();
+            entity.Property(area => area.CoversAllCategories).HasColumnName("covers_all_categories").IsRequired();
+            entity.Property(area => area.ValidFrom).HasColumnName("valid_from").IsRequired();
+            entity.Property(area => area.ValidTo).HasColumnName("valid_to");
+
+            entity.HasIndex(area => area.Shape).HasDatabaseName("ix_coverage_area_projection_shape").HasMethod("gist");
+            entity.HasIndex(area => area.OrganizationId).HasDatabaseName("ix_coverage_area_projection_organization");
+            entity.HasIndex(area => new { area.CityCode, area.ValidFrom, area.ValidTo })
+                .HasDatabaseName("ix_coverage_area_projection_validity");
+        });
+
+        modelBuilder.Entity<CoverageAreaCategoryProjection>(entity =>
+        {
+            entity.ToTable("coverage_area_category_projection");
+            entity.HasKey(category => new { category.CoverageAreaId, category.CategoryCode });
+            entity.Property(category => category.CoverageAreaId).HasColumnName("coverage_area_id");
+            entity.Property(category => category.CategoryCode).HasColumnName("category_code").HasMaxLength(64);
+
+            entity.HasIndex(category => category.CategoryCode)
+                .HasDatabaseName("ix_coverage_area_category_projection_category");
         });
 
         modelBuilder.Entity<SlaRuleProjection>(entity =>

@@ -22,6 +22,7 @@ public sealed class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         builder.Property(workOrder => workOrder.CategoryCode).HasColumnName("category_code").HasMaxLength(64).IsRequired();
         builder.Property(workOrder => workOrder.CityCode).HasColumnName("city_code").HasMaxLength(32);
         builder.Property(workOrder => workOrder.AssetId).HasColumnName("asset_id");
+        builder.Property(workOrder => workOrder.RoutedFacilityId).HasColumnName("routed_facility_id");
         builder.Property(workOrder => workOrder.AddressText).HasColumnName("address_text").HasMaxLength(500);
         builder.Property(workOrder => workOrder.Latitude).HasColumnName("latitude").IsRequired();
         builder.Property(workOrder => workOrder.Longitude).HasColumnName("longitude").IsRequired();

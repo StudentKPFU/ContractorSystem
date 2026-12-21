@@ -1,7 +1,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject CatalogService Catalog
 
-<div id="@_elementId" class="map-picker" style="height: 320px; width: 100%;"></div>
+<div id="@_elementId" class="map-picker" style="height: @(Height)px; width: 100%;"></div>
 <div class="map-actions">
     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                StartIcon="@Icons.Material.Filled.MyLocation" OnClick="LocateAsync">Моё местоположение</MudButton>
@@ -12,8 +13,8 @@
 </div>
 
 @code {
-    private const double DefaultLatitude = 58.0105;
-    private const double DefaultLongitude = 56.2502;
+    private const double DefaultLatitude = 55.74268;
+    private const double DefaultLongitude = 49.18519;
 
     private readonly string _elementId = $"map-{Guid.NewGuid():N}";
     private DotNetObjectReference<MapPicker>? _dotNetRef;
@@ -36,6 +37,30 @@
     [Parameter]
     public EventCallback<double?> LongitudeChanged { get; set; }
 
+    /// <summary>Разрешить выбор точки кликом и перетаскивание маркера.</summary>
+    [Parameter]
+    public bool Interactive { get; set; } = true;
+
+    /// <summary>Идентификатор объекта, который нужно подсветить.</summary>
+    [Parameter]
+    public Guid? HighlightFacilityId { get; set; }
+
+    /// <summary>Вид объекта для выбора подсвечиваемого объекта под точкой.</summary>
+    [Parameter]
+    public string? AssetKindCode { get; set; }
+
+    /// <summary>Подсвечивать объект, содержащий точку или ближайший к ней.</summary>
+    [Parameter]
+    public bool HighlightByPoint { get; set; } = true;
+
+    /// <summary>Высота карты в пикселях.</summary>
+    [Parameter]
+    public int Height { get; set; } = 320;
+
+    /// <summary>Начальный масштаб карты.</summary>
+    [Parameter]
+    public int Zoom { get; set; } = 15;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
@@ -49,8 +74,12 @@
             _elementId,
             _dotNetRef,
             Latitude ?? DefaultLatitude,
-            Longitude ?? DefaultLongitude);
+            Longitude ?? DefaultLongitude,
+            Zoom,
+            Interactive);
         _initialized = true;
+        await LoadFacilitiesAsync();
+        await ApplyStateAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -60,6 +89,28 @@
             return;
         }
 
+        await ApplyStateAsync();
+    }
+
+    private async Task LoadFacilitiesAsync()
+    {
+        try
+        {
+            var facilities = await Catalog.GetMapFacilitiesAsync();
+            await JS.InvokeVoidAsync("contractorMap.setFacilities", _elementId, facilities);
+        }
+        catch (ApiException)
+        {
+            // Слой геометрии не критичен для формы: карта продолжает работать без него.
+        }
+        catch (HttpRequestException)
+        {
+            // Слой геометрии не критичен для формы: карта продолжает работать без него.
+        }
+    }
+
+    private async Task ApplyStateAsync()
+    {
         if (Latitude is { } latitude && Longitude is { } longitude)
         {
             await JS.InvokeVoidAsync("contractorMap.setMarker", _elementId, latitude, longitude);
@@ -67,6 +118,24 @@
         else if (Latitude is null && Longitude is null)
         {
             await JS.InvokeVoidAsync("contractorMap.clearMarker", _elementId);
+        }
+
+        if (HighlightFacilityId is { } facilityId)
+        {
+            await JS.InvokeVoidAsync("contractorMap.setHighlight", _elementId, facilityId.ToString());
+        }
+        else if (HighlightByPoint && Latitude is { } pointLatitude && Longitude is { } pointLongitude)
+        {
+            await JS.InvokeVoidAsync(
+                "contractorMap.highlightForPoint",
+                _elementId,
+                pointLatitude,
+                pointLongitude,
+                AssetKindCode ?? string.Empty);
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("contractorMap.clearHighlight", _elementId);
         }
     }
 

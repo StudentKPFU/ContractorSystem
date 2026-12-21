@@ -52,6 +52,7 @@ public sealed class GrpcNsiSnapshotClient(
         var facilities = new List<NsiFacility>();
         var addresses = new List<NsiAddress>();
         var responsibilities = new List<NsiResponsibility>();
+        var coverageAreas = new List<NsiCoverageArea>();
         var employees = new List<NsiEmployee>();
         var teams = new List<NsiTeam>();
         var teamMembers = new List<NsiTeamMember>();
@@ -98,6 +99,9 @@ public sealed class GrpcNsiSnapshotClient(
                 case SnapshotBatch.ItemsOneofCase.Responsibilities:
                     responsibilities.AddRange(batch.Responsibilities.Items.Select(Map));
                     break;
+                case SnapshotBatch.ItemsOneofCase.CoverageAreas:
+                    coverageAreas.AddRange(batch.CoverageAreas.Items.Select(Map));
+                    break;
                 case SnapshotBatch.ItemsOneofCase.Employees:
                     employees.AddRange(batch.Employees.Items.Select(Map));
                     break;
@@ -117,7 +121,7 @@ public sealed class GrpcNsiSnapshotClient(
 
         var received = cities.Count + organizations.Count + organizationTypes.Count + categories.Count + assetKinds.Count
                        + streets.Count + facilities.Count + addresses.Count + responsibilities.Count
-                       + employees.Count + teams.Count + teamMembers.Count + slaRules.Count;
+                       + coverageAreas.Count + employees.Count + teams.Count + teamMembers.Count + slaRules.Count;
 
         if (received != totalRows)
         {
@@ -150,6 +154,7 @@ public sealed class GrpcNsiSnapshotClient(
             slaRules)
         {
             OrganizationTypes = organizationTypes,
+            CoverageAreas = coverageAreas,
         };
     }
 
@@ -157,7 +162,12 @@ public sealed class GrpcNsiSnapshotClient(
         => new CallOptions(deadline: DateTime.UtcNow.Add(_options.RequestTimeout))
             .WithCancellationToken(cancellationToken);
 
-    private static NsiCity Map(City item) => new(item.Code, item.Name, item.Timezone, item.IsActive);
+    private static NsiCity Map(City item) => new(
+        item.Code,
+        item.Name,
+        item.Timezone,
+        item.IsActive,
+        NullIfEmpty(item.BoundaryWkb));
 
     private static NsiOrganization Map(Organization item) => new(
         ParseGuid(item.Id),
@@ -198,7 +208,8 @@ public sealed class GrpcNsiSnapshotClient(
         item.CityCode,
         item.Name,
         string.IsNullOrEmpty(item.NameFull) ? null : item.NameFull,
-        item.IsActive);
+        item.IsActive,
+        NullIfEmpty(item.CenterlineWkb));
 
     private static NsiFacility Map(Facility item) => new(
         ParseGuid(item.Id),
@@ -210,7 +221,13 @@ public sealed class GrpcNsiSnapshotClient(
         string.IsNullOrEmpty(item.LocationText) ? null : item.LocationText,
         item.HasLatitude ? item.Latitude : null,
         item.HasLongitude ? item.Longitude : null,
-        item.IsActive);
+        item.IsActive,
+        NullIfEmpty(item.ShapeWkb),
+        string.IsNullOrEmpty(item.Description) ? null : item.Description,
+        item.HasLengthMeters ? (decimal)item.LengthMeters : null,
+        item.HasAreaSqm ? (decimal)item.AreaSqm : null,
+        item.HasFloors ? item.Floors : null,
+        item.HasYearBuilt ? item.YearBuilt : null);
 
     private static NsiAddress Map(Address item) => new(
         ParseGuid(item.FacilityId),
@@ -226,6 +243,18 @@ public sealed class GrpcNsiSnapshotClient(
         item.CategoryCode,
         ParseGuid(item.OrganizationId),
         item.Priority,
+        item.ValidFrom.ToDateTimeOffset(),
+        item.ValidTo?.ToDateTimeOffset());
+
+    private static NsiCoverageArea Map(CoverageArea item) => new(
+        ParseGuid(item.Id),
+        item.CityCode,
+        ParseGuid(item.OrganizationId),
+        item.Name,
+        NullIfEmpty(item.ShapeWkb),
+        item.Priority,
+        item.CoversAllCategories,
+        [.. item.Categories],
         item.ValidFrom.ToDateTimeOffset(),
         item.ValidTo?.ToDateTimeOffset());
 
@@ -270,4 +299,7 @@ public sealed class GrpcNsiSnapshotClient(
 
     private static Guid? ParseOptionalGuid(string value)
         => string.IsNullOrEmpty(value) ? null : ParseGuid(value);
+
+    private static string? NullIfEmpty(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value;
 }

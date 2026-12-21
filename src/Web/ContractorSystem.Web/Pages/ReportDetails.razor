@@ -78,6 +78,13 @@ else if (_report is not null)
                     <MudText Typo="Typo.body2">@StatusLabels.IncidentCloseReason(_report.Incident.CloseReason)</MudText>
                 </div>
             }
+            @if (!string.IsNullOrWhiteSpace(_report.Incident.CloseComment))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Комментарий к закрытию</MudText>
+                    <MudText Typo="Typo.body2">@_report.Incident.CloseComment</MudText>
+                </div>
+            }
         </div>
 
         @if (!string.IsNullOrEmpty(_actionError))
@@ -88,6 +95,11 @@ else if (_report is not null)
         {
             <MudAlert Severity="Severity.Success" Class="mt-3">@_actionMessage</MudAlert>
         }
+
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Местоположение на карте</MudText>
+        <MapPicker Latitude="_report.Latitude" Longitude="_report.Longitude"
+                   Interactive="false" AssetKindCode="@_report.AssetKindCode" Height="280" />
 
         @if (_report.Incident.CurrentWindow is { } window)
         {

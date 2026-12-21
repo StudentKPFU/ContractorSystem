@@ -15,9 +15,8 @@ namespace NSIService.Infrastructure.Persistence;
 /// Контекст базы NSI Service: справочники, объекты, сотрудники и нормативы.
 /// </summary>
 /// <remarks>
-/// Схема повторяет <c>docs/diagrams/database/nsi-service.mmd</c>. Геометрии (границы города,
-/// осевые линии улиц, формы объектов и полигоны зон) появятся вместе с PostGIS в задаче N-03 —
-/// остальные колонки уже готовы, чтобы миграция добавления геометрий была локальной.
+/// Схема повторяет <c>docs/diagrams/database/nsi-service.mmd</c>. Геометрии хранятся в PostGIS:
+/// границы города, осевые линии улиц, формы объектов и полигоны зон (ADR-028, N-03).
 /// </remarks>
 /// <param name="options">Параметры контекста.</param>
 public sealed class NsiDbContext(DbContextOptions<NsiDbContext> options) : DbContext(options)
@@ -52,6 +51,12 @@ public sealed class NsiDbContext(DbContextOptions<NsiDbContext> options) : DbCon
     /// <summary>Ответственность организаций за объекты.</summary>
     public DbSet<FacilityResponsibility> FacilityResponsibilities => Set<FacilityResponsibility>();
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    public DbSet<CoverageArea> CoverageAreas => Set<CoverageArea>();
+
+    /// <summary>Категории зон обслуживания.</summary>
+    public DbSet<CoverageAreaCategory> CoverageAreaCategories => Set<CoverageAreaCategory>();
+
     /// <summary>Сотрудники организаций.</summary>
     public DbSet<Employee> Employees => Set<Employee>();
 
@@ -85,6 +90,8 @@ public sealed class NsiDbContext(DbContextOptions<NsiDbContext> options) : DbCon
         modelBuilder.ApplyConfiguration(new FacilityConfiguration());
         modelBuilder.ApplyConfiguration(new FacilityAddressConfiguration());
         modelBuilder.ApplyConfiguration(new FacilityResponsibilityConfiguration());
+        modelBuilder.ApplyConfiguration(new CoverageAreaConfiguration());
+        modelBuilder.ApplyConfiguration(new CoverageAreaCategoryConfiguration());
         modelBuilder.ApplyConfiguration(new EmployeeConfiguration());
         modelBuilder.ApplyConfiguration(new ContractorTeamConfiguration());
         modelBuilder.ApplyConfiguration(new TeamMemberConfiguration());

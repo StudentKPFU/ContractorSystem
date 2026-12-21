@@ -352,9 +352,9 @@ $("refresh-account").addEventListener("click", loadMe);
 $("logout").addEventListener("click", logout);
 $("new-idempotency").addEventListener("click", newIdempotencyKey);
 $("preset-ald").addEventListener("click", () =>
-    setReportPreset("ApartmentBuilding", "58.0105", "56.2502", "г. Пермь, Ленина, 1"));
+    setReportPreset("ApartmentBuilding", "55.74386", "49.18141", "г. Казань, Деревня Универсиады, 2"));
 $("preset-water").addEventListener("click", () =>
-    setReportPreset("WaterPipe", "58.0101", "56.2490", "г. Пермь, Ленина, 1"));
+    setReportPreset("WaterPipe", "55.74200", "49.18250", "г. Казань, Деревня Универсиады"));
 $("create-report").addEventListener("click", createReport);
 $("upload-file").addEventListener("change", setFileInfo);
 $("create-upload").addEventListener("click", createUpload);

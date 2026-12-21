@@ -11,6 +11,9 @@ public enum AssetGeometryKind
     /// <summary>Линейный объект: участок дороги, труба.</summary>
     LineString,
 
+    /// <summary>Набор линий: несколько участков трубы или дорожной сети.</summary>
+    MultiLineString,
+
     /// <summary>Площадной объект: двор, газон.</summary>
     Polygon,
 

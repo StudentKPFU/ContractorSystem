@@ -135,6 +135,93 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                     b.ToTable("asset_kind", (string)null);
                 });
 
+            modelBuilder.Entity("NSIService.Domain.Assets.CoverageArea", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CatalogVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_version_id");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("city_id");
+
+                    b.Property<bool>("CoversAllCategories")
+                        .HasColumnType("boolean")
+                        .HasColumnName("covers_all_categories");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<Geometry>("Shape")
+                        .IsRequired()
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("shape");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTimeOffset?>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CatalogVersionId");
+
+                    b.HasIndex("CityId")
+                        .HasDatabaseName("ix_coverage_area_city");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_coverage_area_organization");
+
+                    b.HasIndex("Shape")
+                        .HasDatabaseName("ix_coverage_area_shape");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
+
+                    b.ToTable("coverage_area", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_coverage_area_priority", "priority >= 0");
+
+                            t.HasCheckConstraint("ck_coverage_area_validity", "valid_to IS NULL OR valid_to > valid_from");
+                        });
+                });
+
+            modelBuilder.Entity("NSIService.Domain.Assets.CoverageAreaCategory", b =>
+                {
+                    b.Property<Guid>("CoverageAreaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coverage_area_id");
+
+                    b.Property<string>("CategoryCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("category_code");
+
+                    b.HasKey("CoverageAreaId", "CategoryCode");
+
+                    b.HasIndex("CategoryCode");
+
+                    b.ToTable("coverage_area_category", (string)null);
+                });
+
             modelBuilder.Entity("NSIService.Domain.Assets.Facility", b =>
                 {
                     b.Property<Guid>("Id")
@@ -179,10 +266,6 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("length_meters");
 
-                    b.Property<Point>("Location")
-                        .HasColumnType("geometry (point)")
-                        .HasColumnName("location");
-
                     b.Property<string>("LocationText")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -197,6 +280,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentRefId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_ref_id");
+
+                    b.Property<Geometry>("Shape")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("shape");
 
                     b.Property<Guid?>("StreetId")
                         .HasColumnType("uuid")
@@ -217,10 +304,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CatalogVersionId");
 
-                    b.HasIndex("Location")
-                        .HasDatabaseName("ix_facility_location");
+                    b.HasIndex("Shape")
+                        .HasDatabaseName("ix_facility_shape");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gist");
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Shape"), "gist");
 
                     b.HasIndex("StreetId")
                         .HasDatabaseName("ix_facility_street");
@@ -348,6 +435,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Geometry>("Centerline")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("centerline");
+
                     b.Property<Guid>("CityId")
                         .HasColumnType("uuid")
                         .HasColumnName("city_id");
@@ -368,6 +459,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnName("name_full");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Centerline")
+                        .HasDatabaseName("ix_street_centerline");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Centerline"), "gist");
 
                     b.HasIndex("CityId", "Name")
                         .HasDatabaseName("ix_street_city_name");
@@ -474,6 +570,10 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Geometry>("Boundary")
+                        .HasColumnType("geometry (geometry)")
+                        .HasColumnName("boundary");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -500,6 +600,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("Code")
                         .HasName("ak_city_code");
+
+                    b.HasIndex("Boundary")
+                        .HasDatabaseName("ix_city_boundary");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Boundary"), "gist");
 
                     b.ToTable("city", (string)null);
                 });
@@ -842,6 +947,47 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                     b.ToTable("sla_rule_version", (string)null);
                 });
 
+            modelBuilder.Entity("NSIService.Domain.Assets.CoverageArea", b =>
+                {
+                    b.HasOne("NSIService.Domain.Catalog.CatalogVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CatalogVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_coverage_area_catalog_version");
+
+                    b.HasOne("NSIService.Domain.Cities.City", null)
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coverage_area_city");
+
+                    b.HasOne("NSIService.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coverage_area_organization");
+                });
+
+            modelBuilder.Entity("NSIService.Domain.Assets.CoverageAreaCategory", b =>
+                {
+                    b.HasOne("NSIService.Domain.Catalog.IncidentCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coverage_area_category_code");
+
+                    b.HasOne("NSIService.Domain.Assets.CoverageArea", null)
+                        .WithMany("Categories")
+                        .HasForeignKey("CoverageAreaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_coverage_area_category_area");
+                });
+
             modelBuilder.Entity("NSIService.Domain.Assets.Facility", b =>
                 {
                     b.HasOne("NSIService.Domain.Assets.AssetKind", null)
@@ -1009,6 +1155,11 @@ namespace NSIService.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_sla_rule_version_rule");
+                });
+
+            modelBuilder.Entity("NSIService.Domain.Assets.CoverageArea", b =>
+                {
+                    b.Navigation("Categories");
                 });
 #pragma warning restore 612, 618
         }

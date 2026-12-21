@@ -39,6 +39,9 @@ public sealed class CityProjection
     /// <summary>Часовой пояс IANA.</summary>
     public string Timezone { get; set; } = string.Empty;
 
+    /// <summary>Граница города (PostGIS, WGS84); необязательна.</summary>
+    public Geometry? Boundary { get; set; }
+
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }
 }
@@ -133,6 +136,9 @@ public sealed class StreetProjection
     /// <summary>Полное наименование.</summary>
     public string? NameFull { get; set; }
 
+    /// <summary>Осевая линия улицы (PostGIS, WGS84); необязательна.</summary>
+    public Geometry? Centerline { get; set; }
+
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }
 }
@@ -161,14 +167,29 @@ public sealed class FacilityProjection
     /// <summary>Текстовое описание расположения.</summary>
     public string? LocationText { get; set; }
 
-    /// <summary>Широта объекта (WGS84).</summary>
+    /// <summary>Широта представительной точки объекта (WGS84).</summary>
     public double? Latitude { get; set; }
 
-    /// <summary>Долгота объекта (WGS84).</summary>
+    /// <summary>Долгота представительной точки объекта (WGS84).</summary>
     public double? Longitude { get; set; }
 
-    /// <summary>Точка объекта в PostGIS: по ней маршрутизатор ищет ближайший объект.</summary>
-    public Point? Location { get; set; }
+    /// <summary>Геометрия объекта в PostGIS: по ней маршрутизатор ищет объект рядом с обращением.</summary>
+    public Geometry? Shape { get; set; }
+
+    /// <summary>Описание объекта.</summary>
+    public string? Description { get; set; }
+
+    /// <summary>Протяжённость для линейных объектов, метры.</summary>
+    public decimal? LengthMeters { get; set; }
+
+    /// <summary>Площадь для площадных объектов, квадратные метры.</summary>
+    public decimal? AreaSqm { get; set; }
+
+    /// <summary>Этажность.</summary>
+    public int? Floors { get; set; }
+
+    /// <summary>Год постройки.</summary>
+    public int? YearBuilt { get; set; }
 
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }
@@ -238,6 +259,47 @@ public sealed class FacilityResponsibilityProjection
 
     /// <summary>Окончание действия; <c>null</c> — ответственность действует.</summary>
     public DateTimeOffset? ValidTo { get; set; }
+}
+
+/// <summary>Проекция зоны обслуживания организации.</summary>
+public sealed class CoverageAreaProjection
+{
+    /// <summary>Идентификатор зоны.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Код города.</summary>
+    public string CityCode { get; set; } = string.Empty;
+
+    /// <summary>Организация, обслуживающая зону.</summary>
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Наименование зоны.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Геометрия зоны в PostGIS (WGS84): полигон или мультиполигон.</summary>
+    public Geometry? Shape { get; set; }
+
+    /// <summary>Приоритет зоны: меньшее значение важнее.</summary>
+    public int Priority { get; set; }
+
+    /// <summary>Признак покрытия всех категорий.</summary>
+    public bool CoversAllCategories { get; set; }
+
+    /// <summary>Начало действия.</summary>
+    public DateTimeOffset ValidFrom { get; set; }
+
+    /// <summary>Окончание действия; <c>null</c> — зона действует.</summary>
+    public DateTimeOffset? ValidTo { get; set; }
+}
+
+/// <summary>Проекция категории зоны обслуживания.</summary>
+public sealed class CoverageAreaCategoryProjection
+{
+    /// <summary>Зона обслуживания.</summary>
+    public Guid CoverageAreaId { get; set; }
+
+    /// <summary>Код категории инцидента.</summary>
+    public string CategoryCode { get; set; } = string.Empty;
 }
 
 /// <summary>Проекция норматива SLA.</summary>

@@ -73,6 +73,11 @@ public sealed record CatalogSnapshot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<FacilityResponsibilityItem>? Responsibilities { get; init; }
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    [JsonPropertyName("coverageAreas")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CoverageAreaItem>? CoverageAreas { get; init; }
+
     /// <summary>Сотрудники.</summary>
     [JsonPropertyName("employees")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

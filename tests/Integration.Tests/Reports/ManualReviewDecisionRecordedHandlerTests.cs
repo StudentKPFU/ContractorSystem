@@ -62,6 +62,7 @@ public sealed class ManualReviewDecisionRecordedHandlerTests(PostgresFixture pos
         {
             Assert.Equal(IncidentStatus.Closed, incident.Status);
             Assert.Equal(IncidentCloseReason.AdminDecision, incident.CloseReason);
+            Assert.Equal(envelope.Payload.DecisionReason, incident.CloseComment);
             Assert.Equal(DecidedAt, incident.ClosedAt);
         });
 

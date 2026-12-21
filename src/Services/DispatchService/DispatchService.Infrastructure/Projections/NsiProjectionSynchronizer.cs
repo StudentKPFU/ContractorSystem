@@ -91,6 +91,7 @@ public sealed class NsiProjectionSynchronizer(
                     Code = city.Code,
                     Name = city.Name,
                     Timezone = city.Timezone,
+                    Boundary = WkbCodec.Decode(city.BoundaryWkb),
                     IsActive = city.IsActive,
                 }));
                 break;
@@ -164,6 +165,7 @@ public sealed class NsiProjectionSynchronizer(
                     CityCode = street.CityCode,
                     Name = street.Name,
                     NameFull = street.NameFull,
+                    Centerline = WkbCodec.Decode(street.CenterlineWkb),
                     IsActive = street.IsActive,
                 }));
 
@@ -178,9 +180,15 @@ public sealed class NsiProjectionSynchronizer(
                     LocationText = facility.LocationText,
                     Latitude = facility.Latitude,
                     Longitude = facility.Longitude,
-                    Location = facility.Latitude is { } latitude && facility.Longitude is { } longitude
-                        ? new NetTopologySuite.Geometries.Point(longitude, latitude) { SRID = 4326 }
-                        : null,
+                    Shape = WkbCodec.Decode(facility.GeometryWkb)
+                        ?? (facility.Latitude is { } latitude && facility.Longitude is { } longitude
+                            ? new NetTopologySuite.Geometries.Point(longitude, latitude) { SRID = 4326 }
+                            : null),
+                    Description = facility.Description,
+                    LengthMeters = facility.LengthMeters,
+                    AreaSqm = facility.AreaSqm,
+                    Floors = facility.Floors,
+                    YearBuilt = facility.YearBuilt,
                     IsActive = facility.IsActive,
                 }));
 
@@ -205,6 +213,33 @@ public sealed class NsiProjectionSynchronizer(
                         ValidFrom = responsibility.ValidFrom,
                         ValidTo = responsibility.ValidTo,
                     }));
+                break;
+
+            case NsiCatalogScopes.CoverageAreas:
+                DetachReplaced<CoverageAreaCategoryProjection>();
+                DetachReplaced<CoverageAreaProjection>();
+                await dbContext.CoverageAreaCategoryProjections.ExecuteDeleteAsync(cancellationToken);
+                await dbContext.CoverageAreaProjections.ExecuteDeleteAsync(cancellationToken);
+
+                dbContext.CoverageAreaProjections.AddRange(snapshot.CoverageAreas.Select(area => new CoverageAreaProjection
+                {
+                    Id = area.Id,
+                    CityCode = area.CityCode,
+                    OrganizationId = area.OrganizationId,
+                    Name = area.Name,
+                    Shape = WkbCodec.Decode(area.ShapeWkb),
+                    Priority = area.Priority,
+                    CoversAllCategories = area.CoversAllCategories,
+                    ValidFrom = area.ValidFrom,
+                    ValidTo = area.ValidTo,
+                }));
+
+                dbContext.CoverageAreaCategoryProjections.AddRange(snapshot.CoverageAreas.SelectMany(area =>
+                    area.Categories.Select(categoryCode => new CoverageAreaCategoryProjection
+                    {
+                        CoverageAreaId = area.Id,
+                        CategoryCode = categoryCode,
+                    })));
                 break;
 
             case NsiCatalogScopes.SlaRules:

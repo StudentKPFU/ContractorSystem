@@ -20,9 +20,11 @@ public sealed class StreetConfiguration : IEntityTypeConfiguration<Street>
         builder.Property(street => street.CityId).HasColumnName("city_id").IsRequired();
         builder.Property(street => street.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
         builder.Property(street => street.NameFull).HasColumnName("name_full").HasMaxLength(300);
+        builder.Property(street => street.Centerline).HasColumnName("centerline").HasColumnType("geometry (geometry)");
         builder.Property(street => street.IsActive).HasColumnName("is_active").IsRequired();
 
         builder.HasIndex(street => new { street.CityId, street.Name }).HasDatabaseName("ix_street_city_name");
+        builder.HasIndex(street => street.Centerline).HasDatabaseName("ix_street_centerline").HasMethod("gist");
 
         builder
             .HasOne<City>()

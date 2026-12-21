@@ -33,7 +33,7 @@ if [ "$ready" != "true" ]; then
 fi
 
 sed "s/{{ LDAP_BASE_DN }}/$BASE_DN/g" "$SEED" |
-    ldapadd -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" >"$LOG" 2>&1 || true
+    ldapadd -c -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" >"$LOG" 2>&1 || true
 
 added=$(grep -c '^adding new entry' "$LOG" || true)
 exists=$(grep -cE 'Already exists|Attribute or value exists|ldap_add: (20|68)' "$LOG" || true)
@@ -50,7 +50,7 @@ fi
 # entryUUID генерирует slapd при добавлении записи, поэтому узнать его можно только
 # после импорта: читаем организации из каталога и модифицируем записи сотрудников.
 # Keycloak кладёт departmentNumber в токен как organizationId.
-for org in ald water; do
+for org in ald water heat electric roads garbage; do
     uuid=$(ldapsearch -x -H ldap://openldap:389 -D "$ADMIN_DN" -w "$LDAP_ADMIN_PASSWORD" \
         -b "ou=${org},ou=organizations,${BASE_DN}" -s base entryUUID 2>/dev/null \
         | grep '^entryUUID:' | head -1 | awk '{print $2}')

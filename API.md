@@ -78,10 +78,10 @@ API Gateway, внутренние методы NSI, служебные health/Op
 | POST | `/api/incident/api/v1/reports` | `Resident` | Регистрирует обращение и инцидент. Обязателен заголовок `Idempotency-Key` (повтор с тем же ключом возвращает 200 и прежний результат, нового инцидента не создаёт). Тело: `categoryCode` (≤64), `description` (10..4000), `addressText?` (≤500), `latitude` (-90..90), `longitude` (-180..180), `assetKindCode?` (≤64), `attachmentIds` (≤20). Ответ 201/200: `{reportId, incidentId, status, registeredAt}`. |
 | POST | `/api/incident/api/v1/reports/category-suggestions` | `Resident` | Необязательная AI-подсказка одной категории по описанию. Тело: `description` (10..4000), `assetKindCode?` (≤64). Ответ 200: `{suggestion: {categoryCode, categoryName, reason} | null}`; `reason` — plain text до 150 символов. До 5 запросов на жителя в минуту (429); при отключённой или недоступной модели — 503. Не создаёт обращение и не публикует события. |
 | GET | `/api/incident/api/v1/reports` | `Resident` | Список обращений текущего жителя. Query: `incidentStatus?`, `page?`, `pageSize?`; постранично. |
-| GET | `/api/incident/api/v1/reports/{reportId}` | `Resident` (владелец), `CityAdmin` | Карточка обращения: категория, описание, адрес, координаты, вид объекта, `attachmentIds`, статус, карточка инцидента (статус, причина закрытия, даты, текущее окно подтверждения, история решений). Чужое обращение — 404. |
+| GET | `/api/incident/api/v1/reports/{reportId}` | `Resident` (владелец), `CityAdmin` | Карточка обращения: категория, описание, адрес, координаты, вид объекта, `attachmentIds`, статус, карточка инцидента (статус, причина закрытия и комментарий к ней `closeComment`, даты, текущее окно подтверждения, история решений). Чужое обращение — 404. |
 | GET | `/api/incident/api/v1/me/incidents` | `Resident` | Список инцидентов текущего жителя. Query: `status?`, `windowStatus?`, `categoryCode?`, `page?`, `pageSize?`. |
 | GET | `/api/incident/api/v1/city/incidents` | `CityAdmin` | Список всех инцидентов города. Query: `status?`, `windowStatus?`, `categoryCode?`, `residentId?`, `page?`, `pageSize?`. |
-| GET | `/api/incident/api/v1/incidents/{incidentId}` | `Resident` (владелец), `CityAdmin` | Карточка инцидента. |
+| GET | `/api/incident/api/v1/incidents/{incidentId}` | `Resident` (владелец), `CityAdmin` | Карточка инцидента: описание и вложения обращения, категория, адрес, координаты, вид объекта, статус, `closeReason` и `closeComment`, окно подтверждения и решения жителя. |
 | GET | `/api/incident/api/v1/incidents/{incidentId}/resolution` | `Resident` (владелец), `CityAdmin` | Краткое состояние результата для решения жителя: статус, причина закрытия, окно подтверждения, решения. |
 | POST | `/api/incident/api/v1/incidents/{incidentId}/confirm` | `Resident` | Подтверждает устранение (тела нет): окно `Open` → `Confirmed`, инцидент `Closed/ResidentConfirmed`, публикуется `IncidentClosed`. 200 — результат решения; 404 — инцидент не найден; 409 — окно закрыто/истекло/инцидент не ожидает решения. |
 | POST | `/api/incident/api/v1/incidents/{incidentId}/reject` | `Resident` | Заявляет претензию. Тело `{comment}` (обязательный, 1..2000 символов). Окно `Rejected`, инцидент возвращается в `InProgress`, публикуется `ResidentDecisionReceived`; Dispatch создаёт новый наряд или привязывает к дубликату (C-05). 200 — результат; 400/404/409 — ошибки валидации/окна. |
@@ -109,7 +109,7 @@ API Gateway, внутренние методы NSI, служебные health/Op
 | GET | `/api/dispatch/api/v1/work-orders` | `Dispatcher` | Очередь нарядов своей организации. Поддерживает общие фильтры; `Acceptance` — наряды в `Assigned`. Элемент `WorkOrderListItem`: категория, адрес, статус, SLA, назначение (включая `teamName` и `workerNames`), последний отчёт, `isResidentComplaint`, `manualReviewReason`, `closeReason` и др. |
 | GET | `/api/dispatch/api/v1/work-orders/summary` | `Dispatcher` | Счётчики вкладок своей организации: `{active, acceptance, history, all}`. |
 | GET | `/api/dispatch/api/v1/me/work-orders` | `Worker`, `Foreman` | Собственные задачи: только активные/завершённые назначения сотрудника. Разрешены `scope=Active/History` (по умолчанию `Active`), `status`, `categoryCode`, `overdue`, `search`, `createdFrom/To`, `sort`, `order`, `page`, `pageSize`; фильтры назначения/организации запрещены. Элемент `MyWorkOrderListItem` содержит `myRole`, `teamId`, SLA и статус последнего отчёта. |
-| GET | `/api/dispatch/api/v1/work-orders/{workOrderId}` | `Dispatcher` (своя орг.), `Worker`/`Foreman` (назначен) | Полная карточка `WorkOrderView`: снимок категории/адреса/координат, SLA (текущий интервал и история), назначения (текущее и история), отчёты (последний и история с ФИО), претензия жителя, `contractorName`, причины отклонения/ручного разбора/закрытия. `CityAdmin` получает ту же карточку через городской путь `/api/dispatch/api/v1/city/work-orders/{workOrderId}` (сервисный endpoint также допускает CityAdmin, но общий маршрут `/api/dispatch/**` в шлюзе закрыт ролью `ContractorStaff`). |
+| GET | `/api/dispatch/api/v1/work-orders/{workOrderId}` | `Dispatcher` (своя орг.), `Worker`/`Foreman` (назначен) | Полная карточка `WorkOrderView`: снимок категории/адреса/координат, SLA (текущий интервал и история), назначения (текущее и история), отчёты (последний и история с ФИО), претензия жителя, `contractorName`, `routedFacilityId` (объект, выбранный маршрутизатором; `null` для зоны/ручного разбора), причины отклонения/ручного разбора/закрытия. `CityAdmin` получает ту же карточку через городской путь `/api/dispatch/api/v1/city/work-orders/{workOrderId}` (сервисный endpoint также допускает CityAdmin, но общий маршрут `/api/dispatch/**` в шлюзе закрыт ролью `ContractorStaff`). |
 
 ### Команды диспетчера (своя организация)
 
@@ -173,13 +173,24 @@ API Gateway, внутренние методы NSI, служебные health/Op
 ## NSI Service
 
 Прямой HTTP — `http://localhost:5235`, gRPC — `http://localhost:5236`; через шлюз —
-префикс `/api/nsi`. Поддерживаемые scope: `Cities`, `Organizations`, `Categories`,
-`Facilities`, `Employees`, `Teams`, `SLARules`.
+префикс `/api/nsi`. Поддерживаемые scope: `Cities`, `CoverageAreas`, `Organizations`,
+`Categories`, `Facilities`, `Employees`, `Teams`, `SLARules`.
 
 | Метод | Путь через шлюз | Роли | Описание |
 |---|---|---|---|
 | GET | `/api/nsi/api/v1/catalog/{scope}/snapshot?version=` | `AuthenticatedUser` для `Categories`/`Facilities`; `CityAdmin` для остальных (через `/api/nsi/**` с политикой `CityStaff`) | Снимок справочника. Без `version` — последняя опубликованная версия; `version` должен совпадать с последней (иначе 409). Ответ: `{scope, catalogVersion, checksum, publishedAt, ...items}`. 400 — scope не поддерживается; 404 — справочник ещё не публиковался. |
 | POST | `/api/nsi/api/v1/catalog/{scope}/publish` | `CityAdmin` | Публикует новую версию справочника и пишет событие `CatalogVersionPublished` в Outbox. Ответ 201: `{scope, catalogVersion, checksum, publishedAt, itemCount}`; 400 — scope не поддерживается; 409 — конфликт версий. |
+
+Геометрия справочников передаётся в снимках в формате **base64 EWKB**: `cities[].boundaryWkb`
+(граница города), `streets[].centerlineWkb` (осевая линия улицы), `facilities[].geometryWkb`
+(`Point`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`, SRID 4326).
+В `facilities[]` также передаются представительная точка `latitude`/`longitude`
+(`ST_PointOnSurface`) и атрибуты `description`, `lengthMeters`, `areaSqm`, `floors`, `yearBuilt`.
+Снимок `CoverageAreas` содержит `coverageAreas[]`: `{id, cityCode, organizationId, name,
+shapeWkb, priority, coversAllCategories, categories, validFrom, validTo}`; геометрия зоны —
+`Polygon`/`MultiPolygon`, меньшее `priority` важнее при пересечении.
+После изменения формата снимка требуется перепубликация всех scope: контрольная сумма
+считается по содержимому снимка.
 
 ### Внутренний gRPC NSI (`nsi.v1.CatalogService`)
 
@@ -189,7 +200,7 @@ Incident для синхронизации проекций (контракт �
 | RPC | Запрос | Ответ | Описание |
 |---|---|---|---|
 | `GetVersion` | `VersionRequest{scope}` | `VersionReply{scope, catalog_version, checksum, published_at}` | Версия справочника без выгрузки данных (bootstrap/reconcile). |
-| `GetSnapshot` | `SnapshotRequest{scope, catalog_version}` (`0` — последняя) | stream `SnapshotBatch` | Потоковый снимок справочника: партии с `total_rows`, `batch_rows`, `last` и одним из наборов (`cities`, `organizations`, `categories`, `asset_kinds`, `streets`, `facilities`, `addresses`, `responsibilities`, `employees`, `teams`, `team_members`, `sla_rules`, `organization_types`). |
+| `GetSnapshot` | `SnapshotRequest{scope, catalog_version}` (`0` — последняя) | stream `SnapshotBatch` | Потоковый снимок справочника: партии с `total_rows`, `batch_rows`, `last` и одним из наборов (`cities`, `organizations`, `categories`, `asset_kinds`, `streets`, `facilities`, `addresses`, `responsibilities`, `employees`, `teams`, `team_members`, `sla_rules`, `organization_types`). В `City`/`Street`/`Facility` геометрия передаётся в полях `boundary_wkb`/`centerline_wkb`/`shape_wkb` (base64 EWKB), у `Facility` также `description`, `length_meters`, `area_sqm`, `floors`, `year_built`. |
 
 ## Audit Service
 

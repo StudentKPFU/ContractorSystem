@@ -29,6 +29,10 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 OrganizationTypes = await BuildOrganizationTypesAsync(cancellationToken),
             },
             CatalogScopes.Categories => new CatalogSnapshotItems { Categories = await BuildCategoriesAsync(cancellationToken) },
+            CatalogScopes.CoverageAreas => new CatalogSnapshotItems
+            {
+                CoverageAreas = await BuildCoverageAreasAsync(cancellationToken),
+            },
             CatalogScopes.Facilities => await BuildFacilitiesAsync(cancellationToken),
             CatalogScopes.Employees => new CatalogSnapshotItems { Employees = await BuildEmployeesAsync(cancellationToken) },
             CatalogScopes.Teams => await BuildTeamsAsync(cancellationToken),
@@ -38,11 +42,22 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
     }
 
     private async Task<IReadOnlyList<CityItem>> BuildCitiesAsync(CancellationToken cancellationToken)
-        => await dbContext.Cities
+    {
+        var cities = await dbContext.Cities
             .AsNoTracking()
             .OrderBy(city => city.Code)
-            .Select(city => new CityItem(city.Code, city.Name, city.Timezone, city.IsActive))
             .ToListAsync(cancellationToken);
+
+        return
+        [
+            .. cities.Select(city => new CityItem(
+                city.Code,
+                city.Name,
+                city.Timezone,
+                city.IsActive,
+                WkbCodec.Encode(city.Boundary))),
+        ];
+    }
 
     private async Task<IReadOnlyList<OrganizationItem>> BuildOrganizationsAsync(CancellationToken cancellationToken)
         => await dbContext.Organizations
@@ -104,7 +119,7 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 kind.IsActive))
             .ToListAsync(cancellationToken);
 
-        var streets = await dbContext.Streets
+        var streetRows = await dbContext.Streets
             .AsNoTracking()
             .Join(
                 dbContext.Cities.AsNoTracking(),
@@ -112,8 +127,17 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
                 city => city.Id,
                 (street, city) => new { street, city.Code })
             .OrderBy(row => row.street.Name).ThenBy(row => row.street.Id)
-            .Select(row => new StreetItem(row.street.Id, row.Code, row.street.Name, row.street.NameFull, row.street.IsActive))
             .ToListAsync(cancellationToken);
+
+        var streets = streetRows
+            .Select(row => new StreetItem(
+                row.street.Id,
+                row.Code,
+                row.street.Name,
+                row.street.NameFull,
+                row.street.IsActive,
+                WkbCodec.Encode(row.street.Centerline)))
+            .ToList();
 
         var facilityRows = await dbContext.Facilities
             .AsNoTracking()
@@ -126,17 +150,27 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
             .ToListAsync(cancellationToken);
 
         var facilities = facilityRows
-            .Select(row => new FacilityItem(
-                row.facility.Id,
-                row.Code,
-                row.facility.AssetKindCode,
-                row.facility.ParentRefId,
-                row.facility.Name,
-                row.facility.StreetId,
-                row.facility.LocationText,
-                row.facility.Location?.Y,
-                row.facility.Location?.X,
-                row.facility.IsActive))
+            .Select(row =>
+            {
+                var representative = row.facility.Shape?.PointOnSurface;
+                return new FacilityItem(
+                    row.facility.Id,
+                    row.Code,
+                    row.facility.AssetKindCode,
+                    row.facility.ParentRefId,
+                    row.facility.Name,
+                    row.facility.StreetId,
+                    row.facility.LocationText,
+                    representative?.Y,
+                    representative?.X,
+                    row.facility.IsActive,
+                    WkbCodec.Encode(row.facility.Shape),
+                    row.facility.Description,
+                    row.facility.LengthMeters,
+                    row.facility.AreaSqm,
+                    row.facility.Floors,
+                    row.facility.YearBuilt);
+            })
             .ToList();
 
         var addresses = await dbContext.FacilityAddresses
@@ -172,6 +206,43 @@ public sealed class CatalogSnapshotSource(NsiDbContext dbContext) : ICatalogSnap
             Addresses = addresses,
             Responsibilities = responsibilities,
         };
+    }
+
+    private async Task<IReadOnlyList<CoverageAreaItem>> BuildCoverageAreasAsync(CancellationToken cancellationToken)
+    {
+        var areaRows = await dbContext.CoverageAreas
+            .AsNoTracking()
+            .Join(
+                dbContext.Cities.AsNoTracking(),
+                area => area.CityId,
+                city => city.Id,
+                (area, city) => new { area, city.Code })
+            .OrderBy(row => row.area.Id)
+            .ToListAsync(cancellationToken);
+
+        var categoryRows = await dbContext.CoverageAreaCategories
+            .AsNoTracking()
+            .OrderBy(category => category.CoverageAreaId).ThenBy(category => category.CategoryCode)
+            .ToListAsync(cancellationToken);
+
+        var categoriesByArea = categoryRows
+            .GroupBy(category => category.CoverageAreaId)
+            .ToDictionary(group => group.Key, group => group.Select(category => category.CategoryCode).ToArray());
+
+        return
+        [
+            .. areaRows.Select(row => new CoverageAreaItem(
+                row.area.Id,
+                row.Code,
+                row.area.OrganizationId,
+                row.area.Name,
+                WkbCodec.Encode(row.area.Shape),
+                row.area.Priority,
+                row.area.CoversAllCategories,
+                categoriesByArea.TryGetValue(row.area.Id, out var categories) ? categories : [],
+                row.area.ValidFrom,
+                row.area.ValidTo)),
+        ];
     }
 
     private async Task<IReadOnlyList<EmployeeItem>> BuildEmployeesAsync(CancellationToken cancellationToken)

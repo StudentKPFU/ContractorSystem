@@ -45,6 +45,9 @@ public sealed record NsiSnapshot(
     /// <summary>Типы организаций.</summary>
     public IReadOnlyList<NsiOrganizationType> OrganizationTypes { get; init; } = [];
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    public IReadOnlyList<NsiCoverageArea> CoverageAreas { get; init; } = [];
+
     /// <summary>Сколько всего строк в снимке.</summary>
     public int RowCount => Cities.Count
                            + Organizations.Count
@@ -55,6 +58,7 @@ public sealed record NsiSnapshot(
                            + Facilities.Count
                            + Addresses.Count
                            + Responsibilities.Count
+                           + CoverageAreas.Count
                            + Employees.Count
                            + Teams.Count
                            + TeamMembers.Count
@@ -66,7 +70,13 @@ public sealed record NsiSnapshot(
 /// <param name="Name">Наименование.</param>
 /// <param name="Timezone">Часовой пояс.</param>
 /// <param name="IsActive">Признак использования.</param>
-public sealed record NsiCity(string Code, string Name, string Timezone, bool IsActive);
+/// <param name="BoundaryWkb">Граница города в base64 EWKB; <c>null</c>, если не задана.</param>
+public sealed record NsiCity(
+    string Code,
+    string Name,
+    string Timezone,
+    bool IsActive,
+    string? BoundaryWkb = null);
 
 /// <summary>Организация из снимка NSI.</summary>
 /// <param name="Id">Идентификатор.</param>
@@ -138,7 +148,14 @@ public sealed record NsiAssetKind(
 /// <param name="Name">Краткое наименование.</param>
 /// <param name="NameFull">Полное наименование.</param>
 /// <param name="IsActive">Признак использования.</param>
-public sealed record NsiStreet(Guid Id, string CityCode, string Name, string? NameFull, bool IsActive);
+/// <param name="CenterlineWkb">Осевая линия улицы в base64 EWKB; <c>null</c>, если не задана.</param>
+public sealed record NsiStreet(
+    Guid Id,
+    string CityCode,
+    string Name,
+    string? NameFull,
+    bool IsActive,
+    string? CenterlineWkb = null);
 
 /// <summary>Объект инфраструктуры из снимка NSI.</summary>
 /// <param name="Id">Идентификатор объекта.</param>
@@ -148,7 +165,15 @@ public sealed record NsiStreet(Guid Id, string CityCode, string Name, string? Na
 /// <param name="Name">Наименование.</param>
 /// <param name="StreetId">Улица адресной привязки.</param>
 /// <param name="LocationText">Описание расположения.</param>
+/// <param name="Latitude">Широта представительной точки.</param>
+/// <param name="Longitude">Долгота представительной точки.</param>
 /// <param name="IsActive">Признак использования.</param>
+/// <param name="GeometryWkb">Геометрия объекта в base64 EWKB.</param>
+/// <param name="Description">Описание объекта.</param>
+/// <param name="LengthMeters">Протяжённость, метры.</param>
+/// <param name="AreaSqm">Площадь, квадратные метры.</param>
+/// <param name="Floors">Этажность.</param>
+/// <param name="YearBuilt">Год постройки.</param>
 public sealed record NsiFacility(
     Guid Id,
     string CityCode,
@@ -159,7 +184,13 @@ public sealed record NsiFacility(
     string? LocationText,
     double? Latitude,
     double? Longitude,
-    bool IsActive);
+    bool IsActive,
+    string? GeometryWkb = null,
+    string? Description = null,
+    decimal? LengthMeters = null,
+    decimal? AreaSqm = null,
+    int? Floors = null,
+    int? YearBuilt = null);
 
 /// <summary>Адрес объекта из снимка NSI.</summary>
 /// <param name="FacilityId">Объект инфраструктуры.</param>
@@ -190,6 +221,29 @@ public sealed record NsiResponsibility(
     string CategoryCode,
     Guid OrganizationId,
     int Priority,
+    DateTimeOffset ValidFrom,
+    DateTimeOffset? ValidTo);
+
+/// <summary>Зона обслуживания из снимка NSI.</summary>
+/// <param name="Id">Идентификатор зоны.</param>
+/// <param name="CityCode">Код города.</param>
+/// <param name="OrganizationId">Организация, обслуживающая зону.</param>
+/// <param name="Name">Наименование зоны.</param>
+/// <param name="ShapeWkb">Геометрия зоны в base64 EWKB.</param>
+/// <param name="Priority">Приоритет зоны: меньшее значение важнее.</param>
+/// <param name="CoversAllCategories">Признак покрытия всех категорий.</param>
+/// <param name="Categories">Категории зоны.</param>
+/// <param name="ValidFrom">Начало действия.</param>
+/// <param name="ValidTo">Окончание действия; <c>null</c> — действует.</param>
+public sealed record NsiCoverageArea(
+    Guid Id,
+    string CityCode,
+    Guid OrganizationId,
+    string Name,
+    string? ShapeWkb,
+    int Priority,
+    bool CoversAllCategories,
+    IReadOnlyList<string> Categories,
     DateTimeOffset ValidFrom,
     DateTimeOffset? ValidTo);
 

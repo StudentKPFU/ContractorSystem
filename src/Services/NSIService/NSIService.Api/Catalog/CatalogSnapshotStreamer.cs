@@ -112,6 +112,13 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
                 });
                 break;
 
+            case "CoverageAreas":
+                await WriteAsync(snapshot.CoverageAreas, chunk => new SnapshotBatch
+                {
+                    CoverageAreas = new CoverageAreaBatch { Items = { chunk.Select(Map) } },
+                });
+                break;
+
             case "Facilities":
                 await WriteAsync(snapshot.AssetKinds, chunk => new SnapshotBatch
                 {
@@ -163,6 +170,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
            + (snapshot.Facilities?.Count ?? 0)
            + (snapshot.Addresses?.Count ?? 0)
            + (snapshot.Responsibilities?.Count ?? 0)
+           + (snapshot.CoverageAreas?.Count ?? 0)
            + (snapshot.Employees?.Count ?? 0)
            + (snapshot.Teams?.Count ?? 0)
            + (snapshot.TeamMembers?.Count ?? 0)
@@ -181,6 +189,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
                + Batches(snapshot.Facilities?.Count ?? 0, batchSize)
                + Batches(snapshot.Addresses?.Count ?? 0, batchSize)
                + Batches(snapshot.Responsibilities?.Count ?? 0, batchSize)
+               + Batches(snapshot.CoverageAreas?.Count ?? 0, batchSize)
                + Batches(snapshot.Employees?.Count ?? 0, batchSize)
                + Batches(snapshot.Teams?.Count ?? 0, batchSize)
                + Batches(snapshot.TeamMembers?.Count ?? 0, batchSize)
@@ -193,6 +202,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         Name = item.Name,
         Timezone = item.Timezone,
         IsActive = item.IsActive,
+        BoundaryWkb = item.BoundaryWkb ?? string.Empty,
     };
 
     private static Organization Map(OrganizationItem item) => new()
@@ -244,6 +254,7 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         Name = item.Name,
         NameFull = item.NameFull ?? string.Empty,
         IsActive = item.IsActive,
+        CenterlineWkb = item.CenterlineWkb ?? string.Empty,
     };
 
     private static Facility Map(FacilityItem item)
@@ -258,6 +269,8 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
             StreetId = item.StreetId?.ToString() ?? string.Empty,
             LocationText = item.LocationText ?? string.Empty,
             IsActive = item.IsActive,
+            ShapeWkb = item.GeometryWkb ?? string.Empty,
+            Description = item.Description ?? string.Empty,
         };
 
         // optional-поля proto выставляются присваиванием: так взводится признак наличия.
@@ -269,6 +282,26 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         if (item.Longitude is { } longitude)
         {
             facility.Longitude = longitude;
+        }
+
+        if (item.LengthMeters is { } lengthMeters)
+        {
+            facility.LengthMeters = (double)lengthMeters;
+        }
+
+        if (item.AreaSqm is { } areaSqm)
+        {
+            facility.AreaSqm = (double)areaSqm;
+        }
+
+        if (item.Floors is { } floors)
+        {
+            facility.Floors = floors;
+        }
+
+        if (item.YearBuilt is { } yearBuilt)
+        {
+            facility.YearBuilt = yearBuilt;
         }
 
         return facility;
@@ -291,6 +324,20 @@ public sealed class CatalogSnapshotStreamer(int batchSize)
         CategoryCode = item.CategoryCode,
         OrganizationId = item.OrganizationId.ToString(),
         Priority = item.Priority,
+        ValidFrom = Timestamp.FromDateTimeOffset(item.ValidFrom),
+        ValidTo = item.ValidTo is { } validTo ? Timestamp.FromDateTimeOffset(validTo) : null,
+    };
+
+    private static CoverageArea Map(CoverageAreaItem item) => new()
+    {
+        Id = item.Id.ToString(),
+        CityCode = item.CityCode,
+        OrganizationId = item.OrganizationId.ToString(),
+        Name = item.Name,
+        ShapeWkb = item.ShapeWkb ?? string.Empty,
+        Priority = item.Priority,
+        CoversAllCategories = item.CoversAllCategories,
+        Categories = { item.Categories },
         ValidFrom = Timestamp.FromDateTimeOffset(item.ValidFrom),
         ValidTo = item.ValidTo is { } validTo ? Timestamp.FromDateTimeOffset(validTo) : null,
     };

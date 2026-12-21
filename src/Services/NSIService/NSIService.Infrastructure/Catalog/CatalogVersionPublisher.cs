@@ -113,6 +113,12 @@ public sealed class CatalogVersionPublisher(
                     cancellationToken);
                 break;
 
+            case CatalogScopes.CoverageAreas:
+                await dbContext.CoverageAreas.ExecuteUpdateAsync(
+                    setters => setters.SetProperty(area => area.CatalogVersionId, catalogVersionId),
+                    cancellationToken);
+                break;
+
             case CatalogScopes.Teams:
                 await dbContext.ContractorTeams.ExecuteUpdateAsync(
                     setters => setters.SetProperty(team => team.CatalogVersionId, catalogVersionId),
@@ -140,6 +146,7 @@ public sealed class CatalogVersionPublisher(
         => items.Cities.Count
            + items.Organizations.Count
            + items.Categories.Count
+           + items.CoverageAreas.Count
            + items.AssetKinds.Count
            + items.Streets.Count
            + items.Facilities.Count

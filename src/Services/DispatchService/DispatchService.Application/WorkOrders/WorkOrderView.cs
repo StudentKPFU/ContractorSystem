@@ -33,6 +33,7 @@ namespace DispatchService.Application.WorkOrders;
 /// <param name="Assignments">Все назначения наряда (новые первыми) для истории карточки.</param>
 /// <param name="Completions">Все отчёты о выполнении (новые первыми) для истории карточки.</param>
 /// <param name="SlaIntervals">Все интервалы SLA по возрастанию номера.</param>
+/// <param name="RoutedFacilityId">Объект инфраструктуры, выбранный маршрутизатором; <c>null</c> для зоны или ручного разбора.</param>
 public sealed record WorkOrderView(
     Guid Id,
     Guid PrimaryIncidentId,
@@ -65,7 +66,8 @@ public sealed record WorkOrderView(
     ResidentComplaintView? Complaint = null,
     IReadOnlyList<WorkOrderAssignmentView>? Assignments = null,
     IReadOnlyList<WorkOrderCompletionView>? Completions = null,
-    IReadOnlyList<SlaIntervalView>? SlaIntervals = null);
+    IReadOnlyList<SlaIntervalView>? SlaIntervals = null,
+    Guid? RoutedFacilityId = null);
 
 /// <summary>Претензия жителя в карточке созданного по ней наряда.</summary>
 /// <param name="Id">Идентификатор претензии.</param>
