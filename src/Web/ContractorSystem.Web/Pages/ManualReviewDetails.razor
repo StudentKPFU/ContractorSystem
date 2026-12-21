@@ -81,6 +81,39 @@
             <MudText Typo="Typo.body2">@_review.ResidentComment</MudText>
         }
 
+        @if (_incidentDetails is not null)
+        {
+            <MudDivider Class="my-3" />
+            <MudText Typo="Typo.subtitle2">Обращение жителя</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mt-2">Описание</MudText>
+            <MudText Typo="Typo.body2">@_incidentDetails.Description</MudText>
+            @if (_incidentDetails.AttachmentIds is { Count: > 0 } attachmentIds)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Вложения обращения</MudText>
+                <div class="attachment-links">
+                    @foreach (var (attachmentId, index) in attachmentIds.Select((id, position) => (id, position)))
+                    {
+                        if (_attachmentUrls.TryGetValue(attachmentId, out var url))
+                        {
+                            <a href="@url" target="_blank" rel="noopener">Открыть вложение @(index + 1)</a>
+                        }
+                        else
+                        {
+                            <span>Вложение @(index + 1) — ссылка недоступна</span>
+                        }
+                    }
+                </div>
+            }
+        }
+        else if (!string.IsNullOrEmpty(_incidentDetailsError))
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-3">@_incidentDetailsError</MudAlert>
+        }
+        @if (!string.IsNullOrEmpty(_attachmentsError))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_attachmentsError</MudText>
+        }
+
         @if (_review.Status == "Decided")
         {
             <MudDivider Class="my-3" />
@@ -242,6 +275,12 @@
             }
         </div>
 
+        <MudDivider Class="my-3" />
+        <MudText Typo="Typo.subtitle2">Местоположение на карте</MudText>
+        <MapPicker Latitude="_workOrder.Latitude" Longitude="_workOrder.Longitude"
+                   Interactive="false" HighlightFacilityId="@_workOrder.RoutedFacilityId"
+                   HighlightByPoint="false" Height="280" />
+
         @if (_workOrder.Complaint is { } complaint)
         {
             <MudDivider Class="my-3" />
@@ -329,6 +368,9 @@
 @code {
     private ManualReviewCardDto? _review;
     private WorkOrderCardDto? _workOrder;
+    private IncidentDetailsDto? _incidentDetails;
+    private string? _incidentDetailsError;
+    private string? _attachmentsError;
     private IReadOnlyList<CategoryItem> _categories = [];
     private IReadOnlyDictionary<string, string> _categoryNames = new Dictionary<string, string>();
     private IReadOnlyDictionary<Guid, string> _organizationNames = new Dictionary<Guid, string>();
@@ -389,6 +431,9 @@
     {
         _review = null;
         _workOrder = null;
+        _incidentDetails = null;
+        _incidentDetailsError = null;
+        _attachmentsError = null;
         _error = null;
         _actionError = null;
         _actionMessage = null;
@@ -455,7 +500,6 @@
             try
             {
                 _workOrder = await Reviews.GetWorkOrderAsync(review.WorkOrderId);
-                await LoadAttachmentUrlsAsync(_workOrder);
             }
             catch (ApiException exception)
             {
@@ -465,6 +509,9 @@
             {
                 _error = "Не удалось загрузить наряд: нет соединения с сервером.";
             }
+
+            await LoadIncidentDetailsAsync(review.IncidentId);
+            await LoadAttachmentUrlsAsync(_workOrder, _incidentDetails);
         }
         catch (ApiException exception)
         {
@@ -483,6 +530,25 @@
         }
     }
 
+    private async Task LoadIncidentDetailsAsync(Guid incidentId)
+    {
+        _incidentDetails = null;
+        _incidentDetailsError = null;
+
+        try
+        {
+            _incidentDetails = await Reviews.GetIncidentDetailsAsync(incidentId);
+        }
+        catch (ApiException exception)
+        {
+            _incidentDetailsError = $"Не удалось загрузить обращение жителя: {exception.Message}";
+        }
+        catch (HttpRequestException)
+        {
+            _incidentDetailsError = "Не удалось загрузить обращение жителя: нет соединения с сервером.";
+        }
+    }
+
     private void BuildEligibleContractors(ManualReviewCardDto review)
     {
         _eligibleContractors = [.. _eligibleOrganizations
@@ -496,10 +562,13 @@
             .Select(item => (item.Id, item.LegalName))];
     }
 
-    private async Task LoadAttachmentUrlsAsync(WorkOrderCardDto workOrder)
+    private async Task LoadAttachmentUrlsAsync(WorkOrderCardDto? workOrder, IncidentDetailsDto? incident)
     {
-        var ids = (workOrder.Completions ?? [])
+        _attachmentsError = null;
+
+        var ids = (workOrder?.Completions ?? [])
             .SelectMany(completion => completion.AttachmentIds)
+            .Concat(incident?.AttachmentIds ?? [])
             .Distinct()
             .ToArray();
 
@@ -516,11 +585,11 @@
             }
             catch (ApiException)
             {
-                // Ссылка на вложение не критична для решения.
+                _attachmentsError = "Не удалось получить ссылки на часть вложений.";
             }
             catch (HttpRequestException)
             {
-                // Ссылка на вложение не критична для решения.
+                _attachmentsError = "Не удалось получить ссылки на часть вложений.";
             }
         }
     }

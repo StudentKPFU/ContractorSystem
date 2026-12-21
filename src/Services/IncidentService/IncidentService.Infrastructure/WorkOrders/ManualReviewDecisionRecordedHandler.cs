@@ -60,7 +60,7 @@ public sealed class ManualReviewDecisionRecordedHandler(
                 continue;
             }
 
-            incident.CloseByAdminDecision(payload.DecidedAt);
+            incident.CloseByAdminDecision(payload.DecidedAt, payload.DecisionReason);
             EnqueueIncidentClosed(envelope, incident, payload.DecidedBy, payload.DecidedAt);
         }
     }

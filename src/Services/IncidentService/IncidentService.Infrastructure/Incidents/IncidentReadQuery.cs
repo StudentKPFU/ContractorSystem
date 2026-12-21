@@ -265,7 +265,8 @@ public sealed class IncidentReadQuery(IncidentDbContext dbContext) : IIncidentRe
             incident.UpdatedAt,
             window,
             decisions,
-            [.. report.Attachments.Select(item => item.AttachmentId)]);
+            [.. report.Attachments.Select(item => item.AttachmentId)],
+            incident.CloseComment);
     }
 
     private async Task<ComplaintWindowView?> LoadCurrentWindowAsync(

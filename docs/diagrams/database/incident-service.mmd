@@ -37,6 +37,7 @@ erDiagram
         numeric longitude
         string status "Registered | Assigned | InProgress | Resolved | AwaitingResident | Closed | Cancelled"
         string closeReason "ResidentConfirmed | AutoTimeout | AdminDecision"
+        string closeComment "комментарий к причине закрытия; для AdminDecision — обоснование мэрии"
         timestamp registeredAt
         timestamp resolvedAt
         timestamp closedAt

@@ -78,6 +78,13 @@ else if (_report is not null)
                     <MudText Typo="Typo.body2">@StatusLabels.IncidentCloseReason(_report.Incident.CloseReason)</MudText>
                 </div>
             }
+            @if (!string.IsNullOrWhiteSpace(_report.Incident.CloseComment))
+            {
+                <div>
+                    <MudText Typo="Typo.subtitle2">Комментарий к закрытию</MudText>
+                    <MudText Typo="Typo.body2">@_report.Incident.CloseComment</MudText>
+                </div>
+            }
         </div>
 
         @if (!string.IsNullOrEmpty(_actionError))

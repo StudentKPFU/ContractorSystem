@@ -42,6 +42,7 @@ public sealed record IncidentSummary(
     [property: JsonPropertyName("incidentId")] Guid IncidentId,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("closeReason")] string? CloseReason,
+    [property: JsonPropertyName("closeComment")] string? CloseComment,
     [property: JsonPropertyName("registeredAt")] DateTimeOffset RegisteredAt,
     [property: JsonPropertyName("resolvedAt")] DateTimeOffset? ResolvedAt,
     [property: JsonPropertyName("closedAt")] DateTimeOffset? ClosedAt,

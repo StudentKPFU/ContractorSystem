@@ -90,6 +90,32 @@ public sealed class IncidentTests
     }
 
     [Fact]
+    public void CloseByAdminDecision_StoresDecisionComment()
+    {
+        var incident = CreateIncident();
+        var closedAt = Now.AddHours(4);
+
+        incident.CloseByAdminDecision(closedAt, "  Подтверждено по акту проверки.  ");
+
+        Assert.Equal(IncidentStatus.Closed, incident.Status);
+        Assert.Equal(IncidentCloseReason.AdminDecision, incident.CloseReason);
+        Assert.Equal("Подтверждено по акту проверки.", incident.CloseComment);
+        Assert.Equal(closedAt, incident.ClosedAt);
+        Assert.Equal(closedAt, incident.UpdatedAt);
+    }
+
+    [Fact]
+    public void CloseByAdminDecision_WithoutComment_LeavesCommentNull()
+    {
+        var incident = CreateIncident();
+
+        incident.CloseByAdminDecision(Now.AddHours(4));
+
+        Assert.Equal(IncidentCloseReason.AdminDecision, incident.CloseReason);
+        Assert.Null(incident.CloseComment);
+    }
+
+    [Fact]
     public void CloseByTimeout_ClosesWithAutoTimeout()
     {
         var incident = CreateIncident();
