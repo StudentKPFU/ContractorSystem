@@ -58,6 +58,34 @@ objectClass: extensibleObject
 ou: water
 o: Водоканал
 
+dn: ou=heat,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organization
+objectClass: top
+objectClass: extensibleObject
+ou: heat
+o: Теплосеть
+
+dn: ou=electric,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organization
+objectClass: top
+objectClass: extensibleObject
+ou: electric
+o: Электросети
+
+dn: ou=roads,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organization
+objectClass: top
+objectClass: extensibleObject
+ou: roads
+o: Дорожная служба
+
+dn: ou=garbage,ou=organizations,{{ LDAP_BASE_DN }}
+objectClass: organization
+objectClass: top
+objectClass: extensibleObject
+ou: garbage
+o: Регоператор
+
 dn: uid=ald-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
 objectClass: inetOrgPerson
 objectClass: organizationalPerson
@@ -277,4 +305,498 @@ sn: Мэрия
 employeeNumber: city
 title: CityAdmin
 mail: city-admin-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-foreman-01
+cn: Бригадир Водоканала №1
+sn: Водоканал
+employeeNumber: water
+title: Foreman
+mail: water-foreman-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=water-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: water-worker-06
+cn: Исполнитель Водоканала №6
+sn: Водоканал
+employeeNumber: water
+title: Worker
+mail: water-worker-06@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-dispatcher-01
+cn: Диспетчер Теплосети
+sn: Теплосеть
+employeeNumber: heat
+title: Dispatcher
+mail: heat-dispatcher-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-foreman-01
+cn: Бригадир Теплосети №1
+sn: Теплосеть
+employeeNumber: heat
+title: Foreman
+mail: heat-foreman-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-foreman-02
+cn: Бригадир Теплосети №2
+sn: Теплосеть
+employeeNumber: heat
+title: Foreman
+mail: heat-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-01
+cn: Исполнитель Теплосети №1
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-02
+cn: Исполнитель Теплосети №2
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-03
+cn: Исполнитель Теплосети №3
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-04
+cn: Исполнитель Теплосети №4
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-05
+cn: Исполнитель Теплосети №5
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-05@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=heat-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: heat-worker-06
+cn: Исполнитель Теплосети №6
+sn: Теплосеть
+employeeNumber: heat
+title: Worker
+mail: heat-worker-06@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-dispatcher-01
+cn: Диспетчер Электросетей
+sn: Электросети
+employeeNumber: electric
+title: Dispatcher
+mail: electric-dispatcher-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-foreman-01
+cn: Бригадир Электросетей №1
+sn: Электросети
+employeeNumber: electric
+title: Foreman
+mail: electric-foreman-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-foreman-02
+cn: Бригадир Электросетей №2
+sn: Электросети
+employeeNumber: electric
+title: Foreman
+mail: electric-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-01
+cn: Исполнитель Электросетей №1
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-02
+cn: Исполнитель Электросетей №2
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-03
+cn: Исполнитель Электросетей №3
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-04
+cn: Исполнитель Электросетей №4
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-05
+cn: Исполнитель Электросетей №5
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-05@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=electric-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: electric-worker-06
+cn: Исполнитель Электросетей №6
+sn: Электросети
+employeeNumber: electric
+title: Worker
+mail: electric-worker-06@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-dispatcher-01
+cn: Диспетчер Дорожной службы
+sn: Дорожная служба
+employeeNumber: roads
+title: Dispatcher
+mail: roads-dispatcher-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-foreman-01
+cn: Бригадир Дорожной службы №1
+sn: Дорожная служба
+employeeNumber: roads
+title: Foreman
+mail: roads-foreman-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-foreman-02
+cn: Бригадир Дорожной службы №2
+sn: Дорожная служба
+employeeNumber: roads
+title: Foreman
+mail: roads-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-01
+cn: Исполнитель Дорожной службы №1
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-02
+cn: Исполнитель Дорожной службы №2
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-03
+cn: Исполнитель Дорожной службы №3
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-04
+cn: Исполнитель Дорожной службы №4
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-05
+cn: Исполнитель Дорожной службы №5
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-05@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=roads-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: roads-worker-06
+cn: Исполнитель Дорожной службы №6
+sn: Дорожная служба
+employeeNumber: roads
+title: Worker
+mail: roads-worker-06@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-dispatcher-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-dispatcher-01
+cn: Диспетчер Регоператора
+sn: Регоператор
+employeeNumber: garbage
+title: Dispatcher
+mail: garbage-dispatcher-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-foreman-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-foreman-01
+cn: Бригадир Регоператора №1
+sn: Регоператор
+employeeNumber: garbage
+title: Foreman
+mail: garbage-foreman-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-foreman-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-foreman-02
+cn: Бригадир Регоператора №2
+sn: Регоператор
+employeeNumber: garbage
+title: Foreman
+mail: garbage-foreman-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-01,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-01
+cn: Исполнитель Регоператора №1
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-01@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-02,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-02
+cn: Исполнитель Регоператора №2
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-02@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-03,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-03
+cn: Исполнитель Регоператора №3
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-03@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-04,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-04
+cn: Исполнитель Регоператора №4
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-04@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-05,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-05
+cn: Исполнитель Регоператора №5
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-05@contractor.local
+userPassword: Contractor!2026
+
+dn: uid=garbage-worker-06,ou=employees,{{ LDAP_BASE_DN }}
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: garbage-worker-06
+cn: Исполнитель Регоператора №6
+sn: Регоператор
+employeeNumber: garbage
+title: Worker
+mail: garbage-worker-06@contractor.local
 userPassword: Contractor!2026
