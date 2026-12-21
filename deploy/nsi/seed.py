@@ -28,7 +28,7 @@ LDAP_BASE = 'dc=contractor,dc=local'
 NAMESPACE = uuid.UUID('2f8e3f0e-3b5f-4d0f-9a2f-6b7c8d9e0f11')
 NSI_URL = 'http://localhost:5235'
 NSI_DB_NAME = os.environ.get('NSI_DB_NAME', 'nsi_db')
-SCOPES = ['Cities', 'Organizations', 'Categories', 'Facilities', 'Employees', 'Teams', 'SLARules']
+SCOPES = ['Cities', 'CoverageAreas', 'Organizations', 'Categories', 'Facilities', 'Employees', 'Teams', 'SLARules']
 
 ORG_META = {
     'ald': ('ManagementCompany', 'ООО «АЛД»'),
@@ -87,9 +87,9 @@ SLA_SETTINGS = [
 
 RESET_SQL = """
 TRUNCATE TABLE team_member, contractor_team_ref, employee, facility_responsibility,
-    facility_address, facility, street, asset_kind, organization, organization_type,
-    incident_category, sla_rule, sla_rule_version, outbox, nsi_catalog_version, city
-    RESTART IDENTITY CASCADE;
+    coverage_area_category, coverage_area, facility_address, facility, street, asset_kind,
+    organization, organization_type, incident_category, sla_rule, sla_rule_version, outbox,
+    nsi_catalog_version, city RESTART IDENTITY CASCADE;
 """
 
 def load_env():
@@ -154,6 +154,7 @@ def load_fixture():
     city_features = [f for f in features if f['properties'].get('featureType') == 'city']
     street_features = [f for f in features if f['properties'].get('featureType') == 'street']
     facility_features = [f for f in features if f['properties'].get('featureType') == 'facility']
+    coverage_features = [f for f in features if f['properties'].get('featureType') == 'coverageArea']
     if len(city_features) != 1:
         raise SystemExit('В фикстуре должен быть ровно один город')
     for feature in facility_features:
@@ -166,12 +167,18 @@ def load_fixture():
             raise SystemExit(
                 f"Вид '{kind}' требует геометрию {ASSET_GEOMETRY[kind]}, "
                 f"а у {props.get('seedId')} — {geometry_type}")
-    return city_features[0], street_features, facility_features
+    for feature in coverage_features:
+        props = feature['properties']
+        geometry_type = feature['geometry']['type']
+        if geometry_type not in ('Polygon', 'MultiPolygon'):
+            raise SystemExit(
+                f"Зона {props.get('seedId')} должна быть Polygon/MultiPolygon, а не {geometry_type}")
+    return city_features[0], street_features, facility_features, coverage_features
 
 def build_sql(env):
     organizations = ldap_entries(env, 'ou=organizations,' + LDAP_BASE, ['entryUUID', 'ou', 'o'])
     employees = ldap_entries(env, 'ou=employees,' + LDAP_BASE, ['entryUUID', 'uid', 'cn', 'title', 'departmentNumber', 'employeeNumber'])
-    city_feature, street_features, facility_features = load_fixture()
+    city_feature, street_features, facility_features, coverage_features = load_fixture()
 
     city_props = city_feature['properties']
     city_code = city_props['code']
@@ -315,6 +322,42 @@ def build_sql(env):
                 ' valid_to = NULL;')
 
 
+    coverage_rows = []
+    coverage_category_rows = []
+    known_categories = {code for code, *_ in CATEGORIES}
+    for feature in coverage_features:
+        props = feature['properties']
+        seed_id = props['seedId']
+        org_code = props['organizationCode']
+        if org_code not in org_ids:
+            raise SystemExit(f"Организация '{org_code}' зоны {seed_id} отсутствует в LDAP")
+        categories = props.get('categories', [])
+        unknown = [category for category in categories if category not in known_categories]
+        if unknown:
+            raise SystemExit(f"Неизвестные категории зоны {seed_id}: {unknown}")
+        covers_all = bool(props.get('coversAllCategories', False))
+        valid_from = f"{sql_text(props['validFrom'])}::timestamptz" if props.get('validFrom') else 'now()'
+        valid_to = f"{sql_text(props['validTo'])}::timestamptz" if props.get('validTo') else 'NULL'
+        coverage_id = uid('coverage:' + seed_id)
+        coverage_rows.append(
+            'INSERT INTO coverage_area (id, city_id, organization_id, name, shape, priority,'
+            ' covers_all_categories, valid_from, valid_to, catalog_version_id) VALUES ('
+            f"{sql_text(coverage_id)}, {sql_text(city_id)}, {sql_text(org_ids[org_code])},"
+            f" {sql_text(props['name'])}, {sql_geometry(feature['geometry'])},"
+            f" {int(props.get('priority', 0))}, {'true' if covers_all else 'false'},"
+            f" {valid_from}, {valid_to}, NULL)"
+            ' ON CONFLICT (id) DO UPDATE SET city_id = EXCLUDED.city_id,'
+            ' organization_id = EXCLUDED.organization_id, name = EXCLUDED.name,'
+            ' shape = EXCLUDED.shape, priority = EXCLUDED.priority,'
+            ' covers_all_categories = EXCLUDED.covers_all_categories,'
+            ' valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,'
+            ' catalog_version_id = NULL;')
+        for category in categories:
+            coverage_category_rows.append(
+                'INSERT INTO coverage_area_category (coverage_area_id, category_code) VALUES ('
+                f"{sql_text(coverage_id)}, {sql_text(category)}) ON CONFLICT DO NOTHING;")
+
+    employee_rows = []
     employee_rows = []
     by_uid = {}
     for entry in employees:
@@ -397,12 +440,18 @@ BEGIN
     IF EXISTS (SELECT 1 FROM city WHERE boundary IS NOT NULL AND NOT ST_IsValid(boundary)) THEN
         RAISE EXCEPTION 'Граница города невалидна';
     END IF;
+    IF EXISTS (
+        SELECT 1 FROM coverage_area
+        WHERE NOT ST_IsValid(shape) OR GeometryType(shape) NOT IN ('POLYGON', 'MULTIPOLYGON')
+    ) THEN
+        RAISE EXCEPTION 'Геометрия зоны обслуживания невалидна';
+    END IF;
 END $$;
 """
 
     statements = (static_sql + org_rows + street_rows + facility_rows + address_rows
-                  + responsibility_rows + employee_rows + team_sql + member_sql + sla_sql
-                  + [validation_sql])
+                  + responsibility_rows + coverage_rows + coverage_category_rows
+                  + employee_rows + team_sql + member_sql + sla_sql + [validation_sql])
     counts = {
         'organizations': len(org_rows),
         'employees': len(employee_rows),
@@ -411,6 +460,8 @@ END $$;
         'facilities': len(facility_rows),
         'addresses': len(address_rows),
         'responsibilities': len(responsibility_rows),
+        'coverage_areas': len(coverage_rows),
+        'coverage_categories': len(coverage_category_rows),
     }
     return statements, counts
 

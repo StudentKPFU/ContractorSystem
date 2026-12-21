@@ -9,7 +9,10 @@
 - `street` — улица с осевой линией `LineString` и русским названием;
 - `facility` — объект инфраструктуры: `assetKindCode`, `name`, `responsibilities`
   (список `{categoryCode, organizationCode, priority}`), при необходимости `description`,
-  `street`, `house`, `floors`, `yearBuilt`, `lengthMeters`, `areaSqm`, `locationText`.
+  `street`, `house`, `floors`, `yearBuilt`, `lengthMeters`, `areaSqm`, `locationText`;
+- `coverageArea` — зона обслуживания (`Polygon`/`MultiPolygon`): `organizationCode`,
+  `priority`, `coversAllCategories`, `categories` (коды категорий), при необходимости
+  `validFrom`, `validTo`.
 
 Все пять видов геометрий из ADR-028 представлены объектами с соответствующими видами:
 `Point`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`.

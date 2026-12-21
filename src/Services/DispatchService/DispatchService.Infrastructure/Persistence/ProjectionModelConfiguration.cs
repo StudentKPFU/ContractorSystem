@@ -177,6 +177,37 @@ internal static class ProjectionModelConfiguration
                 .HasDatabaseName("ix_facility_responsibility_projection_lookup");
         });
 
+        modelBuilder.Entity<CoverageAreaProjection>(entity =>
+        {
+            entity.ToTable("coverage_area_projection");
+            entity.HasKey(area => area.Id);
+            entity.Property(area => area.Id).HasColumnName("id");
+            entity.Property(area => area.CityCode).HasColumnName("city_code").HasMaxLength(32).IsRequired();
+            entity.Property(area => area.OrganizationId).HasColumnName("organization_id").IsRequired();
+            entity.Property(area => area.Name).HasColumnName("name").HasMaxLength(300).IsRequired();
+            entity.Property(area => area.Shape).HasColumnName("shape").HasColumnType("geometry (geometry)");
+            entity.Property(area => area.Priority).HasColumnName("priority").IsRequired();
+            entity.Property(area => area.CoversAllCategories).HasColumnName("covers_all_categories").IsRequired();
+            entity.Property(area => area.ValidFrom).HasColumnName("valid_from").IsRequired();
+            entity.Property(area => area.ValidTo).HasColumnName("valid_to");
+
+            entity.HasIndex(area => area.Shape).HasDatabaseName("ix_coverage_area_projection_shape").HasMethod("gist");
+            entity.HasIndex(area => area.OrganizationId).HasDatabaseName("ix_coverage_area_projection_organization");
+            entity.HasIndex(area => new { area.CityCode, area.ValidFrom, area.ValidTo })
+                .HasDatabaseName("ix_coverage_area_projection_validity");
+        });
+
+        modelBuilder.Entity<CoverageAreaCategoryProjection>(entity =>
+        {
+            entity.ToTable("coverage_area_category_projection");
+            entity.HasKey(category => new { category.CoverageAreaId, category.CategoryCode });
+            entity.Property(category => category.CoverageAreaId).HasColumnName("coverage_area_id");
+            entity.Property(category => category.CategoryCode).HasColumnName("category_code").HasMaxLength(64);
+
+            entity.HasIndex(category => category.CategoryCode)
+                .HasDatabaseName("ix_coverage_area_category_projection_category");
+        });
+
         modelBuilder.Entity<SlaRuleProjection>(entity =>
         {
             entity.ToTable("sla_rule_projection");

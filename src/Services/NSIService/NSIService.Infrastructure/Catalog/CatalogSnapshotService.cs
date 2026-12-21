@@ -66,6 +66,7 @@ public sealed class CatalogSnapshotService(
             Organizations = scope == CatalogScopes.Organizations ? items.Organizations : null,
             OrganizationTypes = scope == CatalogScopes.Organizations ? items.OrganizationTypes : null,
             Categories = scope == CatalogScopes.Categories ? items.Categories : null,
+            CoverageAreas = scope == CatalogScopes.CoverageAreas ? items.CoverageAreas : null,
             AssetKinds = scope == CatalogScopes.Facilities ? items.AssetKinds : null,
             Streets = scope == CatalogScopes.Facilities ? items.Streets : null,
             Facilities = scope == CatalogScopes.Facilities ? items.Facilities : null,

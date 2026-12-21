@@ -52,6 +52,7 @@ public sealed class GrpcNsiSnapshotClient(
         var facilities = new List<NsiFacility>();
         var addresses = new List<NsiAddress>();
         var responsibilities = new List<NsiResponsibility>();
+        var coverageAreas = new List<NsiCoverageArea>();
         var employees = new List<NsiEmployee>();
         var teams = new List<NsiTeam>();
         var teamMembers = new List<NsiTeamMember>();
@@ -98,6 +99,9 @@ public sealed class GrpcNsiSnapshotClient(
                 case SnapshotBatch.ItemsOneofCase.Responsibilities:
                     responsibilities.AddRange(batch.Responsibilities.Items.Select(Map));
                     break;
+                case SnapshotBatch.ItemsOneofCase.CoverageAreas:
+                    coverageAreas.AddRange(batch.CoverageAreas.Items.Select(Map));
+                    break;
                 case SnapshotBatch.ItemsOneofCase.Employees:
                     employees.AddRange(batch.Employees.Items.Select(Map));
                     break;
@@ -117,7 +121,7 @@ public sealed class GrpcNsiSnapshotClient(
 
         var received = cities.Count + organizations.Count + organizationTypes.Count + categories.Count + assetKinds.Count
                        + streets.Count + facilities.Count + addresses.Count + responsibilities.Count
-                       + employees.Count + teams.Count + teamMembers.Count + slaRules.Count;
+                       + coverageAreas.Count + employees.Count + teams.Count + teamMembers.Count + slaRules.Count;
 
         if (received != totalRows)
         {
@@ -150,6 +154,7 @@ public sealed class GrpcNsiSnapshotClient(
             slaRules)
         {
             OrganizationTypes = organizationTypes,
+            CoverageAreas = coverageAreas,
         };
     }
 
@@ -238,6 +243,18 @@ public sealed class GrpcNsiSnapshotClient(
         item.CategoryCode,
         ParseGuid(item.OrganizationId),
         item.Priority,
+        item.ValidFrom.ToDateTimeOffset(),
+        item.ValidTo?.ToDateTimeOffset());
+
+    private static NsiCoverageArea Map(CoverageArea item) => new(
+        ParseGuid(item.Id),
+        item.CityCode,
+        ParseGuid(item.OrganizationId),
+        item.Name,
+        NullIfEmpty(item.ShapeWkb),
+        item.Priority,
+        item.CoversAllCategories,
+        [.. item.Categories],
         item.ValidFrom.ToDateTimeOffset(),
         item.ValidTo?.ToDateTimeOffset());
 

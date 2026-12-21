@@ -13,6 +13,9 @@ public static class NsiCatalogScopes
     /// <summary>Города.</summary>
     public const string Cities = "Cities";
 
+    /// <summary>Зоны обслуживания организаций.</summary>
+    public const string CoverageAreas = "CoverageAreas";
+
     /// <summary>Типы и реквизиты организаций.</summary>
     public const string Organizations = "Organizations";
 
@@ -35,6 +38,7 @@ public static class NsiCatalogScopes
     public static readonly IReadOnlyList<string> Supported =
     [
         Cities,
+        CoverageAreas,
         Organizations,
         Categories,
         Facilities,
