@@ -90,10 +90,10 @@
                 if (type === 4) {
                     return { type: 'MultiPoint', coordinates: children.map(child => child.coordinates) };
                 }
-                if (type === 6) {
+                if (type === 5) {
                     return { type: 'MultiLineString', coordinates: children.map(child => child.coordinates) };
                 }
-                if (type === 7) {
+                if (type === 6) {
                     return { type: 'MultiPolygon', coordinates: children.map(child => child.coordinates) };
                 }
                 return { type: 'GeometryCollection', geometries: children };
@@ -124,7 +124,7 @@
 
     function styleForGeometry(geometry, assetKindCode) {
         const color = colorForKind(assetKindCode);
-        if (geometry.type === 'Point') {
+        if (geometry.type === 'Point' || geometry.type === 'MultiPoint') {
             return { radius: 6, color: color, weight: 2, fillColor: color, fillOpacity: 0.9 };
         }
         if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
@@ -227,6 +227,20 @@
             }
             return { inside: false, distance: distance };
         }
+        if (geometry.type === 'MultiPoint') {
+            const distances = geometry.coordinates.map(point => segmentDistanceMeters(lat, lng, point, point));
+            return { inside: false, distance: Math.min(...distances) };
+        }
+        if (geometry.type === 'GeometryCollection') {
+            let inside = false;
+            let distance = Infinity;
+            for (const child of geometry.geometries || []) {
+                const relation = geometryRelation(child, lat, lng);
+                inside = inside || relation.inside;
+                distance = Math.min(distance, relation.distance);
+            }
+            return inside ? { inside: true, distance: 0 } : { inside: false, distance: distance };
+        }
         return { inside: false, distance: Infinity };
     }
 
@@ -266,7 +280,7 @@
     }
 
     function highlightedStyle(baseStyle, geometry) {
-        if (geometry.type === 'Point') {
+        if (geometry.type === 'Point' || geometry.type === 'MultiPoint') {
             return Object.assign({}, baseStyle, { radius: 9, color: '#ffeb3b', weight: 4 });
         }
         if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
