@@ -9,7 +9,7 @@ namespace NSIService.Domain.Assets;
 /// Модель плоская (ADR-005): иерархии нет, связь с объектом-контейнером задаётся мягкой ссылкой
 /// <see cref="ParentRefId"/> без внешнего ключа. Ответственность организации задаётся отдельно
 /// (<see cref="FacilityResponsibility"/>) и приоритетнее зоны обслуживания (ADR-004).
-/// Координаты хранятся в PostGIS: по ним маршрутизатор ищет объект рядом с обращением.
+/// Геометрия хранится в PostGIS: по ней маршрутизатор ищет объект рядом с обращением.
 /// </remarks>
 public sealed class Facility
 {
@@ -31,7 +31,7 @@ public sealed class Facility
         Guid? streetId,
         string? locationText,
         Guid? catalogVersionId,
-        Point? location,
+        Geometry? shape,
         bool isActive,
         DateTimeOffset updatedAt)
     {
@@ -48,7 +48,7 @@ public sealed class Facility
         StreetId = streetId;
         LocationText = locationText;
         CatalogVersionId = catalogVersionId;
-        Location = location;
+        Shape = shape;
         IsActive = isActive;
         UpdatedAt = updatedAt;
     }
@@ -92,8 +92,8 @@ public sealed class Facility
     /// <summary>Версия каталога, в которой объект опубликован.</summary>
     public Guid? CatalogVersionId { get; private set; }
 
-    /// <summary>Координаты объекта (PostGIS, WGS84).</summary>
-    public Point? Location { get; private set; }
+    /// <summary>Геометрия объекта (PostGIS, WGS84): точка, линия, мультилиния, полигон или мультиполигон.</summary>
+    public Geometry? Shape { get; private set; }
 
     /// <summary>Признак использования объекта в справочниках.</summary>
     public bool IsActive { get; private set; }
@@ -116,6 +116,7 @@ public sealed class Facility
     /// <param name="streetId">Улица адресной привязки.</param>
     /// <param name="locationText">Текстовое описание расположения.</param>
     /// <param name="catalogVersionId">Версия каталога.</param>
+    /// <param name="shape">Геометрия объекта в WGS84.</param>
     /// <returns>Новый объект.</returns>
     public static Facility Create(
         Guid id,
@@ -132,7 +133,7 @@ public sealed class Facility
         Guid? streetId = null,
         string? locationText = null,
         Guid? catalogVersionId = null,
-        Point? location = null)
+        Geometry? shape = null)
     {
         if (lengthMeters is <= 0)
         {
@@ -168,7 +169,14 @@ public sealed class Facility
             streetId,
             Guard.Optional(locationText, nameof(locationText), 500),
             catalogVersionId,
-            location,
+            GeometryGuard.Optional(
+                shape,
+                nameof(shape),
+                typeof(Point),
+                typeof(LineString),
+                typeof(MultiLineString),
+                typeof(Polygon),
+                typeof(MultiPolygon)),
             isActive: true,
             updatedAt);
     }

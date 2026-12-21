@@ -5,6 +5,9 @@ using DispatchService.Infrastructure.Projections;
 using Integration.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.IO;
+using NSIService.Application.Catalog;
 using Xunit;
 
 namespace Integration.Tests.Nsi;
@@ -117,6 +120,72 @@ public sealed class NsiProjectionSyncTests(PostgresFixture postgres) : IAsyncLif
 
         Assert.Equal(1, await _dbContext.FacilityProjections.CountAsync());
         Assert.Equal(1, await _dbContext.FacilityAddressProjections.CountAsync());
+    }
+
+    [Fact]
+    public async Task Synchronize_Facilities_DecodesGeometryAndAttributes()
+    {
+        var facilityId = Guid.CreateVersion7();
+        var streetId = Guid.CreateVersion7();
+        var shape = GeometryFromWkt("POLYGON((49.18 55.74, 49.19 55.74, 49.19 55.75, 49.18 55.75, 49.18 55.74))");
+        var centerline = GeometryFromWkt("LINESTRING(49.18 55.742, 49.19 55.742)");
+
+        _client.Set(new NsiSnapshot(
+            NsiCatalogScopes.Facilities,
+            1,
+            "checksum-1",
+            PublishedAt,
+            [],
+            [],
+            [],
+            [new NsiAssetKind("ApartmentBuilding", "Жилой дом", "Polygon", "ЖКХ", true, false, true)],
+            [new NsiStreet(streetId, "KZN", "Академика Парина", "улица Академика Парина", true, WkbCodec.Encode(centerline))],
+            [new NsiFacility(
+                facilityId,
+                "KZN",
+                "ApartmentBuilding",
+                null,
+                "Дом 1",
+                streetId,
+                null,
+                null,
+                null,
+                true,
+                WkbCodec.Encode(shape),
+                "Тестовый дом",
+                12.5m,
+                345.6m,
+                5,
+                2013)],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []));
+
+        await _synchronizer.SynchronizeAsync(NsiCatalogScopes.Facilities, CancellationToken.None);
+        await _dbContext.SaveChangesAsync();
+
+        var facility = await _dbContext.FacilityProjections.AsNoTracking().SingleAsync();
+        var street = await _dbContext.StreetProjections.AsNoTracking().SingleAsync();
+
+        Assert.IsType<Polygon>(facility.Shape);
+        Assert.Equal(4326, facility.Shape!.SRID);
+        Assert.Equal("Тестовый дом", facility.Description);
+        Assert.Equal(12.5m, facility.LengthMeters);
+        Assert.Equal(345.6m, facility.AreaSqm);
+        Assert.Equal(5, facility.Floors);
+        Assert.Equal(2013, facility.YearBuilt);
+        Assert.IsType<LineString>(street.Centerline);
+        Assert.Equal(4326, street.Centerline!.SRID);
+    }
+
+    private static Geometry GeometryFromWkt(string wkt)
+    {
+        var geometry = new WKTReader().Read(wkt);
+        geometry.SRID = 4326;
+        return geometry;
     }
 
     [Fact]

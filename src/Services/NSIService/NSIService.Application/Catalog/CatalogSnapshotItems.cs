@@ -54,7 +54,13 @@ public sealed record CatalogSnapshotItems
 /// <param name="Name">Наименование.</param>
 /// <param name="Timezone">Часовой пояс IANA.</param>
 /// <param name="IsActive">Признак использования.</param>
-public sealed record CityItem(string Code, string Name, string Timezone, bool IsActive);
+/// <param name="BoundaryWkb">Граница города в base64 EWKB; <c>null</c>, если не задана.</param>
+public sealed record CityItem(
+    string Code,
+    string Name,
+    string Timezone,
+    bool IsActive,
+    string? BoundaryWkb = null);
 
 /// <summary>Организация в снимке справочника.</summary>
 /// <param name="Id">Идентификатор, совпадает с <c>entryUUID</c> в OpenLDAP.</param>
@@ -126,7 +132,14 @@ public sealed record AssetKindItem(
 /// <param name="Name">Краткое наименование.</param>
 /// <param name="NameFull">Полное наименование.</param>
 /// <param name="IsActive">Признак использования.</param>
-public sealed record StreetItem(Guid Id, string CityCode, string Name, string? NameFull, bool IsActive);
+/// <param name="CenterlineWkb">Осевая линия улицы в base64 EWKB; <c>null</c>, если не задана.</param>
+public sealed record StreetItem(
+    Guid Id,
+    string CityCode,
+    string Name,
+    string? NameFull,
+    bool IsActive,
+    string? CenterlineWkb = null);
 
 /// <summary>Объект инфраструктуры в снимке справочника.</summary>
 /// <param name="Id">Идентификатор объекта.</param>
@@ -136,7 +149,15 @@ public sealed record StreetItem(Guid Id, string CityCode, string Name, string? N
 /// <param name="Name">Наименование.</param>
 /// <param name="StreetId">Улица адресной привязки.</param>
 /// <param name="LocationText">Текстовое описание расположения.</param>
+/// <param name="Latitude">Широта представительной точки (для карточек и обратной совместимости).</param>
+/// <param name="Longitude">Долгота представительной точки.</param>
 /// <param name="IsActive">Признак использования.</param>
+/// <param name="GeometryWkb">Геометрия объекта в base64 EWKB.</param>
+/// <param name="Description">Описание объекта.</param>
+/// <param name="LengthMeters">Протяжённость для линейных объектов, метры.</param>
+/// <param name="AreaSqm">Площадь для площадных объектов, квадратные метры.</param>
+/// <param name="Floors">Этажность.</param>
+/// <param name="YearBuilt">Год постройки.</param>
 public sealed record FacilityItem(
     Guid Id,
     string CityCode,
@@ -147,7 +168,13 @@ public sealed record FacilityItem(
     string? LocationText,
     double? Latitude,
     double? Longitude,
-    bool IsActive);
+    bool IsActive,
+    string? GeometryWkb = null,
+    string? Description = null,
+    decimal? LengthMeters = null,
+    decimal? AreaSqm = null,
+    int? Floors = null,
+    int? YearBuilt = null);
 
 /// <summary>Адрес объекта в снимке справочника.</summary>
 /// <param name="FacilityId">Объект инфраструктуры.</param>

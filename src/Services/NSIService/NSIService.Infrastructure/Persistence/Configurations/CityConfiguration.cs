@@ -19,7 +19,10 @@ public sealed class CityConfiguration : IEntityTypeConfiguration<City>
         builder.Property(city => city.Code).HasColumnName("code").HasMaxLength(32).IsRequired();
         builder.Property(city => city.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
         builder.Property(city => city.Timezone).HasColumnName("timezone").HasMaxLength(64).IsRequired();
+        builder.Property(city => city.Boundary).HasColumnName("boundary").HasColumnType("geometry (geometry)");
         builder.Property(city => city.IsActive).HasColumnName("is_active").IsRequired();
+
+        builder.HasIndex(city => city.Boundary).HasDatabaseName("ix_city_boundary").HasMethod("gist");
 
         // Код города — альтернативный ключ: он уникален и на него ссылаются нормативы SLA.
         builder.HasAlternateKey(city => city.Code).HasName("ak_city_code");

@@ -39,6 +39,9 @@ public sealed class CityProjection
     /// <summary>Часовой пояс IANA.</summary>
     public string Timezone { get; set; } = string.Empty;
 
+    /// <summary>Граница города (PostGIS, WGS84); необязательна.</summary>
+    public Geometry? Boundary { get; set; }
+
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }
 }
@@ -133,6 +136,9 @@ public sealed class StreetProjection
     /// <summary>Полное наименование.</summary>
     public string? NameFull { get; set; }
 
+    /// <summary>Осевая линия улицы (PostGIS, WGS84); необязательна.</summary>
+    public Geometry? Centerline { get; set; }
+
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }
 }
@@ -161,14 +167,29 @@ public sealed class FacilityProjection
     /// <summary>Текстовое описание расположения.</summary>
     public string? LocationText { get; set; }
 
-    /// <summary>Широта объекта (WGS84).</summary>
+    /// <summary>Широта представительной точки объекта (WGS84).</summary>
     public double? Latitude { get; set; }
 
-    /// <summary>Долгота объекта (WGS84).</summary>
+    /// <summary>Долгота представительной точки объекта (WGS84).</summary>
     public double? Longitude { get; set; }
 
-    /// <summary>Точка объекта в PostGIS: по ней маршрутизатор ищет ближайший объект.</summary>
-    public Point? Location { get; set; }
+    /// <summary>Геометрия объекта в PostGIS: по ней маршрутизатор ищет объект рядом с обращением.</summary>
+    public Geometry? Shape { get; set; }
+
+    /// <summary>Описание объекта.</summary>
+    public string? Description { get; set; }
+
+    /// <summary>Протяжённость для линейных объектов, метры.</summary>
+    public decimal? LengthMeters { get; set; }
+
+    /// <summary>Площадь для площадных объектов, квадратные метры.</summary>
+    public decimal? AreaSqm { get; set; }
+
+    /// <summary>Этажность.</summary>
+    public int? Floors { get; set; }
+
+    /// <summary>Год постройки.</summary>
+    public int? YearBuilt { get; set; }
 
     /// <summary>Признак использования.</summary>
     public bool IsActive { get; set; }

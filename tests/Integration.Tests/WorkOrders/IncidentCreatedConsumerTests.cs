@@ -80,7 +80,7 @@ public sealed class IncidentCreatedConsumerTests(PostgresFixture postgres, Kafka
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"insert into organization_projection (id, code, city_code, organization_type_code, legal_name, status, is_independent_crew) values ({contractorId}, 'ald', 'PERM', 'ManagementCompany', 'ООО АЛД', 'Active', false) on conflict (id) do nothing");
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"insert into facility_projection (id, city_code, asset_kind_code, name, latitude, longitude, location, is_active) values ({facilityId}, 'PERM', 'ApartmentBuilding', 'Дом', 55.75, 37.61, ST_SetSRID(ST_MakePoint(37.61, 55.75), 4326), true) on conflict (id) do nothing");
+            $"insert into facility_projection (id, city_code, asset_kind_code, name, latitude, longitude, shape, is_active) values ({facilityId}, 'PERM', 'ApartmentBuilding', 'Дом', 55.75, 37.61, ST_SetSRID(ST_MakePoint(37.61, 55.75), 4326), true) on conflict (id) do nothing");
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"insert into facility_responsibility_projection (facility_id, category_code, valid_from, organization_id, priority, valid_to) values ({facilityId}, 'WATER', now() - interval '1 hour', {contractorId}, 0, null) on conflict do nothing");
         await dbContext.Database.ExecuteSqlInterpolatedAsync(

@@ -70,6 +70,8 @@ message City {
   string name = 2;
   string timezone = 3;
   bool is_active = 4;
+  // Граница города в base64 EWKB; пустая строка, если не задана.
+  string boundary_wkb = 5;
 }
 
 message OrganizationBatch { repeated Organization items = 1; }
@@ -126,6 +128,8 @@ message Street {
   string name = 3;
   string name_full = 4;
   bool is_active = 5;
+  // Осевая линия улицы в base64 EWKB; пустая строка, если не задана.
+  string centerline_wkb = 6;
 }
 
 message FacilityBatch { repeated Facility items = 1; }
@@ -141,6 +145,13 @@ message Facility {
   bool is_active = 8;
   optional double latitude = 9;
   optional double longitude = 10;
+  // Геометрия объекта в base64 EWKB; пустая строка, если не задана.
+  string shape_wkb = 11;
+  string description = 12;
+  optional double length_meters = 13;
+  optional double area_sqm = 14;
+  optional int32 floors = 15;
+  optional int32 year_built = 16;
 }
 
 message AddressBatch { repeated Address items = 1; }

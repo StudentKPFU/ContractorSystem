@@ -180,6 +180,14 @@ API Gateway, внутренние методы NSI, служебные health/Op
 | GET | `/api/nsi/api/v1/catalog/{scope}/snapshot?version=` | `AuthenticatedUser` для `Categories`/`Facilities`; `CityAdmin` для остальных (через `/api/nsi/**` с политикой `CityStaff`) | Снимок справочника. Без `version` — последняя опубликованная версия; `version` должен совпадать с последней (иначе 409). Ответ: `{scope, catalogVersion, checksum, publishedAt, ...items}`. 400 — scope не поддерживается; 404 — справочник ещё не публиковался. |
 | POST | `/api/nsi/api/v1/catalog/{scope}/publish` | `CityAdmin` | Публикует новую версию справочника и пишет событие `CatalogVersionPublished` в Outbox. Ответ 201: `{scope, catalogVersion, checksum, publishedAt, itemCount}`; 400 — scope не поддерживается; 409 — конфликт версий. |
 
+Геометрия справочников передаётся в снимках в формате **base64 EWKB**: `cities[].boundaryWkb`
+(граница города), `streets[].centerlineWkb` (осевая линия улицы), `facilities[].geometryWkb`
+(`Point`, `LineString`, `MultiLineString`, `Polygon`, `MultiPolygon`, SRID 4326).
+В `facilities[]` также передаются представительная точка `latitude`/`longitude`
+(`ST_PointOnSurface`) и атрибуты `description`, `lengthMeters`, `areaSqm`, `floors`, `yearBuilt`.
+После изменения формата снимка требуется перепубликация всех scope: контрольная сумма
+считается по содержимому снимка.
+
 ### Внутренний gRPC NSI (`nsi.v1.CatalogService`)
 
 gRPC слушает `http://localhost:5236` и не проксируется шлюзом; используется Dispatch и
@@ -188,7 +196,7 @@ Incident для синхронизации проекций (контракт �
 | RPC | Запрос | Ответ | Описание |
 |---|---|---|---|
 | `GetVersion` | `VersionRequest{scope}` | `VersionReply{scope, catalog_version, checksum, published_at}` | Версия справочника без выгрузки данных (bootstrap/reconcile). |
-| `GetSnapshot` | `SnapshotRequest{scope, catalog_version}` (`0` — последняя) | stream `SnapshotBatch` | Потоковый снимок справочника: партии с `total_rows`, `batch_rows`, `last` и одним из наборов (`cities`, `organizations`, `categories`, `asset_kinds`, `streets`, `facilities`, `addresses`, `responsibilities`, `employees`, `teams`, `team_members`, `sla_rules`, `organization_types`). |
+| `GetSnapshot` | `SnapshotRequest{scope, catalog_version}` (`0` — последняя) | stream `SnapshotBatch` | Потоковый снимок справочника: партии с `total_rows`, `batch_rows`, `last` и одним из наборов (`cities`, `organizations`, `categories`, `asset_kinds`, `streets`, `facilities`, `addresses`, `responsibilities`, `employees`, `teams`, `team_members`, `sla_rules`, `organization_types`). В `City`/`Street`/`Facility` геометрия передаётся в полях `boundary_wkb`/`centerline_wkb`/`shape_wkb` (base64 EWKB), у `Facility` также `description`, `length_meters`, `area_sqm`, `floors`, `year_built`. |
 
 ## Audit Service
 
