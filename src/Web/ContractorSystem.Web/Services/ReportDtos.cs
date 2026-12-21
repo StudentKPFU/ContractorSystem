@@ -93,3 +93,18 @@ public sealed record CreateReportResponse(
     [property: JsonPropertyName("incidentId")] Guid IncidentId,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("registeredAt")] DateTimeOffset RegisteredAt);
+
+/// <summary>Запрос необязательной AI-подсказки категории обращения.</summary>
+public sealed record SuggestReportCategoryRequest(
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("assetKindCode")] string? AssetKindCode);
+
+/// <summary>Ответ с одной подсказкой категории либо без неё.</summary>
+public sealed record CategorySuggestionResponse(
+    [property: JsonPropertyName("suggestion")] CategorySuggestionDto? Suggestion);
+
+/// <summary>Подсказка активной категории обращения.</summary>
+public sealed record CategorySuggestionDto(
+    [property: JsonPropertyName("categoryCode")] string CategoryCode,
+    [property: JsonPropertyName("categoryName")] string CategoryName,
+    [property: JsonPropertyName("reason")] string Reason);

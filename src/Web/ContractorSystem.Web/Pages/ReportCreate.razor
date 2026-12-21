@@ -1,5 +1,7 @@
 @page "/reports/new"
 @attribute [Authorize(Roles = AppRoles.Resident)]
+@implements IDisposable
+@using System.Net
 @inject ApiClient Api
 @inject CatalogService Catalog
 @inject NavigationManager Navigation
@@ -26,7 +28,7 @@
     }
     else
     {
-        <MudSelect T="string" Label="Категория" @bind-Value="_categoryCode" Dense="true"
+        <MudSelect T="string" Label="Категория" Value="_categoryCode" ValueChanged="OnCategoryChanged" Dense="true"
                    Disabled="@(_submitting || _uploading)"
                    Error="@(!string.IsNullOrEmpty(_categoryError))" ErrorText="@_categoryError">
             @foreach (var category in _categories)
@@ -35,7 +37,8 @@
             }
         </MudSelect>
 
-        <MudSelect T="string" Label="Вид объекта (необязательно)" @bind-Value="_assetKindCode" Clearable="true" Dense="true"
+        <MudSelect T="string" Label="Вид объекта (необязательно)" Value="_assetKindCode"
+                   ValueChanged="OnAssetKindChanged" Clearable="true" Dense="true"
                    Class="mt-4" Disabled="@(_submitting || _uploading)">
             @foreach (var assetKind in _assetKinds)
             {
@@ -43,10 +46,55 @@
             }
         </MudSelect>
 
-        <MudTextField T="string" Label="Описание проблемы" @bind-Value="_description" Lines="4" Class="mt-4"
+        <MudTextField T="string" Label="Описание проблемы" Value="_description"
+                      ValueChanged="OnDescriptionChanged" Immediate="true" Lines="4" Class="mt-4"
                       Disabled="@(_submitting || _uploading)"
                       Error="@(!string.IsNullOrEmpty(_descriptionError))" ErrorText="@_descriptionError"
                       HelperText="От 10 до 4000 символов" />
+
+        <div class="suggestion-actions">
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.AutoAwesome"
+                       OnClick="SuggestCategoryAsync" Disabled="@(!CanSuggestCategory)">
+                @(_suggestionLoading ? "Подбираю…" : "Подобрать категорию")
+            </MudButton>
+            @if (_suggestionLoading)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            }
+        </div>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="suggestion-hint">
+            Для подсказки текст описания и вид объекта отправляются внешнему AI-сервису.
+            Подсказка не выбирает категорию автоматически.
+        </MudText>
+
+        @if (!string.IsNullOrEmpty(_suggestionError))
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">@_suggestionError</MudAlert>
+        }
+        @if (_suggestionNoMatch)
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">
+                Подходящая категория не найдена. Выберите категорию вручную.
+            </MudAlert>
+        }
+        @if (_suggestion is not null)
+        {
+            <MudPaper Class="action-panel" Elevation="0">
+                <MudText Typo="Typo.subtitle2">Предложенная категория</MudText>
+                <MudText Typo="Typo.body1">@_suggestion.CategoryName</MudText>
+                <MudText Typo="Typo.body2" Class="mt-1">@_suggestion.Reason</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                    Сгенерировано ИИ, проверьте выбор
+                </MudText>
+                <div class="suggestion-card-actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                               OnClick="ApplySuggestion" Disabled="@(_suggestionLoading || IsSuggestionSelected)">
+                        @(IsSuggestionSelected ? "Выбрано" : "Выбрать")
+                    </MudButton>
+                </div>
+            </MudPaper>
+        }
 
         <MudTextField T="string" Label="Адрес (необязательно)" @bind-Value="_addressText" Class="mt-4"
                       Disabled="@(_submitting || _uploading)"
@@ -77,7 +125,7 @@
 
         <div class="row-actions">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SubmitAsync"
-                       Disabled="@(_submitting || _uploading || _loadingCatalogs)">
+                       Disabled="@(_submitting || _uploading || _loadingCatalogs || _suggestionLoading)">
                 @(_submitting ? "Отправка…" : "Отправить обращение")
             </MudButton>
             <MudButton Variant="Variant.Text" Href="/">Отмена</MudButton>
@@ -103,12 +151,31 @@
     private bool _uploading;
     private bool _submitting;
 
+    private CategorySuggestionDto? _suggestion;
+    private bool _suggestionLoading;
+    private bool _suggestionNoMatch;
+    private string? _suggestionError;
+    private CancellationTokenSource? _suggestionCts;
+    private int _suggestionRequestVersion;
+
     private string? _catalogError;
     private string? _submitError;
     private string? _categoryError;
     private string? _descriptionError;
     private string? _addressError;
     private string? _coordsError;
+
+    private bool CanSuggestCategory
+        => !_loadingCatalogs
+            && !_submitting
+            && !_uploading
+            && !_suggestionLoading
+            && _categories.Count > 0
+            && IsDescriptionValidForSuggestion();
+
+    private bool IsSuggestionSelected
+        => _suggestion is not null
+            && string.Equals(_categoryCode, _suggestion.CategoryCode, StringComparison.Ordinal);
 
     protected override async Task OnInitializedAsync()
     {
@@ -143,6 +210,160 @@
     {
         _uploading = uploading;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnCategoryChanged(string? value)
+    {
+        _categoryCode = value;
+        _categoryError = null;
+    }
+
+    private void OnDescriptionChanged(string? value)
+    {
+        var normalized = value ?? string.Empty;
+        if (string.Equals(_description, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _description = normalized;
+        _descriptionError = null;
+        ClearSuggestion();
+    }
+
+    private void OnAssetKindChanged(string? value)
+    {
+        if (string.Equals(_assetKindCode, value, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _assetKindCode = value;
+        ClearSuggestion();
+    }
+
+    private bool IsDescriptionValidForSuggestion()
+    {
+        var length = _description.Trim().Length;
+        return length is >= 10 and <= 4000;
+    }
+
+    private void ClearSuggestion()
+    {
+        _suggestionRequestVersion++;
+        _suggestionCts?.Cancel();
+        _suggestionCts = null;
+        _suggestion = null;
+        _suggestionNoMatch = false;
+        _suggestionError = null;
+        _suggestionLoading = false;
+    }
+
+    private async Task SuggestCategoryAsync()
+    {
+        if (!CanSuggestCategory)
+        {
+            return;
+        }
+
+        var version = ++_suggestionRequestVersion;
+        var cts = new CancellationTokenSource();
+        _suggestionCts = cts;
+        _suggestionLoading = true;
+        _suggestion = null;
+        _suggestionNoMatch = false;
+        _suggestionError = null;
+
+        var description = _description.Trim();
+        var assetKindCode = string.IsNullOrWhiteSpace(_assetKindCode) ? null : _assetKindCode.Trim();
+
+        try
+        {
+            var response = await Api.PostAsync<SuggestReportCategoryRequest, CategorySuggestionResponse>(
+                "/api/incident/api/v1/reports/category-suggestions",
+                new SuggestReportCategoryRequest(description, assetKindCode),
+                cancellationToken: cts.Token);
+
+            if (version != _suggestionRequestVersion)
+            {
+                return;
+            }
+
+            _suggestion = response.Suggestion;
+            _suggestionNoMatch = _suggestion is null;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // Запрос отменён изменением описания/вида объекта или закрытием страницы.
+        }
+        catch (OperationCanceledException)
+        {
+            if (version == _suggestionRequestVersion)
+            {
+                _suggestionError = "Не удалось получить подсказку: запрос отменён. Попробуйте ещё раз.";
+            }
+        }
+        catch (ApiException exception)
+        {
+            if (version == _suggestionRequestVersion)
+            {
+                _suggestionError = SuggestionErrorMessage(exception);
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (version == _suggestionRequestVersion)
+            {
+                _suggestionError = "Не удалось получить подсказку: проверьте соединение и попробуйте ещё раз.";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_suggestionCts, cts))
+            {
+                _suggestionCts = null;
+            }
+
+            cts.Dispose();
+
+            if (version == _suggestionRequestVersion)
+            {
+                _suggestionLoading = false;
+            }
+        }
+    }
+
+    private void ApplySuggestion()
+    {
+        if (_suggestion is null)
+        {
+            return;
+        }
+
+        if (!_categories.Any(category => string.Equals(category.Code, _suggestion.CategoryCode, StringComparison.Ordinal)))
+        {
+            _suggestionError = "Предложенная категория больше недоступна. Выберите категорию вручную.";
+            return;
+        }
+
+        _categoryCode = _suggestion.CategoryCode;
+        _categoryError = null;
+        _suggestionError = null;
+    }
+
+    private static string SuggestionErrorMessage(ApiException exception) => exception.StatusCode switch
+    {
+        HttpStatusCode.ServiceUnavailable => "Подсказка временно недоступна, выберите категорию вручную.",
+        HttpStatusCode.TooManyRequests => "Слишком много запросов на подсказку. Попробуйте через минуту или выберите категорию вручную.",
+        _ => exception.Message,
+    };
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _suggestionRequestVersion++;
+        _suggestionCts?.Cancel();
+        _suggestionCts = null;
     }
 
     private bool Validate()
@@ -180,7 +401,7 @@
 
     private async Task SubmitAsync()
     {
-        if (_submitting || _uploading)
+        if (_submitting || _uploading || _suggestionLoading)
         {
             return;
         }
